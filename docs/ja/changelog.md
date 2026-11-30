@@ -72,6 +72,32 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 > 未リリース・開発中の変更は [`next` ブランチの更新履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) で確認できます。
 
+### UAIP Plugin 1.3.1 — 未リリース
+
+マテリアルインスタンスとマテリアル関数インスタンスの親を書くとエディタが止まる・落ちる不具合を直す PATCH リリースです。⚠️ の付いた項目は、成功していた呼び出しが断られるようになるか、成功した書き込みが残す状態が変わります。どれも対処を添えています。
+
+#### UAIP Plugin
+
+**修正**
+
+- **マテリアルインスタンスの `Parent` に循環する値や受け付けない値を書いても、エディタが止まったり落ちたりしなくなりました**（`UAIPEditorMaterial` / `UAIPEditorShared` モジュール）: `SetAssetProperty` でマテリアルインスタンスの `Parent` に自分自身・自分の子孫・鎖が循環する親を書くと、プロセスを終了するまで応答が返らず、`CreateAsset` でそのような親を指定して MaterialInstanceConstant を作った場合も同じでした。これらは何も書く前に `InvalidParams` で断られます。親は変わらず、`CreateAsset` はアセットを残しません。`SetAssetProperty` では `Result.Reason` が `ParentIsSelf`・`ParentIsDescendant`・`ParentChainCyclic`・`ParentTypeNotAllowed`・`ParentRequired` のいずれかになります。`CreateAsset` はメッセージだけで答えます。各値の意味は[コマンドリファレンス](commands.md)を参照してください。
+- ⚠️ **循環する・null の `Parent` を書いたマテリアル関数インスタンスは、成功ではなく断られるようになりました**（`UAIPEditorMaterial` モジュール）: これまでは成功を返し、エンジンの後の処理（再コンパイル・サムネイルの描画）で落ちうる循環したインスタンスや、詳細パネルでは作れない親の無いインスタンスが残っていました。今後は `InvalidParams` と `ParentIsSelf`・`ParentIsDescendant`（新しい親のグラフの関数呼び出しを含みます）・`ParentChainCyclic`・`ParentRequired` で答えます。親の鎖が既に循環しているインスタンスのほかの欄を書くことも `ParentChainCyclic` で断られます。ただし、循環を直す循環しない `Parent` の書き込みは通ります。別の親を選ぶか、先に循環したアセットを直してください。
+- ⚠️ **マテリアルインスタンスの親に MaterialInstanceDynamic など（`UMaterial` でも `UMaterialInstanceConstant` でもないもの）を書けなくなりました**（`UAIPEditorMaterial` モジュール）: これまでは成功を返し、エンジンが受け付けない状態が残っていました。今後は `InvalidParams` と `ParentTypeNotAllowed` で断られ、今の親が既にそのような種類のときの書き戻しも断られます。正しい親を書いてください。
+- ⚠️ **ほかの読み込み済みのアセットに、エディタの後処理が止まる・落ちる循環があるとき、マテリアルインスタンスへの書き込みは断られます**（`UAIPEditorMaterial` モジュール）: マテリアルインスタンスへの書き込み（`Parent` の変更・ほかの欄・今の値の書き戻しのどれも）と、マテリアル関数インスタンスへの `Parent` の書き込みは、読み込み済みの別のマテリアルインスタンスの親の鎖が循環しているとき、またはインスタンスが使う関数の依存が循環しているとき、`InvalidParams` と `ParentChainCyclic` で答えます。エディタはこの書き込みの後、読み込み済みのすべてのアセットの描画を作り直すため、循環したアセットで止まる・落ちることがあり、成功する場合もありました。メッセージに循環したアセットと直し方が載ります。この種の循環は、前の版の不具合でしかメモリ上に作られません。循環したアセットに循環しない `Parent` を書くか、エディタを再起動してから、書き込みをやり直してください。親を指定した MaterialInstanceConstant の `CreateAsset` も同じ場合に断られます。
+- ⚠️ **関数呼び出しのノードとマテリアルレイヤーのノードに関数を書くときの検査を追加しました**（`UAIPEditorMaterial` モジュール）: `SetAssetProperty` にノードのオブジェクトパスを渡して、関数呼び出しのノードの `MaterialFunction` やマテリアルレイヤーのノードのレイヤーとブレンド（`DefaultLayers`）を書くとき、その関数がノードを含むマテリアル関数に依存する、または依存が循環している・64 段より深い・解決できないときは、`InvalidParams` と `ParentIsSelf`・`ParentIsDescendant`・`ParentChainCyclic` で断られます。ノードは前の関数のままです。null を書くことは今までどおりできます。これまでは、エンジンが値を消してピンと接続を取り除いたうえで呼び出しは成功を返していました（読み直した値が要求と違うだけ）。マテリアル直下に置いたノードは検査されていませんでした。ノードを含むマテリアル関数が既に循環しているときは、そのノードのほかの欄の書き込みも、循環を直すまで `ParentChainCyclic` で断られます。
+- ⚠️ **`Parent` の書き込みが成功すると、エディタの公式の後処理が走り、新しい親に無いパラメーターの上書きが外れます**（`UAIPEditorMaterial` モジュール）: `SetAssetProperty` と `SetActorComponentProperty` は、エンジンのスクリプト API で親を変えたときと同じ手順を通ります。これまでは値を書くだけで、派生した状態が古いままでした。マテリアルインスタンスではシェーダーの準備が行われ、新しい親に無いパラメーターの上書きが外れるため、新しい親に無いパラメーターはインスタンスから消えます（null の親ではすべて外れます）。応答には外れたものが出ないので、パラメーターを読み直して確かめてください。エンジンの静的パラメーターの制限モードが有効なときは、エンジンが新しい親を断って外すことがあります。そのときも書き込みは成功し、読み直した親は `null` で、上書きはすべて外れます。マテリアル関数インスタンスでは、関数の種類と基になる関数が付け直され、その関数を使うアセットのパッケージが変更ありになり、使っているマテリアルが再コンパイルされます。シェーダーのコンパイルのため、書き込みに時間がかかることがあります。共有のプロパティ書き込み経路を通るほかのコマンドは、この後処理を通りません。
+- ⚠️ **サブオブジェクトをまたぐパスでの `SetAssetProperty` は、たどり着いた欄に登録された後処理を通します**（`UAIPEditorShared` モジュール）: `SetActorComponentProperty` と同じです。応答の形は変わりません。サブオブジェクトを持つアセットが、親の鎖が循環したマテリアルインスタンスまたはマテリアル関数インスタンスのときは、書き込みは `ParentChainCyclic` で断られます。
+- ⚠️ **ほかの経路でマテリアルインスタンス・マテリアル関数インスタンス・関数のノードへ書いた値は、戻されるか断られます**（`UAIPEditorMaterial` モジュール）: `ExecutePython`（や詳細パネル、ほかのプラグイン）が、`SetAssetProperty` なら断られる値を書き、その書き込みがエディタの変更の通知を出すときは、UAIP が書く前の値に戻します。呼び出し側に例外は出ず、読み直すと元の値です。関数呼び出しのノードではピンも元の関数から作り直しますが、新しい関数にピンの名前が無いためにエンジンが先に外した接続は戻りません。理由はエディタのログの Error（カテゴリ `LogUAIPEditorMaterial`。対象・値・理由）に出て、`DumpOutputLog` / `GetLogEntries` で読めます。`ExecutePython` の `LogOutput` には載りません。Python の `unreal.MaterialEditingLibrary.set_material_instance_parent`（と、中で呼ぶ公式の `MaterialInstanceToolset` の `SetParent`）は、そのような親ではエディタを止める代わりに `RuntimeError` になります。正しい親は今までどおり付け替わります。Blueprint から呼んだときは、エラーがログに出て親は変わりませんが、Blueprint の実行は続きます。`-FATALSCRIPTWARNINGS` を付けて起動したエディタでは、断ったときにスクリプトのエラーが Fatal になってエディタが終了します。`LogScriptCore` を抑えている環境では、例外にならないまま断られます。MaterialEditor のモジュールが読み直されると、差し替えた関数が元に戻り、断らなくなります（通知つきの書き込みを戻す挙動は残ります）。**通知を出さない書き込みは防げません**: Python の `expr.material_function = f`（属性代入は既定で通知を出しません。通知を出す `set_editor_property` を使ってください）、`set_editor_property(..., notify_mode=NEVER)`、ほかのプラグインの C++ からの直接の代入です。`ExecutePython` で実行した任意のコードそのものの判断もしません。
+
+**開発者向け**（UAIP を拡張する C++ プラグイン）:
+
+- `UAIPEditorShared`: `EObjectPropertyResult` に値 `ValueRefusedByDomain` が増えました。登録されたドメインの判定器が値を断ったときに返ります。この enum を `default` の分岐で受けている拡張では、既定のエラーコードになります。区別したいときは case を足してください。
+- `UAIPEditorShared`: 新しい `FPropertyValueAdmissionRegistry` に、ドメインのモジュールが、書き込みを確定する前に値を断る判定器を登録できます（判定器が受け取るのは `FPropertyValueAdmissionJudgeContext`、返すのは `FPropertyValueRefusal` です）。
+- `UAIPEditorShared`: `FPropertyWriteAnnouncement` が書き込み前の値（`PreviousMemberValue`）を持つようになりました。`FPropertyWriteSetterRegistry` に登録した setter は、これを書き戻してから持ち主の setter を呼べます。コミット済みの書き込みを登録済みの setter へ渡す補助 `FCommittedWriteSetterOffer` も増えました。
+- 既存の API は変わりません。
+
+---
+
 ### UAIP Plugin 1.3.0 — 2026-11-26
 
 **UAIP 1.3.0 を Fab で公開しました。** [https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)
