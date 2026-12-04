@@ -102,6 +102,20 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - `UAIPEditorShared`: `FPropertyWriteAnnouncement` が書き込み前の値（`PreviousMemberValue`）を持つようになりました。`FPropertyWriteSetterRegistry` に登録した setter は、これを書き戻してから持ち主の setter を呼べます。コミット済みの書き込みを登録済みの setter へ渡す補助 `FCommittedWriteSetterOffer` も増えました。
 - 既存の API は変わりません。
 
+#### MCP Bridge 1.3.1 — 未リリース
+
+ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
+
+**変更**
+
+- ⚠️ **`uaip_reload_config` は、既定ではプロジェクト（`uproject_path`）を切り替えなくなりました。切り替える reload は `PolicyViolation` で拒否され、何も変わりません。** プロジェクトは、エディタが読む `Config/DefaultUAIP.ini`（`[UAIP.SafetyPolicy]` を含む）を決めるので、reload でプロジェクトを切り替えられると、エージェントが同じ PC の別のプロジェクトの許可設定を借りられてしまいました。今と違う `UProjectPath` を渡す、または `config.json` の `uproject_path` を書き換えてから reload すると、ゲストモード（`attach_only`）でも拒否されます。応答には `config.json` が今と違う項目も挙げられ、MCP クライアントを再接続するとその値でブリッジが起動する旨が添えられます。同じパスの再指定は、別の表記（大文字小文字・区切り文字・`.` / `..`）を含めて、従来どおり通り、今の表記が保たれます。**対処**: プロジェクトを切り替えるには、`config.json` の `uproject_path`（または `UAIP_UPROJECT_PATH`）を書き換えて MCP クライアントを再接続します。reload で切り替え続けたいときは、ブリッジを起動する前に、新しいキー `allow_reload_project_switch` を `config.json`（または `UAIP_ALLOW_RELOAD_PROJECT_SWITCH`）で `true` にします。このキーはブリッジの起動時にだけ読まれ、`allow_reload_launch_command` とは独立です。`true` のときは、プロジェクトを切り替えた reload のメッセージの末尾に、次のエディタが新しいプロジェクトの ini を読む旨の注記が付き、認証トークン・接続先の記録・ロールのトークンを読む場所も新しいプロジェクトの下に変わります。ブリッジが起動したエディタが動いている間は、切り替えは引き続き拒否されます。`allow_reload_launch_command` を `true` にした環境では、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定は単独では保証になりません。詳細は [設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照。
+- ⚠️ **`UProjectPath` にエンジン標準の `-ini:UAIP:` 上書きを埋め込む経路は、`allow_reload_uaip_ini_override` に加えて `allow_reload_project_switch` も要るようになりました。** これまでは `allow_reload_uaip_ini_override` だけで通っていましたが、そのパスは今の値と違うので、プロジェクトの切り替えとして扱われます。`allow_reload_uaip_ini_override` だけが `true` の場合は `PolicyViolation`、`allow_reload_project_switch` だけが `true` の場合は従来どおり `InvalidParams` で拒否されます。受け付けるには、ブリッジを起動する前に両方を `true` にします。
+- **インストーラは、`allow_reload_project_switch` が `true` のときに警告するようになりました。** 安全を緩めるほかの `config.json` のキーと同じ扱いです（`install.ps1` / `install.sh`）。
+
+**修正**
+
+- **`uaip_reload_config` が断られた後の `uaip_get_editor_status` の `RecommendedAction` が、理由を問わず「`config.json` を直す」と案内する誤りを直しました。** これまでは、どの拒否にも、`config.json` を直さないと次の起動でブリッジが起動しないと案内していました。今は、断られた時点の `config.json` の状態に合わせて案内します。ブリッジが起動できないときだけ直すよう案内し、`config.json` が次の起動について何も変えないときは原因ではなかったと案内し、起動コマンド・プロジェクト・起動時にだけ読む設定が今と違う値になっているときは、再接続の前に確かめるよう案内します。拒否文の末尾にはその状態の説明が付き、文言は 2 か所変わります。比べる相手が「今の値」（以前は、ブリッジの起動時の値）になり、空の値は「(not set)」と表示されます。通った reload も、`config.json` のままではブリッジが起動できないときは、同じ注記を返します。`Data.Config.LastReloadError` は文字列のままです。
+
 ---
 
 ### UAIP Plugin 1.3.0 — 2026-11-26

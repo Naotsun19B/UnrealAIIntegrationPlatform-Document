@@ -102,6 +102,20 @@ A PATCH release that fixes editor stops and crashes caused by writing the parent
 - `UAIPEditorShared`: `FPropertyWriteAnnouncement` now carries the value the property had before the write (`PreviousMemberValue`), so that a setter registered with `FPropertyWriteSetterRegistry` can put it back before calling the owner's setter, and `FCommittedWriteSetterOffer` is a new helper that offers a committed write to the registered setters.
 - Existing APIs are unchanged.
 
+#### MCP Bridge 1.3.1 — Unreleased
+
+The bridge is versioned and released independently of the plugin; see the version numbering above.
+
+**Changed**
+
+- ⚠️ **`uaip_reload_config` no longer switches the project (`uproject_path`) by default: a reload that would is refused with `PolicyViolation` and changes nothing.** The project decides which `Config/DefaultUAIP.ini` the editor reads, including `[UAIP.SafetyPolicy]`, so a reload that switched projects let an agent borrow the permissions of another project. Passing a different `UProjectPath`, or editing `uproject_path` in `config.json` and then reloading, is refused, in guest mode (`attach_only`) as well; the answer also lists what `config.json` sets differently and says that reconnecting the MCP client starts the bridge with it. Passing the same path again, including another spelling of it (letter case, separators, `.` / `..`), is still accepted and keeps the spelling in effect. **What to do**: to switch projects, edit `uproject_path` in `config.json` (or `UAIP_UPROJECT_PATH`) and reconnect the MCP client; to keep switching by reload, set the new key `allow_reload_project_switch` to `true` in `config.json` (or `UAIP_ALLOW_RELOAD_PROJECT_SWITCH`) before the bridge starts. It is read only when the bridge starts and is independent of `allow_reload_launch_command`. With it, a reload that switches projects ends its message with a note that the next editor reads the new project's ini, the auth-token, endpoint-descriptor and role-token files are read under the new project, and a switch is still refused while an editor the bridge launched is running. Where `allow_reload_launch_command` is `true`, an agent can choose any executable and launch arguments, so fixing the project path does not guarantee anything on its own. See [Configuration → What a reload does not change by default](config.md#what-a-reload-does-not-change-by-default).
+- ⚠️ **A `UProjectPath` that carries the engine's `-ini:UAIP:` override now needs `allow_reload_project_switch` as well as `allow_reload_uaip_ini_override`.** Until now `allow_reload_uaip_ini_override` alone accepted it; its path differs from the one in effect, so it counts as a project switch. With only `allow_reload_uaip_ini_override` the reload is refused with `PolicyViolation`; with only `allow_reload_project_switch` it is still refused with `InvalidParams`. Set both before the bridge starts to accept it.
+- **The installer warns when `allow_reload_project_switch` is `true`**, as it does for the other `config.json` keys that loosen safety (`install.ps1` / `install.sh`).
+
+**Fixed**
+
+- **After a refused `uaip_reload_config`, `RecommendedAction` of `uaip_get_editor_status` no longer says that `config.json` has to be fixed whatever the reason.** It told every refusal that the bridge would not start on its next launch unless `config.json` was fixed. It now follows the state of `config.json` when the reload was refused: it says to fix it only when the bridge cannot start from it, says it was not the cause when `config.json` changes nothing about the next start, and says to check it before reconnecting when `config.json` sets launch settings, a project or startup-only settings that differ from the ones in effect. The refusal message now ends with a description of that state, and its wording changes in two places: it compares with "the values in effect" (it used to say the values the bridge started with), and an empty value reads "(not set)". A reload that goes through also says so when `config.json` cannot start the bridge. `Data.Config.LastReloadError` is still a string.
+
 ---
 
 ### UAIP Plugin 1.3.0 — 2026-11-26
