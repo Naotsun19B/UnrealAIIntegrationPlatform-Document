@@ -463,6 +463,8 @@ UnrealEditor-Cmd.exe MyProject.uproject \
 
 ### SafetyPolicy 系 CLI フラグ
 
+一発実行は、エディタの起動と、アセットレジストリの最初の走査が終わってから動くので、以前より時間がかかり、応答は待った後に返ります。無人の実行には `UnrealEditor-Cmd.exe` と `-unattended` を使ってください。走査の待ち・制限時間・そのほかの挙動は[一発実行が動く時点](connections.md#一発実行が動く時点)にあります。待ちの 120 秒（進捗が動かない時間）と 10 秒（進捗のログの間隔）には、ini キーもフラグもありません。
+
 `[UAIP.SafetyPolicy]` の各 bool フラグには対応する `-uaip-policy-*` CLI フラグがあり、ini の値より優先されます（ini キー側の説明は [Safety & Capabilities](safety.md#safetypolicy-settings) を参照）：
 
 | ini キー | CLI フラグ |

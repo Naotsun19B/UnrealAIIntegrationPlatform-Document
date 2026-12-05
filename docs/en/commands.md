@@ -6367,7 +6367,7 @@ Scenarios are not a single command — they are a separate route that submits an
 | MCP | `uaip_run_scenario` |
 | HTTP | `POST /uaip/scenarios` (requires `-uaip-enable-scenario`) |
 | WebSocket | Frame `Type: "ScenarioRequest"` |
-| CLI | `-uaip-scenario=<json>` / `-uaip-scenario-file=<path>` |
+| CLI | `-uaip-scenario=<json>` / `-uaip-scenario-file=<path>` (runs after the editor has started up and the first asset scan has finished; see [When a one-shot runs](connections.md#when-a-one-shot-runs)) |
 
 Any step in a scenario is dispatched through the same `CommandDispatcher` as `uaip_execute`, so the same Capability + SafetyPolicy rules apply.
 

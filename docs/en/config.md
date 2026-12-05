@@ -461,6 +461,8 @@ UnrealEditor-Cmd.exe MyProject.uproject \
   -uaip-response-file=Saved/UAIP/Responses/pie-smoke.result.json
 ```
 
+A one-shot runs after the editor has started up and the asset registry's first scan has finished, so it takes longer than before and the response can come after a wait. For unattended runs use `UnrealEditor-Cmd.exe` with `-unattended`. The wait for the scan, the time limit and the other behaviour are described in [When a one-shot runs](connections.md#when-a-one-shot-runs). The 120-second stall limit and the 10-second progress interval of the wait have no ini key or flag.
+
 ### SafetyPolicy CLI flags
 
 Every `[UAIP.SafetyPolicy]` bool flag has a matching `-uaip-policy-*` CLI flag, which overrides the ini value (the ini keys themselves are documented in [Safety & Capabilities](safety.md#safetypolicy-settings)):

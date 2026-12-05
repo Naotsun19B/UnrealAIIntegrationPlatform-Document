@@ -202,6 +202,8 @@ flowchart LR
 | 同時実行数 | 1（実行中に送信すると `TooManyRequests`） |
 | ペイロードサイズ | 合計 1 MiB、Params 文字列 8 KiB。合計 1 MiB はすべての transport で同じ（HTTP の `POST /uaip/scenarios`、MCP の `uaip_run_scenario`、WebSocket の `ScenarioRequest`、CLI） |
 
+CLI（`-uaip-scenario=` / `-uaip-scenario-file=`）から流すシナリオは、エディタの起動と、アセットレジストリの最初の走査が終わってから始まるので、アセットを読み込むステップが走査中に `TooManyRequests` で断られることは、普段はありません。ただし、走査の進み具合が 120 秒動かず、待ちを打ち切って始めたときは、断られることがあります。1800 秒の上限は、起動からではなく、最初のステップを実行し始めてからの実際の時間で数えます。[一発実行が動く時点](connections.md#一発実行が動く時点)を参照してください。ステップのコマンドはそのステップを実行するときに探すので、あとから読み込まれるモジュールのコマンドも使えます。
+
 ---
 
 ## 単発コマンドとの排他

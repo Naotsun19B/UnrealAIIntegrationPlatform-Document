@@ -204,6 +204,8 @@ A `TimedOut` response also carries `AllStepsSucceeded: false` and a top-level `E
 | Concurrent scenarios | 1 (returns `TooManyRequests` if another is running) |
 | Payload size | 1 MiB total, 8 KiB per Params string. The 1 MiB total is the same on every transport (HTTP `POST /uaip/scenarios`, MCP `uaip_run_scenario`, WebSocket `ScenarioRequest`, CLI) |
 
+From the CLI (`-uaip-scenario=` / `-uaip-scenario-file=`), the scenario starts after the editor has finished starting up and the asset registry's first scan has finished, so a step that loads an asset is normally not refused with `TooManyRequests` during the scan. It can still be refused when the scan reported no progress for 120 seconds and the wait was given up. The 1800-second cap is counted in real time from when the first step starts, not from the launch. See [When a one-shot runs](connections.md#when-a-one-shot-runs). The command of a step is looked up when the step runs, so a command from a module that loads later can be used.
+
 ---
 
 ## Exclusivity with single commands

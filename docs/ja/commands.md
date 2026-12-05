@@ -6368,7 +6368,7 @@ AnimInstance を持たないメッシュはエラーではありません。ア�
 | MCP | `uaip_run_scenario` |
 | HTTP | `POST /uaip/scenarios`（`-uaip-enable-scenario` 必須） |
 | WebSocket | フレーム `Type: "ScenarioRequest"` |
-| CLI | `-uaip-scenario=<json>` / `-uaip-scenario-file=<path>` |
+| CLI | `-uaip-scenario=<json>` / `-uaip-scenario-file=<path>`（エディタの起動と最初のアセットの走査が終わってから動く。[一発実行が動く時点](connections.md#一発実行が動く時点)を参照） |
 
 シナリオの各ステップは `uaip_execute` と同じ `CommandDispatcher` を通って実行されるため、Capability と SafetyPolicy のルールが同様に適用されます。
 
