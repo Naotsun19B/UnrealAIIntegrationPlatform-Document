@@ -78,8 +78,18 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 #### UAIP Plugin
 
+**変更**
+
+- ⚠️ **CLI の一発実行は、エディタの起動と、アセットレジストリの最初の走査が終わってから動くようになり、走査が要るコマンドも成功します**（`UAIPTransportCLI` / `UAIPCore` モジュール）: `-uaip-request=`・`-uaip-request-file=`・`-uaip-stdin`・`-uaip-scenario=`・`-uaip-scenario-file=` は、エディタの起動の途中でコマンドを実行していました。その間はアセットの最初の走査が進まないので、ディスクからアセットを読み込むコマンドは、何度送っても `TooManyRequests` で断られ、起動マップや主ウィンドウを前提にするコマンドも本来の結果になりませんでした。そのように失敗していた呼び出しが成功するようになり、結果は、起動と走査が終わった後に HTTP / MCP で送ったときと同じになります。リクエストの誤りは、これまでどおり起動の早い段階で返ります。走査の進捗は 10 秒ごとにログへ出ます。進捗が 120 秒間まったく動かなければ、警告をログに出して、そのままコマンドを実行します。挙動は接続のページの CLI の節にあります。
+- ⚠️ **CLI の一発実行は、起動から応答までの時間が延びます**: 応答が走査の後に返るようになり、走査の進捗が動いている限り、待ちに全体の上限はありません。プロセス全体に付けている外側のタイムアウトは、起動・走査・コマンドを含められる値にしてください（以前の時間に合わせた値は延ばします）。出力が途絶えたプロセスを打ち切る型のタイムアウトには、ログの進捗の行が効きます（`UnrealEditor-Cmd.exe` ではコンソールにも出ます）。無人の実行には `UnrealEditor-Cmd.exe` と `-unattended` を使ってください。`-unattended` が無いと、起動中のダイアログ（自動保存の復元の提案など）でコマンドが始まる前に止まり、`-unattended` なしの実行が残した復元の記録のために、次の回も同じように止まることがあります。
+- ⚠️ **CLI の一発実行の制限時間（単発 120 秒、シナリオ 1800 秒）は、コマンドを実行し始めてからの実際の時間で数えます**: 以前は上限の内に終わっていた長いコマンドが、`Timeout`（終了コード 1）になることがあります。
+- ⚠️ **一発実行のフラグと `-uaip-stdin-stream` を一緒に付けると、応答を書くようになりました**: 標準出力のセンチネルか応答ファイルに `InvalidParams`（ロールの設定でこの transport を止めているときは `PolicyViolation`）を書き、終了コード 2 で終わります。以前は、併用をログに出すだけで、応答を書きませんでした。
+- ⚠️ **CLI の一発実行は、コマンドの完了の前にエディタが終了したとき、`InternalError` を書いて終了コード 2 で終わるようになりました**: ウィンドウを閉じた、またはほかの接続がエディタの終了を求めたときは、完了の前にエディタが終了した旨の応答（単発のコマンドでは `SessionId` 付き。シナリオではシナリオのエラーの形で、`ErrorCode` と `ErrorMessage` だけ）を書きます。結果が既に出ているときは、その結果を書き、普段どおり終了コード 0 / 1 で終わります。一発実行の間は、どの接続からエディタの再起動を求めても新しいエディタは起動せず（結果が無ければ、この `InternalError` で終わります）、書き込みがダイアログを開いても、HTTP が返す途中経過の `ModalDialogPending` は返りません。
+- ⚠️ **CLI の一発実行は、待っている間にセッションが終えられると、コマンドを実行せずに `NotFound` と終了コード 2 で終わります**: 渡した `SessionId` のセッション、または一発実行が作ったセッションを、起動と走査の間にほかの接続が終えた（または同じ ID で作り直した）ときは、コマンドを実行しません。作り直されたセッションは、ほかの接続のものとして扱い、使わず、終えもしません。
+
 **修正**
 
+- ⚠️ **CLI のシナリオの一発実行は、すべてのステップが成功すると終了コード 0 で終わります**（`UAIPTransportCLI` モジュール）: `-uaip-scenario=` と `-uaip-scenario-file=` は、シナリオが完了してすべてのステップが成功しても、終了コード 1 で終わっていました。結果の文字列に `"ErrorCode"` が含まれるかで終了コードを決めていて、ステップの結果はどれもこれを持っていたためです。今は結果の最上位で決めます。`AllStepsSucceeded` が `true` で最上位に `ErrorCode` が無ければ 0、ステップの失敗・時間切れ・シナリオのエラーは、以前と同じく 1 です。終了コード 1 をシナリオの普段の結果として扱っていたスクリプトは直してください。
 - **マテリアルインスタンスの `Parent` に循環する値や受け付けない値を書いても、エディタが止まったり落ちたりしなくなりました**（`UAIPEditorMaterial` / `UAIPEditorShared` モジュール）: `SetAssetProperty` でマテリアルインスタンスの `Parent` に自分自身・自分の子孫・鎖が循環する親を書くと、プロセスを終了するまで応答が返らず、`CreateAsset` でそのような親を指定して MaterialInstanceConstant を作った場合も同じでした。これらは何も書く前に `InvalidParams` で断られます。親は変わらず、`CreateAsset` はアセットを残しません。`SetAssetProperty` では `Result.Reason` が `ParentIsSelf`・`ParentIsDescendant`・`ParentChainCyclic`・`ParentTypeNotAllowed`・`ParentRequired` のいずれかになります。`CreateAsset` はメッセージだけで答えます。各値の意味は[コマンドリファレンス](commands.md)を参照してください。
 - ⚠️ **循環する・null の `Parent` を書いたマテリアル関数インスタンスは、成功ではなく断られるようになりました**（`UAIPEditorMaterial` モジュール）: これまでは成功を返し、エンジンの後の処理（再コンパイル・サムネイルの描画）で落ちうる循環したインスタンスや、詳細パネルでは作れない親の無いインスタンスが残っていました。今後は `InvalidParams` と `ParentIsSelf`・`ParentIsDescendant`（新しい親のグラフの関数呼び出しを含みます）・`ParentChainCyclic`・`ParentRequired` で答えます。親の鎖が既に循環しているインスタンスのほかの欄を書くことも `ParentChainCyclic` で断られます。ただし、循環を直す循環しない `Parent` の書き込みは通ります。別の親を選ぶか、先に循環したアセットを直してください。
 - ⚠️ **マテリアルインスタンスの親に MaterialInstanceDynamic など（`UMaterial` でも `UMaterialInstanceConstant` でもないもの）を書けなくなりました**（`UAIPEditorMaterial` モジュール）: これまでは成功を返し、エンジンが受け付けない状態が残っていました。今後は `InvalidParams` と `ParentTypeNotAllowed` で断られ、今の親が既にそのような種類のときの書き戻しも断られます。正しい親を書いてください。
@@ -94,6 +104,15 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **人がクリックできない、または書き込みが届かないチェックボックスは、成功ではなく断られるようになりました**（`UAIPEditorUIAutomation` モジュール）: `SetCheckboxState` と `FillForm` の `Checkbox` 欄は、以前はチェックボックスがどういう状態でも成功を返していました。今は、チェックボックスがもう窓に無いとき（閉じた・作り直された・前に出ていないタブの中。`SnapshotUI` を呼び直してください）は `NotFound`、人がクリックできないとき（自分かそれを含むウィジェットが無効、切り替え式のパネルの今は出ていないページにある、または自分かそれを含むウィジェットが非表示・折りたたみ・クリックを受け付けない状態）は `NotAllowed`、通知は出したが指定の状態にならなかったとき（表示専用・持ち主が拒んだ・後で反映する）や設定の途中で窓から外れたときは `ExecutionFailed` を返します。`FillForm` は欄ごとに `ErrorMessage` で示し、1 つでも失敗すれば呼び出し全体が `ExecutionFailed` です。それでも値を変えたいときは、`SetAssetProperty` などのプロパティを書くコマンドで、束縛先のプロパティを直接書いてください。状態を値に束縛していないチェックボックス（一部のツールバーのボタンや自作のウィジェット）は、持ち主の拒否を検出できず、今までどおり成功を返します。
 - ⚠️ **モーダルウィンドウが開いている間も、既定ではチェックボックスへの書き込みが主窓に届きます**（`UAIPEditorUIAutomation` モジュール）: 書き込みはマウスを通さずチェックボックスへ直接届くので、人にはできないことをコマンドはできます。止めたい運用者は `[UAIP.UIAutomation]` の `GuardWriteCommands=True` にします（起動時に 1 回読みます）。`FillForm` は受け付けた時点だけで判定するので、その後に開いたモーダルウィンドウやメニューは、後の `Checkbox` の欄を止めません。
 - **`FillForm` の `MayLeaveEditorDirty` は、通知を出したあとで失敗したチェックボックスの欄も数えるようになりました**（`UAIPEditorUIAutomation` モジュール）: 値を変えた可能性のある欄が 1 つでもあれば `true`、チェックボックスの欄がすべてすでに指定の値だったときだけ `false` です。以前は、通知で値が書かれていても、欄がすべて失敗した呼び出しでは `false` でした。
+- **デモ版の `DumpInputState` の説明文が、デモ版の出力に無い `SeeCommand` を案内しなくなりました**（`UAIPRuntimeInput` モジュール）: これまでは製品版と同じ説明文で、`GameInputGate` が実際の判定を返すコマンドを `SeeCommand` で示すと書いていました。デモ版にはそのコマンドが無く、応答にも `SeeCommand` は付きません。今は、デモ版の説明文は、`RequiresCapabilities` に `NotInThisEdition` が入ることと、実際の判定を返すコマンドがこの版に無いことを書いています。応答の形と、製品版の説明文は変わりません。
+- ⚠️ **Niagara の Set Parameters にエントリを足すとき、読めない数値・真偽値は 0 として保存されず、断られるようになりました**（`UAIPEditorNiagara` モジュール）: `AddSetParameterEntry` と `AddSetParametersModule` は、これまで `DefaultValue` の `abc` を 0、`12abc` を `12`、`int32` の `1.5` を `1`、`bool` の知らない語を `false` にして、成功を返していました。`float`・`int32`・`bool` の `DefaultValue` は、全体がその型の値 1 つとして読めないとき、または範囲の外のとき、`InvalidParams` で断り、何も追加しません。対処: 10 進数 1 つ、10 進整数 1 つ、または `true` / `false` / `1` / `0` を渡してください。型の既定値にしたいときは、これまでどおり `DefaultValue` を省略します。
+- ⚠️ **Toolset ブリッジの `Toolset.Editor.Niagara.AddSetParameterEntry` と `Toolset.Editor.Niagara.AddSetParametersModule` は、Toolset が書かれたとおりの数値として読めない文字列を断るようになりました**（`UAIPEditorNiagara` モジュール）: 既定値の構造体が `NiagaraFloat`・`NiagaraInt32`・`NiagaraBool` のとき、その `Value` に渡した文字列を Toolset が数値として読めなければ、`InvalidParams` で断ります。これまで Toolset は 0 を、整数の欄（`NiagaraInt32` と `NiagaraBool`）では先頭の数字だけを保存して（`12abc` は `12`）、成功を返していました。float の `1e-3` と `1.0f`、bool の `true` も該当します。対処: JSON の数値で渡してください。bool は `-1` が true、`0` が false です。
+- ⚠️ **`AddSetParameterEntry` と `AddSetParametersModule` に渡した `bool` の既定値が、UE 5.8 以降でも保存されるようになりました**（`UAIPEditorNiagara` モジュール）: これまではエラーも無く捨てられ、`true` を渡すと成功が返るのに、パラメータには既定値が入っていませんでした。対処: UE 5.8 以降でこれらのコマンドを使って `bool` のパラメータを足していた場合は、値を確かめて設定し直してください。
+
+**変更**（設定の書き込み）
+
+- ⚠️ **コードの実行・接続・外部プロセスに届く設定の書き込み・保存・リセットに `ConfigExecutionSettingsEdit` が必要になりました**（`UAIPEditorShared`・`UAIPEditorEngineManagement`・`UAIPEditorProperty` モジュール）: `SetProjectSetting`・`SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults` と Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` は、基本の設定の Capability だけで成功していたため、Python を実行できないセッションでも Python の起動スクリプトを書き、再起動後に実行させることができました。Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定などはクラス全体で判定します。汎用のクラス（たとえば Play In Editor の起動パラメーター・外部の差分ツールのパス・オフラインのシェーダーコンパイラ・エンジン・エディタ・AI システムが生成するクラスの名前・パッケージ化と Android・iOS・Xcode の設定のパッケージ化・署名・ビルドの引数・接続先のホストとポート・待ち受けのサーバーを開く切り替え）ではリストにある危険なプロパティだけが対象です。保存・リセットも、そのプロパティがディスク上の値と違うとき、または比べられないときに要り、書き込みと保存を 1 段で行うコマンド（`SetProjectSetting`・`SetSectionProperties`）は、書かないプロパティにもその規則を当てます。**そのため、無関係なプロパティだけを変えたときでも、今まで通っていた保存が断られることがあります**。Live Link の設定のようにいつも比べられないクラスと、プロパティの値が ini に無い間や、エンジンが書く形と違う形で書かれている間は比べられないクラスがあるためです。呼び出しは `CapabilityNotAvailable` と `MissingCapabilities`（ポリシーが拒否しているときは `PolicyViolation` と `DeniedCapabilities`）で断られ、`Result.Reason: ExecutionReachingSetting`・`SettingsClass`・`Properties`・`Basis` が付きます。**同じ結果を得るには**、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=ConfigExecutionSettingsEdit` を追記します。`GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、要る Capability を `WriteRequirements` で事前に示します。
+- ⚠️ **エスケープの書き方が制御文字に戻る設定の値を、`InvalidParams` で断るようになりました**（`UAIPEditorShared` モジュール）: 改行やタブなどの制御文字をそのまま含む値は以前から断っていましたが、一部のプロパティでは、その検査の後にエンジンが `\n` のような書き方を本物の文字に戻していました。エンジンはこのような値を ini ファイルに正しく保存できないことがあるので、`SetProjectSetting`・`SetSettingsValues`・`SetSectionProperties` は断ります。同じ経路でプロパティを書くほかのコマンドも、制御文字に対して使っているエラーで断ります。解禁する Capability はありません。エスケープの書き方を外して送ってください。ローカライズできるテキスト（`FText`）に `\n` と書いた改行は、今までどおり受け付けます。
 
 **開発者向け**（UAIP を拡張する C++ プラグイン）:
 
@@ -101,6 +120,20 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - `UAIPEditorShared`: 新しい `FPropertyValueAdmissionRegistry` に、ドメインのモジュールが、書き込みを確定する前に値を断る判定器を登録できます（判定器が受け取るのは `FPropertyValueAdmissionJudgeContext`、返すのは `FPropertyValueRefusal` です）。
 - `UAIPEditorShared`: `FPropertyWriteAnnouncement` が書き込み前の値（`PreviousMemberValue`）を持つようになりました。`FPropertyWriteSetterRegistry` に登録した setter は、これを書き戻してから持ち主の setter を呼べます。コミット済みの書き込みを登録済みの setter へ渡す補助 `FCommittedWriteSetterOffer` も増えました。
 - 既存の API は変わりません。
+
+#### MCP Bridge 1.3.1 — 未リリース
+
+ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
+
+**変更**
+
+- ⚠️ **`uaip_reload_config` は、既定ではプロジェクト（`uproject_path`）を切り替えなくなりました。切り替える reload は `PolicyViolation` で拒否され、何も変わりません。** プロジェクトは、エディタが読む `Config/DefaultUAIP.ini`（`[UAIP.SafetyPolicy]` を含む）を決めるので、reload でプロジェクトを切り替えられると、エージェントが同じ PC の別のプロジェクトの許可設定を借りられてしまいました。今と違う `UProjectPath` を渡す、または `config.json` の `uproject_path` を書き換えてから reload すると、ゲストモード（`attach_only`）でも拒否されます。応答には `config.json` が今と違う項目も挙げられ、MCP クライアントを再接続するとその値でブリッジが起動する旨が添えられます。同じパスの再指定は、別の表記（大文字小文字・区切り文字・`.` / `..`）を含めて、従来どおり通り、今の表記が保たれます。**対処**: プロジェクトを切り替えるには、`config.json` の `uproject_path`（または `UAIP_UPROJECT_PATH`）を書き換えて MCP クライアントを再接続します。reload で切り替え続けたいときは、ブリッジを起動する前に、新しいキー `allow_reload_project_switch` を `config.json`（または `UAIP_ALLOW_RELOAD_PROJECT_SWITCH`）で `true` にします。このキーはブリッジの起動時にだけ読まれ、`allow_reload_launch_command` とは独立です。`true` のときは、プロジェクトを切り替えた reload のメッセージの末尾に、次のエディタが新しいプロジェクトの ini を読む旨の注記が付き、認証トークン・接続先の記録・ロールのトークンを読む場所も新しいプロジェクトの下に変わります。ブリッジが起動したエディタが動いている間は、切り替えは引き続き拒否されます。`allow_reload_launch_command` を `true` にした環境では、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定は単独では保証になりません。詳細は [設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照。
+- ⚠️ **`UProjectPath` にエンジン標準の `-ini:UAIP:` 上書きを埋め込む経路は、`allow_reload_uaip_ini_override` に加えて `allow_reload_project_switch` も要るようになりました。** これまでは `allow_reload_uaip_ini_override` だけで通っていましたが、そのパスは今の値と違うので、プロジェクトの切り替えとして扱われます。`allow_reload_uaip_ini_override` だけが `true` の場合は `PolicyViolation`、`allow_reload_project_switch` だけが `true` の場合は従来どおり `InvalidParams` で拒否されます。受け付けるには、ブリッジを起動する前に両方を `true` にします。
+- **インストーラは、`allow_reload_project_switch` が `true` のときに警告するようになりました。** 安全を緩めるほかの `config.json` のキーと同じ扱いです（`install.ps1` / `install.sh`）。
+
+**修正**
+
+- **`uaip_reload_config` が断られた後の `uaip_get_editor_status` の `RecommendedAction` が、理由を問わず「`config.json` を直す」と案内する誤りを直しました。** これまでは、どの拒否にも、`config.json` を直さないと次の起動でブリッジが起動しないと案内していました。今は、断られた時点の `config.json` の状態に合わせて案内します。ブリッジが起動できないときだけ直すよう案内し、`config.json` が次の起動について何も変えないときは原因ではなかったと案内し、起動コマンド・プロジェクト・起動時にだけ読む設定が今と違う値になっているときは、再接続の前に確かめるよう案内します。拒否文の末尾にはその状態の説明が付き、文言は 2 か所変わります。比べる相手が「今の値」（以前は、ブリッジの起動時の値）になり、空の値は「(not set)」と表示されます。通った reload も、`config.json` のままではブリッジが起動できないときは、同じ注記を返します。`Data.Config.LastReloadError` は文字列のままです。
 
 ---
 
