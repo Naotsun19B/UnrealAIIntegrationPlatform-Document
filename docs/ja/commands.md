@@ -728,18 +728,118 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 ## UAIP.Editor.Engine.ConfigSettings
 
-`ISettingsModule` 経由でプロジェクト設定やエディタ設定を管理するコマンド群。`ContainerName / CategoryName / SectionName` の 3 階層パスでセクションを指定します。書き込み操作はプロジェクトの `Config/` ディレクトリ配下のファイルのみ許可されます（エンジン ini ファイルは `PolicyViolation` で拒否）。
+`ISettingsModule` 経由でプロジェクト設定やエディタ設定を管理するコマンド群。`ContainerName / CategoryName / SectionName` の 3 階層パスでセクションを指定します。書き込み操作はプロジェクトの `Config/` ディレクトリ配下と、プロジェクトの `Saved/Config/` 配下の実行中のエディタの保存先のファイルのみ許可されます（エンジンの ini ファイルと UAIP 自身の ini ファイルは `PolicyViolation` で拒否）。コードの実行や接続につながる設定と、このマシンのすべてのプロジェクトで共有される設定は、追加の Capability も要ります。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照してください。
 
 | コマンド | 説明 |
 |---|---|
 | 🆓 `ListSettingsContainers` | 登録済みの設定コンテナ（`Project`、`Editor` など）を一覧表示。Capability 不要 |
 | 🆓 `ListSettingsCategories` | コンテナ内の設定カテゴリを一覧表示。Capability 不要 |
-| 🆓 `ListSettingsSections` | カテゴリ内の設定セクションを一覧表示。Capability 不要 |
-| 🆓 `GetSettingsSchema` | セクションの編集可能プロパティ（名前・型・説明・デフォルト値・編集条件）を JSON アーティファクトで返す（`EditorInspect` 必要） シークレットプロパティの既定値は `***` と `IsMasked: true` になる（以前は平文）。`IsSecret` は、既定値の中にシークレットがあるプロパティでも真になる（宣言だけでなく、設定クラスの既定値が持つ値で判定する）。新しい `HoldsDynamicValue` は、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティで真になり、そうした値は中身によってシークレットになりうる。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
+| 🆓 `ListSettingsSections` | カテゴリ内の設定セクションを一覧表示。Capability 不要。各セクションは操作ごと（`Write`・`PersistedWrite`・`Save`・`Reset`）の `WriteRequirements` を持つ — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| 🆓 `GetSettingsSchema` | セクションの編集可能プロパティ（名前・型・説明・デフォルト値・編集条件）を JSON アーティファクトで返す（`EditorInspect` 必要） シークレットプロパティの既定値は `***` と `IsMasked: true` になる（以前は平文）。`IsSecret` は、既定値の中にシークレットがあるプロパティでも真になる（宣言だけでなく、設定クラスの既定値が持つ値で判定する）。新しい `HoldsDynamicValue` は、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティで真になり、そうした値は中身によってシークレットになりうる。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。各セクションは操作ごとの `WriteRequirements` を、各プロパティは `RequiresAdditionalCapability` を持つ — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | 🆓 `GetSettingsValues` | セクションの現在のプロパティ値を JSON アーティファクトで返す。シークレットフィールド（名前がシークレットパターンに一致・シークレットメタデータあり・ファイルパス型）は `***` でマスク（`EditorInspect` 必要） 名前だけでシークレットと分かるプロパティもマスクされる。値の中にシークレットがある、または中身を読めない型の値を持つフィールドもマスクされる（`FInstancedStruct` のような動的な型の構造体は中身まで見る）ので、1.2.0 で読めた値が `***` になる場合がある。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
-| `SetSettingsValues` | `Properties` マップを `ImportText` 経由で設定オブジェクトにマージ。`DryRun`（検証のみ・適用なし）に対応。`ConfigSettingsEdit` 必要。PIE 中は実行不可。値はエンジンのテキスト形式のみを受け取るため、参照・コンテナ・組み込みカタログ外の構造体は **どの Capability を付与しても拒否されます** — これらは同じ設定オブジェクトへ届き `ValueJson` を受け取る `SetProjectSetting` で書いてください。途中までしか解釈できない値は、断片が適用されるのではなく `InvalidParams` で拒否されるようになりました 渡した `Properties` は、シークレットかどうかに関わらず監査ログ・完了通知・コマンドの記録で伏せられ、失敗理由の文も伏せられる。呼び出し側への応答は変わらない。拒否の文は送った値を引用せず、プロパティ・型やフラグ・足りない Capability の名前だけを示す。プロパティが受け付けなかった値は、シークレットかどうかに関わらずプロパティ名だけを示す固定の 1 文（`Property 'X' cannot be written: the value was not accepted for this property.`）で断るため、エンジンの取り込み処理が何に不満だったかは出ない。`DryRun` では、シークレットプロパティの変更前・変更後の値が `***` と `IsMasked: true` になる（以前は `null`）。変更の一覧は値を読まないので、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティは、中身に関わらず伏せられ、そのプロパティの拒否の文も値を引用しない。`IncludeSecretValues` は `DryRun` の平文を返す。`DryRun` なしの応答には値が含まれないので何もしない。`DryRun` のシークレットの欄が 64 件を超えるときは、同じ `Properties` に、応答の `NextSecretValuesOffset` を値にした `SecretValuesOffset` を付けて送り直すと残りを読める（不正な offset は `InvalidParams`） — [シークレット値の読み取り](#reading-secret-values)を参照。プロパティが宣言する `ClampMin` / `ClampMax` の外の数値は、詳細パネルと同じく `DryRun` の有無にかかわらず `InvalidParams` で拒否される。文はプロパティ名と範囲を示し、値は含まない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `SaveSettings` | `ISettingsSection::Save()` 経由で設定を ini ファイルに書き出す。`ConfigSettingsSave` 必要。PIE 中および `bDisableSave` 設定時は実行不可 |
-| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsReset` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない |
+| `SetSettingsValues` | `Properties` マップを `ImportText` 経由で設定オブジェクトにマージ。`DryRun`（検証のみ・適用なし）に対応。`ConfigSettingsEdit` 必要。PIE 中は実行不可。値はエンジンのテキスト形式のみを受け取るため、参照・コンテナ・組み込みカタログ外の構造体は **どの Capability を付与しても拒否されます** — これらは同じ設定オブジェクトへ届き `ValueJson` を受け取る `SetProjectSetting` で書いてください。途中までしか解釈できない値は、断片が適用されるのではなく `InvalidParams` で拒否されるようになりました 渡した `Properties` は、シークレットかどうかに関わらず監査ログ・完了通知・コマンドの記録で伏せられ、失敗理由の文も伏せられる。呼び出し側への応答は変わらない。拒否の文は送った値を引用せず、プロパティ・型やフラグ・足りない Capability の名前だけを示す。プロパティが受け付けなかった値は、シークレットかどうかに関わらずプロパティ名だけを示す固定の 1 文（`Property 'X' cannot be written: the value was not accepted for this property.`）で断るため、エンジンの取り込み処理が何に不満だったかは出ない。`DryRun` では、シークレットプロパティの変更前・変更後の値が `***` と `IsMasked: true` になる（以前は `null`）。変更の一覧は値を読まないので、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティは、中身に関わらず伏せられ、そのプロパティの拒否の文も値を引用しない。`IncludeSecretValues` は `DryRun` の平文を返す。`DryRun` なしの応答には値が含まれないので何もしない。`DryRun` のシークレットの欄が 64 件を超えるときは、同じ `Properties` に、応答の `NextSecretValuesOffset` を値にした `SecretValuesOffset` を付けて送り直すと残りを読める（不正な offset は `InvalidParams`） — [シークレット値の読み取り](#reading-secret-values)を参照。プロパティが宣言する `ClampMin` / `ClampMax` の外の数値は、詳細パネルと同じく `DryRun` の有無にかかわらず `InvalidParams` で拒否される。文はプロパティ名と範囲を示し、値は含まない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `SaveSettings` | `ISettingsSection::Save()` 経由で設定を ini ファイルに書き出す。`ConfigSettingsSave` 必要。PIE 中および `bDisableSave` 設定時は実行不可。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsReset` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+
+<a id="settings-write-requirements"></a>
+### 設定の書き込み: 何が断られ、何が要るか
+
+設定オブジェクトを書く・保存する・リセットするコマンドに当てはまります: `SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults`・`UAIP.Editor.Property.SetProjectSetting`、および Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults`。`DryRun` も本番の呼び出しと同じ判定を受けます。断られた呼び出しは何も変えません（値・ファイル・通知のどれも）。
+
+**書き込みの判定の順序。** 引数、次に `DisableSave`（ディスクに書くコマンド）、次にこれまでもあったエディタの状態のガード、次に書き込み先、次にそのセクションが編集・保存・リセットできるか、最後に追加の Capability の順です。Capability では解けない拒否が、解ける拒否より先に出ます。この結果、`SaveSettings` は `DisableSave` をエディタの状態のガードより先に判定するようになり、`DisableSave` が有効なままプレイ中に保存すると、以前の `NotAllowed` ではなく `PolicyViolation` を返します。
+
+**セッションが何を持っていても断られるもの** — `PolicyViolation`。`Result.Reason` と、ファイルが関わるときは `Result.Path`（プロジェクトからの相対パス、または場所の種類とファイル名だけ。ユーザー名を含む完全なパスは返しません）を返します:
+
+| `Reason` | 条件 |
+|---|---|
+| `UAIPConfig` | 書き込み先が UAIP 自身の ini ファイル（プラットフォーム別・ユーザー別のものを含む）、または設定クラスがそこに保存される |
+| `OutsideProject` | 書き込み先がエンジンのディレクトリなど、プロジェクトの外 |
+| `NoSettingsObject` | 設定オブジェクトを持たないセクションの保存またはリセット。そうしたセクションへの値の書き込みは、従来どおり `ExecutionFailed` |
+| `CustomSaveHandler` / `CustomResetHandler` | セクションが独自の保存・リセット処理を持ち、UAIP が書き込み先を確かめられない。エディタのキーボードショートカットのリセットはこれで断られる（保存は断られない。次の見出しを参照） |
+| `Unverifiable` | 保存先のファイルを特定できなかった |
+| `UnexpectedDestination` | 保存先が `Saved/Config/` の下だが、実行中のエディタの保存先ではない（たとえば別のプラットフォームのフォルダ） |
+
+編集・保存・リセットできないセクション（下のレポートの `CannotEdit`・`CannotSave`・`CannotReset`）は、Capability を見る前に `NotAllowed` で断られ、Capability の名前は挙げません。
+
+**追加の Capability が要る設定。** `ConfigSettingsEdit`・`ConfigSettingsSave`・`ConfigSettingsReset` に加えて要ります:
+
+| Capability | 要るとき | `Reason` |
+|---|---|---|
+| `ConfigExecutionSettingsEdit` | その設定がコードを実行する・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める、のいずれかに届く。クラス全体が対象のもの（たとえば Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定と、Game Features のプラグインのテンプレート）はどのプロパティでも要る。汎用のクラスでは、リストにある危険なプロパティだけが対象（たとえば Play In Editor の追加の起動パラメーターと Play From Here のプレイヤースタートのクラス、`GameSingletonClassName`・`AssetManagerClassName` のようにエンジンと AI システムが読み込んで生成するクラスの名前、パッケージ化の設定のカスタムビルド、Movie Render Graph がレンダーの後に起動するプレイヤー） | `ExecutionReachingSetting` |
+| `ConfigUserGlobalSettingsEdit` | その設定がユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される: エディタの個人設定（コンテンツブラウザー・パフォーマンス・キーボードショートカットなど）と、グローバルなユーザー設定 | `UserGlobalConfig`（両方なら `ExecutionReachingSetting+UserGlobalConfig`） |
+
+どちらも DefaultDenied で、デモ版には含まれません。要る Capability が付与されていない書き込みは `CapabilityNotAvailable` で断られ、`MissingCapabilities` に不足しているものをすべて並べます（書く値の型が要る `PropertyStructuredEdit` なども含め、1 回の応答で挙げます）。ポリシーの `DeniedCapabilities` に挙がっている Capability があれば `PolicyViolation` で、`Result.DeniedCapabilities` に載り、メッセージは付与を勧めません。セッションが無い呼び出しは、名前を挙げない `CapabilityNotAvailable` です。拒否には `SettingsClass`・`Properties`（クラス全体のときは省略）・`Basis`、ユーザーごとのファイルのときは `Path` も付きます。
+
+**`ConfigExecutionSettingsEdit` のリストにあるもの。** 汎用のクラスの設定は、値の行き先で選んでいます。例を挙げます（`クラス.プロパティ`。エンジンのバージョンによって無いものや、プラグインが有効なときだけあるものを含みます）:
+
+| 種類 | 例 |
+|---|---|
+| パッケージ化・署名・ビルドの引数 | `ProjectPackagingSettings.PackageAdditionalCompressionOptions`、`ProjectPackagingSettings.CustomStageCopyHandler`、`AndroidRuntimeSettings.KeyStore`、`IOSRuntimeSettings.AdditionalLinkerFlags`、`XcodeProjectSettings.AppStoreConnectKeyPath` |
+| 外部のプログラムとライブラリ、渡す引数、読み込むモジュール、実行するコンソールコマンド | `EditorLoadingSavingSettings.TextDiffToolPath`、`CaptureManagerSettings.ThirdPartyEncoder`、`UsdProjectSettings.AdditionalPluginDirectories`、`AudioEditorSettings.AudioMixerModuleName`、`NetworkPredictionSettingsObject.DevHUDs` |
+| エンジンやエディタが生成するクラスの名前（入力・UI・レベル・収録・レンダリング） | `InputSettings.DefaultPlayerInputClass`、`UserInterfaceSettings.CustomScalingRuleClass`、`WorldPartitionSettings.RuntimeHashDefaultClass`、`TakePresetSettings.TargetRecordClass`、`MovieRenderPipelineProjectSettings.DefaultLocalExecutor` |
+| 接続先のホスト・ポート・アドレス | `ConcertClientConfig.DefaultServerURL`、`MQTTClientSettings.DefaultURL`、`ADMSpatializationSettings.IPAddress` |
+| 待ち受けやサーバーを開く切り替えとポート（起動時、またはパッケージ後のビルドで） | `AndroidFileServerRuntimeSettings.bAllowExternalStartInShipping`、`StageMonitoringSettings.MonitorSettings`、`DMXProtocolSettings.InputPortConfigs` |
+
+リストにあるクラスを継承したクラスも、同じ行で判定します。この表は例だけです。また、UAIP が使うリストは、実行に届きうる設定をすべて含むことを保証しません。個々の設定に何が要るかは `WriteRequirements` で調べてください（下の「書く前に必要なものを読む」を参照）。
+
+次の設定は意図して外してあり、基本の Capability だけで書けます: 起動マップ・既定のゲームモード・ゲームインスタンスのクラス（`GameMapsSettings.GameInstanceClass`）、Interchange の取り込みのパイプライン、ソースコードエディタの選択、プロジェクトの会社名・プロジェクト名・著作権表示。マップを指すだけの設定（自動テスト・性能テスト・テンプレート・HLOD の作成・ワールドのブックマーク・MetaHuman の照明のプリセット）も、起動マップと同じ扱いです。マップを開いても、起動マップの設定でできること以上のことはできないためです。値を読み込むだけ、データとして読むだけ、照合や表示に使うだけの設定も、リストにありません。
+
+`Basis` は Capability が要る理由を示します: `WholeClass`、`PropertyWritten`（書くプロパティがリストにある）、`DiffersFromFile`（保存で、リストにあるプロパティがディスク上の値と違う）、`DiffersFromReset`（リセットで、リストにあるプロパティが変わる）、`PendingInFile`（下を参照）、`Unverifiable`（比較できないので Capability を要求する）。書いて保存する操作は 2 つを `+` でつなぎます（たとえば `PropertyWritten+DiffersFromFile`）。
+
+**保存とリセットは値を比べます。** 汎用クラスの保存・リセットで `ConfigExecutionSettingsEdit` が要るのは、リストにあるプロパティの値がディスク上の値（リセットなら戻した後の値）と違うときだけです。リストにあるプロパティが変わっていなければ、同じクラスのほかのプロパティを変えて保存する操作は、この Capability なしで通ります。文字列は、大文字と小文字だけの違いも「違う」とみなします。どの ini にも書かれていないプロパティは、UAIP が組み込みの既定値を把握していれば、その値と比べます。比べられないプロパティがあるクラスの保存・リセットには、ほかのプロパティだけを変えるときも Capability が要ります（たとえば Live Link の設定。下の表を参照）。`SetProjectSetting` と `SetSectionProperties` は書き込みと保存を 1 段で行うので、書かないプロパティにも保存の規則を当てます。エディタがメモリ上にだけ持つ値は「違う」とみなします。共有の `Config/Default*.ini` に保存するクラスで、手元の `Saved/Config/` や `Config/User*.ini` にだけある値も同じです。エンジンは保存やリセットで ini ファイル全体を書き出すので、メモリ上にだけある別のリスト内クラスの値（`PendingInFile`。クラスは `Result.PendingClasses` に載る）や、保留中のユーザーごとの値があっても Capability が要ります。
+
+**リストにあるプロパティを変えていなくても、保存に Capability が要るクラス。** 誤りではありません。値が同じだと UAIP が確かめられないか、エディタの値が実際にファイルと違うためです。代表例を挙げます（すべてではありません。使うクラスは `WriteRequirements` で調べてください）:
+
+| いつ | クラス（プロパティ） | リセット |
+|---|---|---|
+| 比べる ini ファイルに、そのプロパティの値が無い間 | `CaptureManagerSettings`（`DefaultUploadHostName` と、独自のコマンド引数）、`CaptureManagerEditorSettings`（`bLaunchIngestServerOnLiveLinkHubConnection`）、`AndroidFileServerRuntimeSettings`（`SecurityToken`）、生成した Web API クライアントの設定クラス（`WebAPIDeveloperSettings` を継承したもの。ホストと URL）、`PixelStreaming2PluginSettings`（`ConnectionURL`・`AutoStartStream` など） | できない |
+| 同上 | `AvaMediaSettings`（`bAutoStartWebServer`・`HttpServerPort`・`LocalPlaybackServerSettings`） | できる（Capability が要る） |
+| いつも（プロパティの型のため） | `LiveLinkSettings`（`DefaultRoleSettings`）、`NetworkPredictionSettingsObject`（`Settings`）、`SlateRHIRendererSettings`（`SlatePostSettings`）、`MetaHumanCharacterPaletteProjectSettings`（既定のキャラクターのパイプライン）、`InstancedActorsProjectSettings`（`DefaultConfig`）、`MetaHumanCharacterUAFProjectSettings`（`Blueprints`） | できない |
+| 同上 | `CreateWidgetToolSettings`（`CreateWidgetStacks`） | できる（Capability が要る） |
+| そのプロパティに値を入れて保存した後 | `UserInterfaceSettings`（`SoftwareCursors`。古いバージョンのエンジンで設定したカーソルが ini に残っているときも）、`WaveformEditorTransformationsSettings`（`LaunchTransformations`）、`LiveLinkComponentSettings`（`DefaultControllerForRole`） | できない |
+| 同上 | `AnimationModifierSettings`（`DefaultAnimationModifiers`）、`LiveLinkSequencerSettings`（`DefaultTrackRecordersForController`） | できる（Capability が要る） |
+| エンジンやプラグインが起動後に入れた値が、ファイルと違う間 | `NavigationSystemV1`（`SupportedAgents`） | できない |
+| 同上 | `VRModeSettings`（`ModeClass`） | できる（Capability が要る） |
+| プロジェクトに、保存先の `Config/Default<名前>.ini` がまだ無い間（`SetProjectSetting` では当たらない） | `UsdProjectSettings`（`AdditionalPluginDirectories`）、`PerformanceCaptureSettings`（`DatabaseHelperClass`・`ViewModelClass`・`MocapManagerUI`）、`MVVMDeveloperProjectSettings`（`DefaultResolverValue`） | できない |
+| その名前の ini ファイルが 1 つも無い間（`SetProjectSetting` でも当たる） | `ADMSpatializationSettings`（`IPAddress`・`IPPort`） | できない |
+
+「できない」は、何を付与しても、エンジンがそのセクションのリセットを許さないことを表します。どの ini ファイルと比べるかはコマンドによって違います。`SetProjectSetting` はこの PC の `Saved/Config/` も見ますが、セクションを扱うコマンドは、保存先のファイルまでの層だけを見ます。そのため、答えがコマンドによって違うことがあります（たとえば `CaptureManagerEditorSettings`）。
+
+保存先のファイルがまだ無い設定は、Capability のあるセッションで 1 回保存するとファイルができ、その後は値を比べられるようになります。
+
+次の場合も同じことが起こりえます:
+
+- **手で書いた ini や、別のバージョンのエンジンが書いた ini。** 今のエンジンが書く形と違う値（一部のメンバーを省いた構造体や、古い名前のクラスなど）は、比べられないことがあります。Capability のあるセッションで 1 回保存すると、今の形に書き直されます。
+- **UMG エディタの設定のコンパイラオプション。** `UMGEditorProjectSettings` のプロパティを変えるたびに、エンジンは `DirectoryCompilerOptions` をフォルダ名の順に並べ替えます。ini の並びが違うと、次の保存で「違う」とみなされます。
+- **Enhanced Input を使い、`DefaultInput.ini` が読み取り専用のとき。** Enhanced Input は、既定の入力のクラスをメモリ上で自分のクラスに替えます。それをファイルに書けない間は、`InputSettings` の保存に Capability が要ることがあります。
+- **別の設定クラスの、保存していない変更。** リストにあるプロパティをメモリ上で変えて保存していないと、同じファイルに保存されるすべてのクラスの保存・リセットに Capability が要ります。リストにあるプロパティを持たないクラスも同じです（`PendingInFile`）。
+- **パッケージ化の設定の `bBuildHttpChunkInstallData`。** 有効にすると、リストにある `HttpChunkInstallDataDirectory` と `HttpChunkInstallDataVersion` が空なら、エンジンが値を入れます。`SetProjectSetting` と `SetSectionProperties` はこれを認め、上の場合に当たらなければ、入った値ごと保存します。`SetSettingsValues`（メモリのみ）で有効にした場合は、エンジンは値を入れないので、2 つは空のまま残り、後の保存にも Capability は要りません。人がエディタの設定画面で有効にして、まだ保存していない間は、入った値がファイルと違うので、保存に Capability が要ります。
+
+**メモリだけの書き込み。** `SetSettingsValues` はメモリにだけ書くので `DisableSave` では止まりませんが、上の Capability の規則は当てはまります。判定は、後で保存したときの書き込み先で行います。エンジン自身がその値を後で保存することは、UAIP では止められません。
+
+**制御文字。** `SetProjectSetting`・`SetSettingsValues`・`SetSectionProperties` は、改行やタブなどの制御文字を含む値を `InvalidParams` で断ります。配列や構造体の中の値も同じです。`\n` のようなエスケープの書き方も、プロパティが制御文字に戻すものは断ります。エンジンがこのような値を ini ファイルに正しく保存できないことがあるためで、解禁する Capability はありません。ローカライズできるテキスト（`FText`）には、`INVTEXT("...")` などのテキスト形式を受け付けるコマンドなら、その中に `\n` と書いて、今までどおり改行を入れられます。
+
+**キーボードショートカット。** エディタのキーボードショートカット設定の保存には `ConfigUserGlobalSettingsEdit` が要り、その効果はエンジンの「既定として設定」と同じです。まず利用者が変えたショートカットをすべて消すので、すべてのプロジェクトでショートカットが既定に戻ります。リセットは `CustomResetHandler` で断られます。
+
+**Toolset ブリッジ。** `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` は、Toolset を呼ぶ前に同じ規則で判定されます。さらに、`ContainerName`・`CategoryName`・`SectionName` の欠け・空・長すぎる値を `InvalidParams` で断り、`DisableSave` の間のディスクへの書き込みを断り、編集・保存・リセットできないセクションを断ります（従来は Toolset に任せていました）。ほかのオブジェクトを指すプロパティの中身を書くときは、その書き込み自体が要る Capability に加えて、どの設定クラスでも `ConfigExecutionSettingsEdit` が要ります。
+
+**書く前に必要なものを読む。** `GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、同じ判定を事前に返します（Toolset ブリッジの読み取りは返しません）:
+
+| 欄 | 意味 |
+|---|---|
+| `WriteRequirements` | `GetProjectSetting` は、設定オブジェクトについて [書き込みに何が必要かを知る](#書き込みに何が必要かを知る) の共通のレポートを返す。`ListSettingsSections` と `GetSettingsSchema` はセクションごとに、操作別の項目を持つオブジェクトを返す: `Write`（メモリのみ、`SetSettingsValues`）、`PersistedWrite`（書いて保存、`SetSectionProperties`）、`Save`、`Reset` |
+| `IsWritable` / `RefusalReason` | 何を付与してもその操作が成功しうるか。`RefusalReason` は上の `Reason` の値、または `CannotEdit` / `CannotSave` / `CannotReset` |
+| `AdditionalRequiredCapabilities` | 基本の Capability に加えて要るもの。`ConfigExecutionSettingsEdit` と `ConfigUserGlobalSettingsEdit` |
+| `RequirementScope` | `None`、`Section`（セクション全体）、`Properties`（一部のプロパティだけ。このセクションの保存・リセットは今の値で判定するので、後で書くと答えが変わりうる） |
+| `MissingCapabilities` / `DeniedCapabilities` | セッションに足りないもの、明示的に拒否されているもの |
+| `UnavailableDetail` | その Capability がこのエディションに無いとき `NotInThisEdition`（不足としては挙げない） |
+| `Basis` / `PendingClasses` / `Path` | 拒否のときと同じ |
+
+`GetSettingsSchema` は各プロパティに `RequiresAdditionalCapability` も付けます。これらの答えは書き込みと同じ規則で出るので、レポートが可能と示す書き込みが、これらの理由で断られることはありません。
+
+**同じ値の書き込み。** `SetProjectSetting` は値に関係なく権限と書き込み先を判定しますが、値が変わらないときは変更通知も保存もしません。秘密の設定は例外で、書く前の値を読まないので、通知も保存もこれまでどおり行います。
+
+**保存がファイルに届かないとき。** `SetProjectSetting` は保存の後に、エンジンがファイルに書かない節の設定が、保存先のファイルに届いたかを確かめます。エンジンは一部のファイルの一部の節しか書きません（たとえば Engine ファイルは、自分が載せた節だけを書き、Python の設定の節はその中にありません）。そのため `SaveConfig()` が普通に戻っても、値はメモリにだけ残り、エディタを再起動すると失われます。このときは成功とせず `ExecutionFailed` で失敗します。`Result` には `SettingsClass`・`PropertyPath`・`Section`・`Path`（上で説明した形のファイル）・`MemoryValueKept: true` が入ります。メモリ上の値は、エディタを再起動するか値を戻すまで変わったままだからです。失敗のときは artifact を保存しません。エンジンが書く節はこの判定の対象外です。エンジンは既定の層と違うキーだけを保存するので、既定と同じ値のキーがファイルに無いのは正しい結果です。確かめるのはキーの有無だけで、値は比べません。エンジンが書かない節でも、同じキーが前からファイルに在れば、ファイルの値が古いままでも成功になります。値が変わらないとき（保存もしないとき）は何も確かめません。
 
 ### Toolset ブリッジ — ConfigSettings（8 コマンド）🧩
 
@@ -752,9 +852,9 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | `Toolset.ConfigSettings.ListSections` | カテゴリ内の設定セクションを一覧表示 |
 | `Toolset.ConfigSettings.GetSectionSchema` | セクションのプロパティスキーマを取得 |
 | `Toolset.ConfigSettings.GetSectionPropertyValues` | 指定したプロパティの現在値を取得。`PropertyNames`（1 つ以上のプロパティ名の配列）が必須。`Result` は JSON 文字列で、シークレットプロパティは `***`。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)と[型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 |
-| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `Toolset.ConfigSettings.SaveSection` | 現在のメモリ上の設定をセクションの ini ファイルに書き出す（`ConfigSettingsSave` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 |
-| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsReset` 必要） |
+| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.SaveSection` | 現在のメモリ上の設定をセクションの ini ファイルに書き出す（`ConfigSettingsSave` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsReset` 必要）。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 
 <a id="toolset-bridges--configsettings-typed-values-and-masked-results"></a>
 ### Toolset ブリッジ — ConfigSettings：型どおりの値とマスクされた結果
@@ -1456,8 +1556,8 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 | `SetAssetProperty` | アセットのプロパティを設定し `MarkPackageDirty` を呼ぶ `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。対象が Blueprint アセットのときの後処理と「コンパイルしていない」警告は、書く前に行った比較で決まるので、`Changed: false` でも出ることがあります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `PropertyPath` は `Instanced` プロパティが持つオブジェクトの中まで続けられます（例: `SensesConfig[0].SightRadius`）。[Instanced サブオブジェクトへのプロパティパス](#instanced-subobject-paths)を参照してください。  書き込み先が、専用のコマンドが書き込む Blueprint の中のオブジェクトのときは、`InvalidParams` と `Result.Reason: BlueprintSubobjectHasDedicatedCommands` で断ります。`Result.SuggestedCommand` に使う専用のコマンドが入り（複数あるときはカンマ区切り）、書き込みは起きません。 |
 | 🆓 `GetBlueprintDefault` | Blueprint CDO のプロパティ値を取得 `IncludeSecretValues` を取る。PIE や Simulate の間も読める |
 | `SetBlueprintDefault` | Blueprint CDO のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る（以前は `ExecutionFailed`）。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| 🆓 `GetProjectSetting` | `UDeveloperSettings` CDO のプロパティ値を取得 `IncludeSecretValues` を取る |
-| `SetProjectSetting` | `UDeveloperSettings` CDO のプロパティを設定し `SaveConfig()` を呼ぶ。`DisableSave` が有効なときは `PolicyViolation` で拒否します（以前は `ExecutionFailed` と "Save operations are disabled by safety policy." でした）。`IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 書く前の値は常に伏せられます。印は `***` と `IsMasked: true` になりました（以前は `***REDACTED***`）。`IsMasked` が指すのは `PreviousValue` だけです。`NewValue` は書いた後に読み直した平文の値です（秘密の設定のときだけ `***`）— [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| 🆓 `GetProjectSetting` | `UDeveloperSettings` CDO のプロパティ値を取得 `IncludeSecretValues` を取る。`WriteRequirements` に `SetProjectSetting` の拒否と追加の Capability も示す — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `SetProjectSetting` | `UDeveloperSettings` CDO のプロパティを設定し `SaveConfig()` を呼ぶ。エンジンがその節をファイルに書かず、ファイルに同じキーも無いときは `ExecutionFailed` で失敗し、値はメモリ上で変わったままになる（`Result.MemoryValueKept: true`）。`DisableSave` が有効なときは `PolicyViolation` で拒否します（以前は `ExecutionFailed` と "Save operations are disabled by safety policy." でした）。`IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 書く前の値は常に伏せられます。印は `***` と `IsMasked: true` になりました（以前は `***REDACTED***`）。`IsMasked` が指すのは `PreviousValue` だけです。`NewValue` は書いた後に読み直した平文の値です（秘密の設定のときだけ `***`）— [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | 🆓 `GetDataTableRow` | DataTable 行のプロパティ値を取得 `IncludeSecretValues` を取る |
 | `SetDataTableRow` | DataTable 行のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 

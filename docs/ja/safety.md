@@ -1087,6 +1087,12 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | `ConfigSettingsEdit` | プロジェクト設定・エディタ設定の変更および raw ini キーの書き込み — `SetSettingsValues`（`DryRun` 呼び出しにも必要）、`SetConfigValue`（ランタイム） |
 | `ConfigSettingsSave` | `ISettingsSection::Save()` 経由でのディスク書き出し — `SaveSettings`（`bDisableSave` が設定されている場合は実行不可） |
 | `ConfigSettingsReset` | 設定をクラスデフォルトに戻す — `ResetSettingsToDefaults` |
+| `ConfigExecutionSettingsEdit` | コードの実行を始める・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める設定の書き込み・保存・リセット。基本の設定の Capability（`ConfigSettingsEdit` / `ConfigSettingsSave` / `ConfigSettingsReset`、`SetProjectSetting` では `ProjectConfigEdit`）に加えて要る。Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定のようにクラス全体が対象のものはどのプロパティでも要り、汎用のクラスではリストにある危険なプロパティだけが対象（たとえば、パッケージ化・署名・ビルドの引数、外部のプログラムやライブラリの場所、エンジンが生成するクラスの名前、接続先のホストとポート。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照）。`SetProjectSetting`・`SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults` と、Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` に当てはまる。拒否には `Result.Reason: ExecutionReachingSetting` が付く。デモ版には含まれない |
+| `ConfigUserGlobalSettingsEdit` | ユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される設定（エディタの個人設定とグローバルなユーザー設定）の書き込み・保存・リセット。基本の設定の Capability に加えて要る。対象は同じ 7 コマンド。拒否には `Result.Reason: UserGlobalConfig`（両方が要るときは `ExecutionReachingSetting+UserGlobalConfig`）と、場所の種類とファイル名を示す `Result.Path` が付く。デモ版には含まれない |
+
+この 2 つの Capability はどちらも DefaultDenied です。付与されていないと、該当する書き込みは `CapabilityNotAvailable` と `MissingCapabilities` で断られます（ポリシーが拒否しているときは `PolicyViolation` と `DeniedCapabilities`）。`GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、要る Capability を `WriteRequirements` で事前に示します。付与するには、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=ConfigExecutionSettingsEdit` と `+AllowedCapabilities=ConfigUserGlobalSettingsEdit` を追記します（[DefaultDenied Capability の有効化](#defaultdenied-capability-を有効にする)を参照）。
+
+設定の書き込みには、何を付与しても断られるものもあります。`PolicyViolation` で、`Result.Reason` は `UAIPConfig`（UAIP 自身の ini ファイル）、`OutsideProject`、`NoSettingsObject`、`CustomSaveHandler`、`CustomResetHandler`、`Unverifiable`、`UnexpectedDestination`（`Saved/Config/` のうち実行中のエディタのものではないフォルダ）です。Capability では解けません。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照してください。
 
 #### 秘密値の平文での読み取り
 
