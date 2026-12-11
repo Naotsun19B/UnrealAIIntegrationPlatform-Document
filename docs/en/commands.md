@@ -4615,6 +4615,45 @@ PIE session lifecycle. Manipulating the running world is [`UAIP.Runtime.World`](
 
 A call that arrives while a PIE transition is in progress (`LoadMap`, `PausePIE`, `ResumePIE`, `StartPIE`, `StopPIE`) is refused with `PreconditionFailed` (it was `ExecutionFailed`), which a scenario's `RetryCount` retries. `StartPIE` while a session is already running is refused with `NotAllowed`, which is not retried.
 
+`StartPIE` refuses, with `PolicyViolation`, a launch whose new process (`LaunchType` `NewProcess`) would carry a reserved launch argument on its command line. The text checked is what the editor writes into that command line: the level name, `EditorEngine.InEditorGameURLOptions`, `LevelEditorPlaySettings.ServerMapNameOverride`, `LevelEditorPlaySettings.AdditionalServerGameOptions`, `LevelEditorPlaySettings.AdditionalServerLaunchParameters`, `LevelEditorPlaySettings.AdditionalLaunchParameters`, the localization preview language, the preview platform override, the network emulation profile name and the PIE login credentials. An argument is reserved when the child process would read it as a UAIP launch flag (`-uaip-...`), an override of the UAIP ini (`-ini:UAIP:`), or a request to read arguments or settings from another file (`-CmdLineFile=`, `-iniFile=`, `-CustomConfig=`, `IniBootstrap=`, `DEFUAIPINI=`, `UAIPINI=`, or any other switch whose name ends in `INI=`, such as `DEFENGINEINI=`). The refusal names the settings that hold it and never shows their values. No capability unlocks it, and PIE is not started and no setting is changed.
+
+To get past it, remove the argument from the setting. Write safety settings in `Config/DefaultUAIP.ini` instead (the child process reads the Config of the same project). Starting PIE by hand does not get around it: a launch that does not come from `StartPIE` is checked too, see [Runtime PIE launch arguments](safety.md#runtime-pie-launch-arguments). Other launch types of `StartPIE` start no child process, so their settings are not checked.
+
+### `StartPIE` refusals with `NewProcess` ⚠️
+
+Besides a reserved argument, `StartPIE` refuses in these cases. Every one of them is decided before anything is requested: PIE is not started and no setting is changed.
+
+| Situation | `ErrorCode` | What the response carries |
+|---|---|---|
+| A reserved launch argument (above) | `PolicyViolation` | The settings that hold it. No capability unlocks it |
+| A setting is outside the allow lists, or carries an argument that makes the engine run something (a console command, a commandlet, Python, a console variable, another `-ini:`, a plugin, a message-bus or remote-control entrance), and the session does not hold `RuntimePIELaunchArgumentExecute` | `CapabilityNotAvailable` | `Result.MissingCapabilities` is `["RuntimePIELaunchArgumentExecute"]`. The message names the settings, the ini line that would allow them when an allow list is enough (`+AllowedPIELaunchArguments=` or `+AllowedPIEURLOptions=`) and the capability. Values are never shown |
+| The same, and `RuntimePIELaunchArgumentExecute` is explicitly denied | `PolicyViolation` | `Result.DeniedCapabilities`. Granting it is not suggested |
+| The engine already holds a PIE launch request that has not been processed yet, whatever the launch type | `TooManyRequests` | The waiting request is not overwritten (it used to be). Send the call again once that launch has finished |
+| PIE is running, or a modal dialog is open | `NotAllowed` | Unchanged |
+
+What the allow lists contain and how each setting is judged is in [Runtime PIE launch arguments](safety.md#runtime-pie-launch-arguments).
+
+### `StartPIE` response with `NewProcess` ⚠️
+
+The response now comes back with the result of the launch, once the child processes have been created. It used to run into `TimeoutSeconds` and fail even when the processes had started. On success `Result` carries:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `LaunchedProcessCount` | integer | How many child processes started |
+| `FieldsAllowedByCapability` | array of string | Present only when a setting outside the allow lists went through because the session holds `RuntimePIELaunchArgumentExecute`. The names of those settings, never their values. Another session or a person can write the same settings, so the capability means that the calling session accepts what they held at the call; this list shows which ones that was |
+
+A launch can end in a failure instead:
+
+- `ExecutionFailed` — the confirmation to save an unsaved map was declined, the request was cancelled, another PIE request was processed first, or at least one child process could not be started (also when others did start; those are left running). The message gives what happened and, for a partial start, how many started and failed. A scenario's `RetryCount` retries it, and the same confirmation opens again on each try.
+- The settings are checked again right before the child processes are created, because they can be edited between the request and that moment (the next frame, or while a confirmation dialog is open). A setting that can be put back (the URL options, the argument fields, the server map override, the server URL options, a network emulation profile name that was already chosen at the call) is restored to the value that was checked, and the launch goes on. A setting that cannot be put back (the open map, the preview language, the preview platform, the login credentials, a profile name that was not chosen at the call), or a capability that was withdrawn in the meantime, ends the launch: every child process is terminated right after it is created and the call fails with the code that decides the case — `PolicyViolation` (a reserved argument, or the capability is denied), or `CapabilityNotAvailable` with `Result.MissingCapabilities` (not granted). The message names the settings and says the child processes were terminated. When several settings fail for different reasons, one code is chosen in the order reserved argument, denied, not granted, and the message lists all of them.
+- For a setting changed after the call, `RuntimePIELaunchArgumentExecute` does not apply: nobody can be shown to have written it, so it is judged against `RuntimePIEUnattributedLaunchArgumentExecute`, which is granted for the whole process. The missing capability reported is the one that applies.
+- `Result.ChildProcessesStillRunning` (boolean) is `true` on such a refusal when a child process that had to be terminated could not be, and the editor log records an Error. When it is absent, every child was stopped. A refusal code alone does not mean that nothing started.
+- If the call has already returned `Timeout`, this last check still runs when the request is finally processed; its outcome is then written to the editor log as a Warning instead of a response.
+
+### `StartPIE` time-out ⚠️
+
+When `TimeoutSeconds` passes before the launch has finished (for example while a save confirmation stays open), `StartPIE` returns `Timeout`, whatever the launch type. It used to return `ExecutionFailed`. A scenario's `RetryCount` does **not** retry `Timeout`, so a scenario step that relied on that retry now fails: raise `TimeoutSeconds` instead. With `NewProcess` the request can stay in the engine and start later; the check right before the child processes are created still runs then.
+
 ### Toolset bridges (3) 🧩
 
 Bridge commands via the `EditorAppToolset` (UE 5.8+, EditorToolset plugin). Provider: `Toolset.Editor.Toolset.PIE.*`.
@@ -4869,9 +4908,9 @@ Test execution in PIE / Standalone.
 >
 > - **`& | < > % ^`**: `cmd.exe` would read them. The error text points to the Gauntlet profile file and says that Gauntlet reads that file without a shell (see below).
 > - **`"`**: it cannot reach the test as a character by any route. The error text says this separately and does not suggest the profile file: `TestName` and every value are already written inside double quotes, so quotes are not needed to keep spaces or other characters together. If you used `"x&y"` only to carry the `&`, use the profile file.
-> - **Always**: `..`, `\`, control characters (C0, DEL and C1), U+2028, U+2029, bidirectional controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), unpaired surrogates, and the length limits.
+> - **Always**: a reserved launch argument (see `GauntletArgumentReservedLaunchArgument` below), `..`, `\`, control characters (C0, DEL and C1), U+2028, U+2029, bidirectional controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), unpaired surrogates, and the length limits.
 >
-> **`Reason` of these refusals.** Each one carries `Result.Reason` next to `InvalidParams`, so it can be told from another `InvalidParams` error. `Reason` is one of `GauntletArgumentEmpty`, `GauntletArgumentTooLong`, `GauntletArgumentControlCharacter`, `GauntletArgumentInjectionCharacter`, `GauntletArgumentQuoteCharacter`, `GauntletArgumentBackslash`, `GauntletArgumentMalformedTestName`, `GauntletArgumentMalformedKey`, `GauntletArgumentDotDot`. The value names the first refused input (the test name is judged before the parameters, and the parameters in key order):
+> **`Reason` of these refusals.** Each one carries `Result.Reason` next to `InvalidParams`, so it can be told from another `InvalidParams` error. `Reason` is one of `GauntletArgumentEmpty`, `GauntletArgumentTooLong`, `GauntletArgumentControlCharacter`, `GauntletArgumentInjectionCharacter`, `GauntletArgumentQuoteCharacter`, `GauntletArgumentBackslash`, `GauntletArgumentMalformedTestName`, `GauntletArgumentMalformedKey`, `GauntletArgumentDotDot`, `GauntletArgumentReservedLaunchArgument`. The value names the first refused input (the test name is judged before the parameters, and the parameters in key order):
 >
 > | `Reason` | The first refused input |
 > |---|---|
@@ -4884,6 +4923,7 @@ Test execution in PIE / Standalone.
 > | `GauntletArgumentMalformedTestName` | The test name is outside the grammar: unbalanced parentheses, an empty entry, or text after a closing parenthesis |
 > | `GauntletArgumentMalformedKey` | A parameter key holds a character outside the allowed set, such as a non-ASCII letter |
 > | `GauntletArgumentDotDot` | `..` |
+> | `GauntletArgumentReservedLaunchArgument` | The test name, a key, a value or the assembled `-Key=Value` holds an argument that the child process would read as a UAIP launch flag (`-uaip-`), an override of the UAIP ini (`-ini:UAIP:`), or a request to read arguments or settings from another file (`-CmdLineFile=`, `-iniFile=`, `-CustomConfig=`, `IniBootstrap=`, `DEFUAIPINI=`, `UAIPINI=`). It is judged at any position of the text, and no capability unlocks it: `GauntletUnrestrictedArguments` does not. The child process reads the Config of the same project, so write UAIP settings in `Config/DefaultUAIP.ini` instead. The refusal never shows the value |
 >
 > An argument that only needs `GauntletUnrestrictedArguments` is refused with `CapabilityNotAvailable` and carries none of these values.
 >

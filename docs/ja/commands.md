@@ -4520,6 +4520,45 @@ PIE セッションのライフサイクル。実行中ワールドの操作は 
 
 PIE の遷移中（`LoadMap`・`PausePIE`・`ResumePIE`・`StartPIE`・`StopPIE`）に届いた呼び出しは `PreconditionFailed` で断ります（以前は `ExecutionFailed`）。シナリオの `RetryCount` はこれを再試行します。セッションがすでに動いているときの `StartPIE` は `NotAllowed` で断り、再試行されません。
 
+`StartPIE` は、新しいプロセス（`LaunchType` が `NewProcess`）のコマンドラインに予約された起動引数が入る起動を `PolicyViolation` で断ります。調べるのは、エディタがそのコマンドラインに書き込む文字列です。レベル名、`EditorEngine.InEditorGameURLOptions`、`LevelEditorPlaySettings.ServerMapNameOverride`、`LevelEditorPlaySettings.AdditionalServerGameOptions`、`LevelEditorPlaySettings.AdditionalServerLaunchParameters`、`LevelEditorPlaySettings.AdditionalLaunchParameters`、ローカライズのプレビュー言語、プレビューのプラットフォームの指定、ネットワークのエミュレーションのプロファイル名、PIE のログインの資格情報が対象です。子プロセスが UAIP の起動フラグ（`-uaip-...`）、UAIP の ini の上書き（`-ini:UAIP:`）、別のファイルから引数や設定を読ませる指定（`-CmdLineFile=`、`-iniFile=`、`-CustomConfig=`、`IniBootstrap=`、`DEFUAIPINI=`、`UAIPINI=`、そのほか名前が `INI=` で終わる全てのスイッチ。例: `DEFENGINEINI=`）として読む引数が、予約された引数です。拒否の文には、それを含む設定の名前だけを示し、値は出しません。どの Capability でも解禁できず、PIE は起動せず、設定も変わりません。
+
+通すには、その設定から引数を外してください。安全の設定は `Config/DefaultUAIP.ini` に書きます（子プロセスは同じプロジェクトの Config を読みます）。エディタから PIE を手で起動しても回避にはなりません。`StartPIE` を経由しない起動も調べます。詳しくは [Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) を参照してください。`StartPIE` のほかの起動先は子プロセスを起動しないので、その設定は調べません。
+
+### `NewProcess` の `StartPIE` の拒否 ⚠️
+
+予約された引数のほかにも、`StartPIE` は次の場合に断ります。どの場合も、何かを要求する前に決まります。PIE は起動せず、設定も変わりません。
+
+| 状況 | `ErrorCode` | 応答に載るもの |
+|---|---|---|
+| 予約された起動引数（上記） | `PolicyViolation` | それを含む設定。どの Capability でも解禁できません |
+| 設定が許可リストの外にある、またはエンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、別の `-ini:`、プラグイン、メッセージバスやリモートコントロールの入口）を含み、セッションが `RuntimePIELaunchArgumentExecute` を持っていない | `CapabilityNotAvailable` | `Result.MissingCapabilities` は `["RuntimePIELaunchArgumentExecute"]` です。メッセージには、設定の名前、許可リストで足りるときはそれを通す ini の行（`+AllowedPIELaunchArguments=` または `+AllowedPIEURLOptions=`）、Capability の名前を示します。値は出しません |
+| 上と同じで、`RuntimePIELaunchArgumentExecute` が明示的に拒否されている | `PolicyViolation` | `Result.DeniedCapabilities`。付与は案内しません |
+| エンジンがまだ処理していない PIE の起動要求を持っている（起動先は問わない） | `TooManyRequests` | 待っている要求は上書きしません（以前は上書きしていました）。その起動が終わってから送り直してください |
+| PIE が動いている、またはモーダルダイアログが開いている | `NotAllowed` | 変わりません |
+
+許可リストの中身と、設定ごとの判定のしかたは [Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) にあります。
+
+### `NewProcess` の `StartPIE` の応答 ⚠️
+
+応答は、子プロセスを作り終えた後に、起動の結果を載せて返ります。以前は `TimeoutSeconds` に達して、プロセスが起動していても失敗になっていました。成功したとき `Result` には次が載ります。
+
+| キー | 型 | 意味 |
+|---|---|---|
+| `LaunchedProcessCount` | integer | 起動した子プロセスの数 |
+| `FieldsAllowedByCapability` | string の配列 | 許可リストの外にある設定が、セッションが `RuntimePIELaunchArgumentExecute` を持っているために通ったときだけ載ります。その設定の名前で、値は載せません。同じ設定を別のセッションや人も書けるので、この Capability は「呼び出したセッションが、その時点にあったものを受け入れる」という意味になります。この一覧は、それが何だったかを示します |
+
+起動は失敗で終わることもあります。
+
+- `ExecutionFailed` — 未保存のマップの保存の確認が拒否された、要求が取り消された、別の PIE 要求が先に処理された、または子プロセスを 1 つ以上起動できなかった（ほかが起動していた場合も同じです。起動したものはそのまま動き続けます）。メッセージに何が起きたかを示し、一部だけ起動したときは起動した数と失敗した数を示します。シナリオの `RetryCount` はこれを再試行し、試行のたびに同じ確認が開きます。
+- 設定は、子プロセスを作る直前にもう一度調べます。要求からその時点までの間（次のフレームまで、または確認のダイアログが開いている間）に編集されうるためです。元に戻せる設定（URL オプション、引数の欄、サーバーマップの上書き、サーバーの URL オプション、呼び出しの時点で選ばれていたネットワークのエミュレーションのプロファイル名）は、調べた値へ戻して起動を続けます。元に戻せない設定（開いているマップ、プレビュー言語、プレビューのプラットフォーム、ログインの資格情報、呼び出しの時点で選ばれていなかったプロファイル名）や、その間に取り下げられた Capability があると起動は終わります。子プロセスは作った直後に全て終了させ、呼び出しは、場合を決めるコードで失敗します。`PolicyViolation`（予約された引数、または Capability が拒否されている）、または `Result.MissingCapabilities` を伴う `CapabilityNotAvailable`（付与されていない）です。メッセージには設定の名前と、子プロセスを終了させたことを示します。複数の設定が別々の理由で失敗したときは、予約された引数、拒否、未付与の順でコードを 1 つ選び、メッセージには全てを並べます。
+- 呼び出しの後に変えられた設定には `RuntimePIELaunchArgumentExecute` は効きません。誰が書いたかを示せないので、プロセス全体に付与される `RuntimePIEUnattributedLaunchArgumentExecute` で判定します。報告される不足の Capability は、実際に適用されたほうです。
+- `Result.ChildProcessesStillRunning`（boolean）は、そのような拒否のとき、終了させるはずだった子プロセスを終了できなければ `true` になり、エディタのログに Error を記録します。載っていなければ、子は全て止まっています。拒否のコードだけでは、何も起動しなかったとは言えません。
+- 呼び出しがすでに `Timeout` を返していても、要求が最終的に処理されるときにこの最後の確認は実行されます。結果は応答の代わりに、エディタのログへ Warning として書かれます。
+
+### `StartPIE` の時間切れ ⚠️
+
+起動が終わる前に `TimeoutSeconds` に達したとき（例: 保存の確認が開いたままのとき）、`StartPIE` は起動先を問わず `Timeout` を返します。以前は `ExecutionFailed` でした。シナリオの `RetryCount` は `Timeout` を再試行**しません**。この再試行に頼っていたシナリオのステップは失敗するようになるので、`TimeoutSeconds` を長くしてください。`NewProcess` では、要求がエンジンに残って後から起動することがあり、そのときも子プロセスを作る直前の確認は実行されます。
+
 ### Toolset ブリッジ（3 件）🧩
 
 `EditorAppToolset`（UE 5.8+、EditorToolset プラグイン）経由のブリッジコマンド。プロバイダ：`Toolset.Editor.Toolset.PIE.*`。
@@ -4774,9 +4813,9 @@ PIE / Standalone でのテスト実行。
 >
 > - **`& | < > % ^`**: `cmd.exe` が解釈してしまうためです。エラー文は Gauntlet のプロファイルファイルを案内し、Gauntlet はそのファイルをシェルを通さずに読むと伝えます（下記）。
 > - **`"`**: どの経路でも、文字としてはテストに届きません。エラー文はこの旨を別の文で伝え、プロファイルファイルは案内しません。`TestName` と値はどれも二重引用符の中に書かれるので、空白などをまとめる目的なら引用符は要りません。`&` を運ぶためだけに `"x&y"` と書いていた場合は、プロファイルファイルを使ってください。
-> - **常に**: `..`、`\`、制御文字（C0・DEL・C1）、U+2028、U+2029、双方向の制御文字（U+200E、U+200F、U+202A〜U+202E、U+2066〜U+2069）、孤立サロゲート、長さの上限。
+> - **常に**: 予約された起動引数（下の `GauntletArgumentReservedLaunchArgument`）、`..`、`\`、制御文字（C0・DEL・C1）、U+2028、U+2029、双方向の制御文字（U+200E、U+200F、U+202A〜U+202E、U+2066〜U+2069）、孤立サロゲート、長さの上限。
 >
-> **これらの拒否の `Reason`。** どれも `InvalidParams` と並べて `Result.Reason` を返すので、ほかの `InvalidParams` と見分けられます。`Reason` の値は `GauntletArgumentEmpty`、`GauntletArgumentTooLong`、`GauntletArgumentControlCharacter`、`GauntletArgumentInjectionCharacter`、`GauntletArgumentQuoteCharacter`、`GauntletArgumentBackslash`、`GauntletArgumentMalformedTestName`、`GauntletArgumentMalformedKey`、`GauntletArgumentDotDot` のいずれかです。最初に拒否された入力を示します（テスト名をパラメーターより先に、パラメーターはキーの順に判定します）。
+> **これらの拒否の `Reason`。** どれも `InvalidParams` と並べて `Result.Reason` を返すので、ほかの `InvalidParams` と見分けられます。`Reason` の値は `GauntletArgumentEmpty`、`GauntletArgumentTooLong`、`GauntletArgumentControlCharacter`、`GauntletArgumentInjectionCharacter`、`GauntletArgumentQuoteCharacter`、`GauntletArgumentBackslash`、`GauntletArgumentMalformedTestName`、`GauntletArgumentMalformedKey`、`GauntletArgumentDotDot`、`GauntletArgumentReservedLaunchArgument` のいずれかです。最初に拒否された入力を示します（テスト名をパラメーターより先に、パラメーターはキーの順に判定します）。
 >
 > | `Reason` | 最初に拒否された入力 |
 > |---|---|
@@ -4789,6 +4828,7 @@ PIE / Standalone でのテスト実行。
 > | `GauntletArgumentMalformedTestName` | テスト名が文法の外: 括弧の対応が崩れている、空の要素がある、閉じ括弧の後に文字がある |
 > | `GauntletArgumentMalformedKey` | パラメーターのキーに、許される文字の外の文字（非 ASCII の文字など）がある |
 > | `GauntletArgumentDotDot` | `..` がある |
+> | `GauntletArgumentReservedLaunchArgument` | テスト名・キー・値・組み立てた `-Key=Value` に、子プロセスが UAIP の起動フラグ（`-uaip-`）、UAIP の ini の上書き（`-ini:UAIP:`）、別のファイルから引数や設定を読ませる指定（`-CmdLineFile=`、`-iniFile=`、`-CustomConfig=`、`IniBootstrap=`、`DEFUAIPINI=`、`UAIPINI=`）として読む引数がある。文字列のどの位置でも判定し、どの Capability でも解禁できない（`GauntletUnrestrictedArguments` でも通らない）。子プロセスは同じプロジェクトの Config を読むので、UAIP の設定は `Config/DefaultUAIP.ini` に書く。拒否は値を出さない |
 >
 > `GauntletUnrestrictedArguments` だけで通せる引数は `CapabilityNotAvailable` で拒否され、これらの値は付きません。
 >
