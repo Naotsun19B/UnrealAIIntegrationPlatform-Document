@@ -1016,7 +1016,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 **ゲームビューポートのコマンドも同じように断る。** `CaptureViewportImage`（`UAIP.Runtime.Observation`）は、撮る前にゲームビューポートが描かれる状態かを確かめる。描かれない状態（ビューポートを持つウィンドウが最小化・非表示、モーダルが開いている、など）なら、撮らずに拒否する。`Reason`・エラーコード・`Result.Reason` は上の表と同じで、エラー文が直し方を言う。最小化されたウィンドウがエディタのメインウィンドウ（そこに収まった Play In Editor のウィンドウ）なら `SetEditorWindowState` の案内、別ウィンドウの PIE やスタンドアロンのゲームなら、そのウィンドウを戻してもらう案内になる。撮れる状態のはずが撮影に失敗した場合は、従来どおり `Reason` なしの `ExecutionFailed`。別ウィンドウのゲームビューポートは、その親のウィンドウが最小化または非表示でも撮れる（ゲームが描き続けるため）。ただし、ビューポートを持つウィンドウ自身は描かれている必要がある。
 
 - **`CheckpointCapture` は拒否をそのまま引き継ぐ。** 最初に `CaptureViewportImage` で撮るため、それが拒否されると、チェックポイントも同じ `NotAllowed` または `PreconditionFailed` で拒否し、`Reason` を自分の `Result.Reason` にコピーする。エラー文は `CheckpointCapture: CaptureViewportImage failed: ` に `CaptureViewportImage` の文が続く形。組み合わせている 2 つのコマンドのそれ以外の失敗は `ExecutionFailed` のまま。
-- **ゲームビューポートの UI 操作は、ホストウィンドウの状態で拒否される。** `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText` は、何かを送る前にゲームを載せているウィンドウを確かめ、`Reason: HostWindowUnavailable` で拒否する。`NoWindow`（ゲームビューポートのウィンドウがまだ無い）は `PreconditionFailed`（`The game viewport has no window yet. Retry after the game window has been created.`）、`Hidden` と `Minimized` は `NotAllowed`（`The window that hosts the game is not visible, so nothing in it is laid out.` / `The window that hosts the game is minimized, so nothing in it is laid out.`）。最小化は `PreconditionFailed` ではなく `NotAllowed` なので、シナリオの `RetryCount` は再試行しない。先にウィンドウを戻す。
+- **ゲームビューポートの UI 操作は、ホストウィンドウの状態で拒否される。** `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText` は、何かを送る前にゲームを載せているウィンドウを確かめ、`Reason: HostWindowUnavailable` で拒否する。`NoWindow`（ゲームビューポートのウィンドウがまだ無い）は `PreconditionFailed`（`The game viewport has no window yet. Retry after the game window has been created.`）、ゲームビューポートが別のタブの後ろにあるタブの中にあるときも `PreconditionFailed` だが、文は「待っても変わらない」ことと、タブを前に出す方法（`EditorTabSpawn` が要る `OpenTabById` か、ユーザーの操作）を述べる、`Hidden` と `Minimized` は `NotAllowed`（`The window that hosts the game is not visible, so nothing in it is laid out.` / `The window that hosts the game is minimized, so nothing in it is laid out.`）。最小化は `PreconditionFailed` ではなく `NotAllowed` なので、シナリオの `RetryCount` は再試行しない。先にウィンドウを戻す。
 
 ---
 
@@ -4524,6 +4524,12 @@ PIE の遷移中（`LoadMap`・`PausePIE`・`ResumePIE`・`StartPIE`・`StopPIE`
 
 通すには、その設定から引数を外してください。安全の設定は `Config/DefaultUAIP.ini` に書きます（子プロセスは同じプロジェクトの Config を読みます）。エディタから PIE を手で起動しても回避にはなりません。`StartPIE` を経由しない起動も調べます。詳しくは [Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) を参照してください。`StartPIE` のほかの起動先は子プロセスを起動しないので、その設定は調べません。
 
+### `SelectedViewport` の `StartPIE` が始まる場所
+
+`LaunchType` が `SelectedViewport` のとき、または `LaunchType` を省略していてエディタの Play の設定がビューポートのとき、セッションはレベルビューポートで始まります。レベルエディタのタブが別のタブ（アセットエディタなど）の後ろにあると、そのビューポートを表示しているウィンドウが無いので、エディタの Play ボタンと同じく新しいウィンドウで始まります。前にあるタブは前のままです。このとき `Result` に `LaunchedInNewWindow: true` が載り、理由がログに出ます。このキーが載るのはこの場合だけです。ビューポートで始めるには、先にレベルエディタを前に出してください（`OpenTabById` か手で）。
+
+Simulate（`Simulate: true`）は、タブが別のタブの後ろにあっても、レベルビューポートを使います。
+
 ### `NewProcess` の `StartPIE` の拒否 ⚠️
 
 予約された引数のほかにも、`StartPIE` は次の場合に断ります。どの場合も、何かを要求する前に決まります。PIE は起動せず、設定も変わりません。
@@ -5021,7 +5027,7 @@ Runtime での入力注入と Enhanced Input 状態検査。PIE 必須。
 | ゲーム層がまだ無い | `PreconditionFailed`（再試行）。場所を特定できない場合は `NotAllowed` |
 | Capability が許可されていない | 名前を示した `CapabilityNotAvailable`（エディタ用に予約されたキーでは、当たったショートカットの名前と、ゲームパッドの「戻る」を使う案内も添えられます）。明示的に拒否している場合は `PolicyViolation` |
 | クリックでゲームビューポートがマウスを掴んでいる（入力モードがゲーム専用）、対象なしのキー・文字でフォーカスがゲームビューポートそのものにある、ドラッグ中、モーダルがどれか開いている、ゲームビューポートの外のメニューが開いている | `NotAllowed`。フォーカスとマウスキャプチャの状態が添えられます。入力モードは勝手に変えません（`SetInputMode` を使ってください）。ゲーム自身の UI のドロップダウンが開いているだけなら妨げになりません |
-| ゲームを載せているウィンドウが最小化または非表示（`Reason: HostWindowUnavailable`。[キャプチャが断られるとき](#キャプチャが断られるとき)を参照） | `NotAllowed`。ホストウィンドウがまだ無い場合は `PreconditionFailed` |
+| ゲームを載せているウィンドウが最小化または非表示（`Reason: HostWindowUnavailable`。[キャプチャが断られるとき](#キャプチャが断られるとき)を参照） | `NotAllowed`。ホストウィンドウがまだ無い場合と、ゲームビューポートが別のタブの後ろにある場合は `PreconditionFailed`（待って解消するのは前者だけ） |
 | 対象が無い、またはビューポートに追加されていない | `NotFound` |
 | 検索の後で画面が作り直された | `Conflict`（検索し直す） |
 | 対象が非表示または無効 | `NotAllowed` |
