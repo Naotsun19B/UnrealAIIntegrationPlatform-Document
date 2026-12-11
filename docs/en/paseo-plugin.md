@@ -24,11 +24,11 @@ Verified environments: the Paseo desktop app and Android. iOS has not been verif
 The plugin ships as its own zip, with no packages to fetch.
 
 1. Download `UAIP-Paseo-<X.Y.Z>.zip` and the `.sha256` file from the [Releases](../../../releases) of this repository (tag `Paseo-v<X.Y.Z>`) and verify the checksum.
-2. Extract it to a permanent folder that only you can write to, outside the UE project folder and outside any agent's working folder. Do not delete the folder afterwards.
-3. Install that folder as a Paseo plugin with the id `uaip`:
+2. Extract it to a permanent folder that only you can write to, outside the UE project folder and outside any agent's working folder. Do not delete the folder afterwards. The zip holds one top-level folder, `UAIPPaseoPlugin`.
+3. Install that `UAIPPaseoPlugin` folder (the one holding `paseo-plugin.json`, not the folder you extracted into) as a Paseo plugin with the id `uaip`:
 
    ```
-   paseo plugin install <extracted folder> --id uaip
+   paseo plugin install <extracted folder>\UAIPPaseoPlugin --id uaip
    ```
 
 From then on, UAIP rows are drawn as summaries. Paseo does not need to be stopped.

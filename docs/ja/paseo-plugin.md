@@ -28,11 +28,11 @@ Claude Code 向けの Mod [Result View](uaip-result-view.md) の Paseo 版で、
 このプラグインは独自の zip で配布します。パッケージの取得などの追加作業は要りません。
 
 1. このリポジトリの [Releases](../../../releases)（タグ `Paseo-v<X.Y.Z>`）から `UAIP-Paseo-<X.Y.Z>.zip` と `.sha256` ファイルをダウンロードし、チェックサムを検証します
-2. 自分だけが書き込める恒久的なフォルダに展開します。UE プロジェクトのフォルダや、エージェントの作業フォルダの外にしてください。展開後にそのフォルダを消さないでください
-3. そのフォルダを、id `uaip` の Paseo プラグインとして導入します
+2. 自分だけが書き込める恒久的なフォルダに展開します。UE プロジェクトのフォルダや、エージェントの作業フォルダの外にしてください。展開後にそのフォルダを消さないでください。zip の中身は `UAIPPaseoPlugin` フォルダ 1 つです
+3. その `UAIPPaseoPlugin` フォルダ（`paseo-plugin.json` が入っているフォルダ。展開先のフォルダではありません）を、id `uaip` の Paseo プラグインとして導入します
 
    ```
-   paseo plugin install <展開したフォルダ> --id uaip
+   paseo plugin install <展開したフォルダ>\UAIPPaseoPlugin --id uaip
    ```
 
 以後、UAIP の行が要約で出ます。Paseo を止める必要はありません。
