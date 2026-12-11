@@ -2004,7 +2004,7 @@ Material グラフ編集とパラメータ管理。
 | `Toolset.Editor.GameplayTags.RemoveTag` | タグをプロジェクトタグテーブルから削除。アセット参照は更新**されない**（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要） |
 | `Toolset.Editor.GameplayTags.RenameTag` | INI 上のみのリネーム。参照更新もリダイレクト登録も行わないため、通常はネイティブの `RenameGameplayTag` を推奨（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要） |
 
-> **Note — プロジェクト自身の `Config/` の外への書き込みには `GameplayTagExternalSourceEdit` が必要です**: `AddGameplayTag` / `AddRestrictedGameplayTag` / `RemoveGameplayTag` / `RenameGameplayTag` と、Toolset の `AddTag` / `RemoveTag` / `RenameTag` は、実際に書き込む場所を何も変更する前に解決します。書き込み先がプロジェクト自身の `Config/` の外 — エンジンのプラグイン、Fab やサードパーティのプラグイン、**プロジェクト自身のゲームプラグインや Game Feature プラグインを含む** — の場合、`GameplayTagEdit` / `GameplayTagRestrictedEdit` に加えて DefaultDenied の `GameplayTagExternalSourceEdit` が必要になり、無ければ `CapabilityNotAvailable` で拒否されその名前が示されます。⚠️ **挙動の変化**: プラグインが持つ置き場へのタグの追加・リネームは、これまで `GameplayTagEdit` だけで行えましたが、`GameplayTagExternalSourceEdit` も必要になりました。プラグインの検索パス経由で見つかる Restricted な置き場で、書き込み先が実際の読み込み元と一致しないものは、代わりに `NotAllowed` で無条件に拒否されます — 書き込み先が読み込み元と異なる場所になってしまうため、Capability を付与しても解消しません。境界の判定はパスの文字列だけで行われ、`Config/` の中にシンボリックリンクやジャンクションで外部を差し込んでいても、内側として扱われます。詳細は [Safety & Capabilities — Gameplay systems](safety.md#gameplay-systems)。
+> **Note — プロジェクト自身の `Config/` の外への書き込みには `GameplayTagExternalSourceEdit` が必要です**: `AddGameplayTag` / `AddRestrictedGameplayTag` / `RemoveGameplayTag` / `RenameGameplayTag` と、Toolset の `AddTag` / `RemoveTag` / `RenameTag` は、実際に書き込む場所を何も変更する前に解決します。書き込み先がプロジェクト自身の `Config/` の外 — エンジンのプラグイン、Fab やサードパーティのプラグイン、**プロジェクト自身のゲームプラグインや Game Feature プラグインを含む** — の場合、`GameplayTagEdit` / `GameplayTagRestrictedEdit` に加えて DefaultDenied の `GameplayTagExternalSourceEdit` が必要になり、無ければ `CapabilityNotAvailable` で拒否されその名前が示されます。⚠️ **挙動の変化**: プラグインが持つ置き場へのタグの追加・リネームは、これまで `GameplayTagEdit` だけで行えましたが、`GameplayTagExternalSourceEdit` も必要になりました。プラグインの検索パス経由で見つかる Restricted な置き場で、書き込み先が実際の読み込み元と一致しないものは、代わりに `NotAllowed` で無条件に拒否されます — 書き込み先が読み込み元と異なる場所になってしまうため、Capability を付与しても解消しません。境界の判定はパスの文字列だけで行われ、`Config/` の中にシンボリックリンクやジャンクションで外部を差し込んでいても、内側として扱われます。詳細は [Safety & Capabilities — Gameplay systems](safety.md#ゲームプレイシステム)。
 >
 > **Note — Restricted タグの削除・リネームには `GameplayTagRestrictedEdit` が必要です**: Restricted タグの追加にはこれまでもこの Capability が必要でしたが、`RemoveGameplayTag` / `RenameGameplayTag` と Toolset の `RemoveTag` / `RenameTag` も、削除・リネームの対象タグ（強制削除や子を含むリネームの場合はその子孫のいずれか）が Restricted であれば同様に必要になりました。`GameplayTagEdit` だけを保有するセッションは `CapabilityNotAvailable` で拒否され、不足している Capability 名が示されます。
 >
@@ -5856,7 +5856,7 @@ StateTree の記録中は、プロセス内のすべての StateTree のデバ�
 
 実行中のゲームの Chaos 破壊を観測するコマンド群です。ワールドにどの Geometry Collection コンポーネントがあってどれだけ壊れているか、ピースごとの状態、ワールドに作用する物理 Field、破壊イベントの時系列、各ピースが抱えるひずみを返します。破壊そのものを変えることはありません。観測コマンドは読むだけで、ゲームの通知を有効にする唯一のコマンド（`EnableForcedDestructionNotify`）は後述のとおり別扱いです。エディタでは PIE の実行中に、また `-game` 起動やパッケージ版でも動作し、プラグインの依存はありません。
 
-**Capability。** すべてのコマンドが `RuntimeInspect`（DefaultAllow）を必要とします。`EnableForcedDestructionNotify` は `ChaosDestructionForceNotify`（DefaultDenied）も必要です。足りない場合は `CapabilityNotAvailable` です。詳細は [安全性と Capability](safety.md#runtime-chaos-destruction) を参照してください。
+**Capability。** すべてのコマンドが `RuntimeInspect`（DefaultAllow）を必要とします。`EnableForcedDestructionNotify` は `ChaosDestructionForceNotify`（DefaultDenied）も必要です。足りない場合は `CapabilityNotAvailable` です。詳細は [安全性と Capability](safety.md#runtime-chaos-破壊) を参照してください。
 
 **デモ版。** `EnableForcedDestructionNotify` と Capability `ChaosDestructionForceNotify` はデモ版では提供されません。残りの 7 コマンドは提供されます。デモ版ではこのコマンドは存在せず、`CommandNotFound` を返します。
 
@@ -5905,7 +5905,7 @@ StateTree の記録中は、プロセス内のすべての StateTree のデバ�
 - **復元。** capture が止まる（`StopDestructionCapture`、時間切れ、置き換え、セッション終了）と、どの capture も強制しなくなった通知は、強制した値のままなら元に戻します。その間にゲームが切った通知はゲームが設定したままにします。ゲームが有効に書き戻した通知は区別できないので、同じく元に戻します。プレイワールドが片付けられるときは何も戻しません。
 - **独自の衝突プロファイルを持つコンポーネントでは、衝突の通知を強制しません。** パーツごと・レベルごとの衝突プロファイル、またはレプリケートするコンポーネントの Abandoned 用プロファイルを設定している場合です。強制するとそれらのプロファイルが物理状態を作り直すまで上書きされるため、そのコンポーネントでは `Collisions` を受け付けてもカバレッジが `NotGenerated`（`ForceNotSupported`）になり、衝突の設定はそのまま残ります。同じ記録の他のコンポーネントと、他の種類の通知は強制されます。
 
-Capability の付与方法は [安全性と Capability](safety.md#runtime-chaos-destruction) を参照してください。
+Capability の付与方法は [安全性と Capability](safety.md#runtime-chaos-破壊) を参照してください。
 
 #### すべての応答に含まれるフィールド
 
