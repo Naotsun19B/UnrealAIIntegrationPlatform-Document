@@ -32,7 +32,7 @@ The UAIP demo binary is a free, feature-limited build distributed via GitHub Rel
 | Runtime input state observation (`DumpInputState`, `GetEnhancedInputActionValue`) | ✅ | ✅ |
 | Runtime input injection (`InjectInputKey`, `InjectEnhancedInputAction`, `ClickGameViewportWidget`, …) | — | ✅ |
 | Scenario execution (`uaip_run_scenario`) | ✅ | ✅ |
-| UI automation (ClickWidget, PressKey, FillForm, …) | ✅ | ✅ |
+| UI automation (ClickWidget, PressKey, FillForm, …; the commands that act need `EditorUIAutomationExecute`, which you allow yourself) | ✅ | ✅ |
 | Runtime assertion (WaitSeconds, AssertActorProperty, …) | ✅ | ✅ |
 | Read-only editor inspection (assets, level actors and components, properties, plugins, settings, logs, CVars) | ✅ | ✅ |
 | Unreal Insights trace inspection (channels, status, captured files) | ✅ | ✅ |
@@ -52,7 +52,7 @@ The UAIP demo binary is a free, feature-limited build distributed via GitHub Rel
 
 1. Download `UAIP-Demo-UE<version>-Win64.zip` from the [Releases](../../../releases) page
 2. Extract the zip into your UE project's `Plugins/` folder — it unpacks as `Plugins/UnrealAIIntegrationPlatform/`, the same folder the Pro plugin uses. If an earlier demo is still under `Plugins/UnrealAIIntegrationPlatformDemo/`, delete that folder first: two copies of the plugin cannot be enabled side by side
-3. Copy `Config/DefaultUAIP.ini` from the extracted folder to your project's `Config/` folder — it turns on `AllowLogDump`, `AllowContextMenuMutation`, `AllowKeyboardInput` and `AllowKeyboardModifierInput`, and grants the `RuntimeCVarRead` capability for the console-variable reads. Observation, UI automation and PIE control are allowed by default and need no entry. The few commands marked with a capability in the tables below need one more `+AllowedCapabilities=<Name>` line in `[UAIP.SafetyPolicy]`
+3. Copy `Config/DefaultUAIP.ini` from the extracted folder to your project's `Config/` folder — it turns on `AllowLogDump`, `AllowContextMenuMutation`, `AllowKeyboardInput` and `AllowKeyboardModifierInput`, and grants the `RuntimeCVarRead` capability for the console-variable reads. Observation and PIE control are allowed by default and need no entry. The commands that act on the editor UI (`ClickWidget`, `InputText`, `FillForm`, …) also need `EditorUIAutomationExecute`, which the file does not grant: add `+AllowedCapabilities=EditorUIAutomationExecute` if you want them (it allows arbitrary code to run). The few commands marked with a capability in the tables below need one more `+AllowedCapabilities=<Name>` line in `[UAIP.SafetyPolicy]`
 4. Register the MCP server in your AI client (see [Connection Methods → MCP Bridge](connections.md#mcp-bridge))
 
 ### Upgrading to Pro
@@ -243,6 +243,12 @@ The commands that inject input exist only in Pro (see [Excluded commands](#exclu
 
 ### `UAIP.Editor.UIAutomation.*`
 
+The commands that act on the editor UI (`ClickWidget`, `SelectMenuItem`, `InputText`, `SetCheckboxState`, `SetComboSelection`, `DragGraphNode`, `ConnectGraphPins`, `AcceptDialog`, `CancelDialog`, `InvokeContextMenuAction` and `FillForm`) need `EditorUIAutomationExecute` as well as `EditorUIAutomation`. The demo's `DefaultUAIP.ini` does not grant it, because granting it allows arbitrary code to run. To use them, add this line under `[UAIP.SafetyPolicy]`:
+
+```ini
++AllowedCapabilities=EditorUIAutomationExecute
+```
+
 | Command | Description | Note |
 |---|---|---|
 | `UAIP.Editor.UIAutomation.SnapshotUI` | Take a UI structure snapshot | |
@@ -399,7 +405,7 @@ The demo restricts which **commands** exist. It does not stop the editor from do
 
 1. **No semantic editing commands.** The demo has no command that rewrites an asset, an actor, a property or a setting as a unit of meaning (creating, renaming or deleting assets, placing actors, `Set*Property`, and so on). See [Excluded commands](#excluded-commands).
 2. **Saving, shutting down and restarting stay, because observation depends on them.** `SaveAllPackages`, `ShutdownEditor` and `RestartEditor` let a session check the result of a UI operation by restarting the editor. Unless `SaveAll` is given (and `DisableSave` is left at its default of `false`), `ShutdownEditor` and `RestartEditor` save every package that has unsaved changes before they close.
-3. **UI automation can change and save assets.** `ConnectGraphPins` and `DragGraphNode` do change the asset in the open editor, and `ClickWidget` sends a real click, which can press a Save button. They need only the DefaultAllow `EditorUIAutomation` capability and do not look at `DisableSave`; only `ReadOnly=True` stops them. Do not read "the demo has no editing commands" as "the demo cannot write to your project".
+3. **UI automation can change and save assets.** `ConnectGraphPins` and `DragGraphNode` do change the asset in the open editor, and `ClickWidget` sends a real click, which can press a Save button. They need `EditorUIAutomationExecute` as well as the DefaultAllow `EditorUIAutomation` (the demo does not grant the first, so you add it yourself) and do not look at `DisableSave`; only `ReadOnly=True` stops them. Do not read "the demo has no editing commands" as "the demo cannot write to your project".
 4. **`SaveAsset` is left out, but `SaveAllPackages` stays.** `SaveAsset` belongs to the editing flow that opens, changes and saves one asset, the same family as the create, rename and delete commands. `SaveAllPackages` belongs to the same `EditorLifecycle` capability as `ShutdownEditor` and `RestartEditor`, and only makes callable on its own the "save everything" that closing and restarting already do, so it adds no new way to write.
 
 `OpenPasswordTestWindow` is in the demo, and in Pro, for a different reason: it only opens a small window with a password field, as a target for checking how `InputText` and the password-field policy treat a password field. It changes no asset, setting or saved state. It was already a published command, and removing a published command would have been a breaking change.

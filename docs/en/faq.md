@@ -91,6 +91,16 @@ Full reference: [Safety & Capabilities](safety.md).
 
 `PressKey` also requires the SafetyPolicy switch `AllowKeyboardInput=True` (deny-by-default at process level). Modifier keys (Ctrl/Alt/Shift/Cmd) additionally require `AllowKeyboardModifierInput=True`. The capability gates *which sessions can ask*; SafetyPolicy gates *whether the request is accepted at all*.
 
+### Why is `ClickWidget` (or `InputText`, `FillForm`, `AcceptDialog`, …) refused with `CapabilityNotAvailable`?
+
+The commands that act on the editor UI need `EditorUIAutomationExecute` as well as `EditorUIAutomation`, and `EditorUIAutomationExecute` is DefaultDenied. Add this line under `[UAIP.SafetyPolicy]` in `Config/DefaultUAIP.ini` and restart the editor (or call `ReloadCapabilities`):
+
+```ini
++AllowedCapabilities=EditorUIAutomationExecute
+```
+
+Granting it allows arbitrary code to run, and it reaches every session that no role excludes; read [Safety & Capabilities](safety.md#editor-operations) first. `RunEditorUtilityBlueprint` is the same kind of case with `EditorExecutionUtilityBlueprintExecute`.
+
 ### Can I make the editor effectively read-only for the AI?
 
 Yes. Set `ReadOnly=True` in `[UAIP.SafetyPolicy]`. Mutating commands return `PolicyViolation` regardless of capability set. Useful for evaluation / sandbox environments.

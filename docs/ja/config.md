@@ -65,6 +65,8 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 - **`CancelDialog` だけでは、中止のみを許せません。** 一覧はコマンド単位で、`ButtonLabel` を指定すれば `Continue` を含む任意のボタンを押せます。
 - `GetActiveDialog` と `HealthCheck` は、ダイアログが開いている間は常に通り、一覧への記載は要りません。[`[UAIP.ModalDialog]`](#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効) の `HandleDialogsOpenedByWrites` が `true` のとき、`AcceptDialog` も `CancelDialog` も一覧に無いと、Material の Apply と `Undo` / `Redo` の確認は、表示されず中止を選んだ扱いになります。既定の `false` では、一覧はこれに影響しません。Material の Apply の確認は常に表示せずに中止され、`Undo` / `Redo` の確認は常に表示されます。
 
+答えるには付与も要ります。`AcceptDialog` と `CancelDialog` は `EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）を要るので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も足してください。付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。
+
 モーダルダイアログの中から開いたメニューを閉じるには、このリストに `UAIP.Editor.UIAutomation.DismissMenus` を足し（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`。このキーは既定値を置き換えるので、既定のエントリも値に残してください）、エディタを再起動します。コマンドポンプの有効化は不要です。足さないと、`DismissMenus` はダイアログが開いている間は断られます（ポンプが有効なら、ダイアログが閉じるまでキューで待ちます）。足すことを想定しているのはこの UI コマンドだけです。変えるのは Slate のメニュースタックの状態だけだからです。
 
 実効値は起動時に解決され、Output Log に 1 行だけ記録されます（`Starved tick allowlist: ...`）。ini に書いたのに効いていない場合や、書式を誤って無視されたエントリがある場合は、**起動直後のログで確認できます**。CVar `uaip.Command.StarvedTickAllowList` は実効値ではない点に注意してください — ini とコマンドラインは CVar を書き換えず、CVar に設定した値は無視されます（下の表を参照）。

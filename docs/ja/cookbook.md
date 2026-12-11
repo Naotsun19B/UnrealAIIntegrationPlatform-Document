@@ -199,7 +199,7 @@ ref が失効していたら、`SnapshotUI` をもう一度呼んで取り直し
 
 対話的なフローを組む場合は `ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog` を組み合わせてください。
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInput`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
+**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンド（`SelectMenuItem`・`ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog`）は、DefaultDenied の `EditorUIAutomationExecute` も要ります。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください（任意の処理の実行を許すことになります）。`SnapshotUI`・`WaitForWidget`・スクリーンショットは基本だけで使えます。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInput`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
 
 ---
 

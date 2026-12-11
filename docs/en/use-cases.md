@@ -99,7 +99,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `AcceptDialog` / `CancelDialog` for modal handling
 - `CaptureActiveWindowImage` for visual regression evidence
 
-**Capabilities**: `EditorUIAutomation` (DefaultAllow). `EditorKeyboardInput` for `PressKey`. `AllowContextMenuMutation` for `InvokeContextMenuAction`.
+**Capabilities**: `EditorUIAutomation` (DefaultAllow). `EditorUIAutomationExecute` (DefaultDenied) for the commands that act on the UI: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]`, knowing that it allows arbitrary code to run. `EditorKeyboardInput` for `PressKey`. `AllowContextMenuMutation` for `InvokeContextMenuAction`.
 
 **Cookbook**: [UI automation test](cookbook.md#5-ui-automation-test).
 

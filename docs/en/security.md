@@ -236,6 +236,8 @@ AllowCapabilityReload=True
 +AllowedCapabilities=PropertyEdit
 +AllowedCapabilities=AssetDelete
 +AllowedCapabilities=EditorActorEdit
+; The commands that act on the editor UI (ClickWidget, InputText, FillForm, ...) need this; it allows arbitrary code to run
++AllowedCapabilities=EditorUIAutomationExecute
 ; …add others as your workflow needs
 ```
 

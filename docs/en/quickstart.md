@@ -34,7 +34,7 @@ The Pro version is **[available on Fab](https://www.fab.com/listings/0eedf909-00
 
 Open your `.uproject` in UE and confirm **UnrealAIIntegrationPlatform** is enabled under **Edit > Plugins**. If you just dropped the folder in, restart the editor once.
 
-For the demo, also copy `Config/DefaultUAIP.ini` from the release zip into your project's `Config/` folder — it sets the SafetyPolicy switches the demo relies on (allowing log dumps, keyboard input, context menu operations and starting PIE) and grants `RuntimeCVarRead` for the console variable commands. Observation, UI automation and PIE control (`EditorObservation`, `EditorUIAutomation`, `PIEControl`) are DefaultAllow and need no entry.
+For the demo, also copy `Config/DefaultUAIP.ini` from the release zip into your project's `Config/` folder — it sets the SafetyPolicy switches the demo relies on (allowing log dumps, keyboard input, context menu operations and starting PIE) and grants `RuntimeCVarRead` for the console variable commands. Observation, UI automation and PIE control (`EditorObservation`, `EditorUIAutomation`, `PIEControl`) are DefaultAllow and need no entry. The commands that act on the editor UI (`ClickWidget`, `InputText`, `FillForm`, …) are the exception: they also need `EditorUIAutomationExecute`, which the file does not grant. Add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` to use them; it allows arbitrary code to run.
 
 ---
 

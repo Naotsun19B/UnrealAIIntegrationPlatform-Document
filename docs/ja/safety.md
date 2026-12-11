@@ -183,10 +183,10 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 |---|---|
 | `EditorObservation` | スクリーンショット（`CaptureActiveWindowImage`、`CaptureEditorTabImage`、`CaptureGraphViewportImage`）および JSON 状態ダンプ（`DumpEditorState`、`DumpSlateTree`、`DumpSelectionState`、`DumpOutputLog`、`DumpMessageLog` など） |
 | `EditorInspect` | Editor 状態の読み取り専用検査 — アセット・詳細パネル・ビューポート・グラフ情報。共有インフラコマンドが使用 |
-| `EditorUIAutomation` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた） |
+| `EditorUIAutomation` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた）。1.3.1 から、UI を操作する 15 のコマンド（一覧は [Editor operations](#エディタ操作) の `EditorUIAutomationExecute`）は `EditorUIAutomationExecute`（DefaultDenied）も要ります。見るだけのコマンドは、これまでどおりこの Capability だけで使えます |
 | `EditorWorkspaceControl` | タブ・パネル管理 — タブの開閉、グラフエディタのフォーカス、エディタレイアウトの制御 |
 | `EditorLifecycle` | エディタライフサイクル操作 — `SaveAll`、`ShutdownEditor`、`RestartEditor` |
-| `EditorExecution` | エディタからの Automation Test 実行・Editor Utility Blueprint の実行 |
+| `EditorExecution` | エディタからの Automation Test 実行。`RunEditorUtilityBlueprint` は、さらに DefaultDenied の `EditorExecutionUtilityBlueprintExecute` も要ります（[Editor operations](#エディタ操作) を参照） |
 | `LiveCoding` | ホットリロード・Live Coding コンパイルのトリガー |
 | `CrashReportRead` | クラッシュレポート診断情報へのアクセス |
 | `AssetCreate` | コンテンツブラウザでの新規アセット作成 |
@@ -495,13 +495,23 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorKeyboardInput` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照） |
+| `EditorKeyboardInput` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照）。1.3.1 から、`Toolset.Editor.SlateInspector.InputText` の `Submit: true` は Enter を押すので、この Capability と `AllowKeyboardInput` も要ります。`EditorUIAutomationExecute` の軽い代わりにはなりません（表の下の注意を参照） |
+| `EditorUIAutomationExecute` | エディタの UI を操作する 15 のコマンドが、`EditorUIAutomation` に**加えて**要求します。対象は `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、`Toolset.Editor.SlateInspector` の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm` です。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** エディタでクリック・入力・ボタン操作ができるセッションは、コンソールコマンドや Python など、エディタにできることのすべてに届きます。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません |
+| `EditorExecutionUtilityBlueprintExecute` | `RunEditorUtilityBlueprint` が、`EditorExecution` に**加えて**要求します。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** Editor Utility Blueprint のグラフは、エディタにできることを何でも行えます |
 | `EditorExecCommand` | `GUnrealEd->Exec` 経由の低レベル Editor コマンド実行 |
 | `LogVerbosityEdit` | ログ詳細レベルの変更 — `SetLogVerbosity` native および `Toolset.Editor.Toolset.Logs.SetVerbosity` bridge |
 | `ViewportAnnotationCapture` | ワールド座標ラベル付きビューポート画像のキャプチャ — `CaptureViewportImageAnnotated` |
 | `EditorTabSpawn` | Slate の `FTabId` でエディタタブを開く・閉じる・列挙する — `OpenTabById`、`CloseTabById`、`ListSpawnableTabs`。DefaultAllow の `EditorWorkspaceControl`（`AssetPath` でアセットエディタタブのみに到達する）とは別物です。任意の `TabId` を指定できるということは第三者プラグインが登録したデリゲートを実行しうるということであり、該当するのは開く側の `CanSpawnTab` / `OnSpawnTab`、閉じる側の `OnCanCloseTab` / `OnTabClosed`、読み取り専用の列挙側の表示名・ツールチップ取得（`TAttribute` の bound デリゲート）です。これはメニューに一切表示されない内部タブも対象に含みます。`ListSpawnableTabs` を DefaultAllow にせず同じ Capability を要求するのは、列挙自体が同じデリゲート実行リスクを持つことと、一覧の唯一の用途が開閉の判断であることによります。閉じる操作は**このセッションが開いたタブに限定されません** — 人間が作業のために開いているものを含め、いま開いている任意のタブを閉じられます。また閉じる操作はタブ許可リストを一切通さないため、許可設定を変更した後でも後始末が失敗することはありません |
 | `EditorWindowStateControl` | エディタのメインウィンドウの最小化と、最小化からの復元 — `SetEditorWindowState`。`CaptureEditorTabImage` と `CaptureGraphViewportImage` も、別のタブの後ろにあるタブを収めた最小化ウィンドウ（またはその上の最小化ウィンドウ）を復元するときに必要とする（そのタブを前に出すとウィンドウが復元されるため）。持たないときは、タブに触れる前に `NotAllowed`・`Reason: Minimized` で拒否する。それ以外でこの 2 つの実行に capability は要らない。ユーザーが見ているウィンドウを動かすため、DefaultAllow にしない。ユーザーが別のアプリで作業しているときは、Windows がエディタをそのアプリの後ろに置くので、復元してもキーボードフォーカスは奪わない。デモ版にも登録され、コマンドがデモ版に含まれるので「使えない」の印は付かない。デモ版の `DefaultUAIP.ini` は付与しないため、使うには `+AllowedCapabilities=EditorWindowStateControl` を足す |
 | `EditorWidgetPasswordTextRead` | `IncludeFieldValues: true` で呼んだ `SnapshotUI` の応答に、パスワード欄（とパスワード欄かどうか判定できない欄）の平文を含めます。安全設定 `AllowPasswordFieldRead` もオンでなければ効きません（下記参照）。値は応答の中だけに入り（最大 16 件・各 256 文字）、保存されるスナップショット・ログ・完了通知には出ません |
+
+> ⚠️ **`EditorUIAutomationExecute` と `EditorExecutionUtilityBlueprintExecute` を付与する前に。**
+>
+> - どちらの行も任意の処理の実行を許すので、それが許される環境にだけ付与してください。UAIP に同梱の `DefaultUAIP.ini` はどちらも付与しておらず、コメントで案内しているだけです。`[UAIP.SafetyPolicy]` に行を足してからエディタを起動するか、足した後に `ReloadCapabilities` を呼んでください。
+> - **付与は、ロールで外していないすべてのセッションに届きます。** `[UAIP.Roles]` はロールが失うものだけを書くので、`+AllowedCapabilities` の行は、その Capability を `DeniedCapabilities` に書いていないロールのすべてのセッションに効きます。あるロールに UI の操作を許したくないときは、そのロールの `DeniedCapabilities` に `EditorUIAutomationExecute` を足してください。`EditorExecutionUtilityBlueprintExecute` も同じです。
+> - **`EditorKeyboardInput` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInput` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomation` を禁止します。
+> - **1 つ禁止しても、すべての Editor Utility Blueprint が止まるわけではありません。** `RunEditorUtilityBlueprint` だけが実行の口ではありません。`OpenTabById`（`EditorTabSpawn`）は、開いたことのある Editor Utility Widget のタブを開き直せます。`ValidateAssets`（`AssetValidation`）は、プロジェクトが登録した検証用のもの（Editor Utility Blueprint のこともあります）を実行します。UI の操作・キー入力・コンソールコマンド・Python のどれかを許可しているセッションも、1 つ起動できます。`EditorExecutionUtilityBlueprintExecute` を禁止して止まるのは `RunEditorUtilityBlueprint` だけです。
+> - `AcceptDialog` と `CancelDialog` も `EditorUIAutomationExecute` を要るコマンドです。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
 
 **エディタでパスワード欄を読む — `AllowPasswordFieldRead` と `EditorWidgetPasswordTextRead`。** `IncludeFieldValues: true` で呼んだ `SnapshotUI` が、パスワード欄と、パスワード欄かどうか判定できない欄（複数行の入力欄はこれに当たります）の平文を返すのは、次の**両方**が成り立つときだけです。安全設定 `AllowPasswordFieldRead` がオンであること、セッションが Capability `EditorWidgetPasswordTextRead` を持つこと。どちらかが欠けていると値は伏せられ、応答が理由を示します（`Result.SecretValuesWithheldReason`）。設定がオフなら Capability の有無によらず `PasswordTextWithheldBySafetyPolicy`、設定がオンで Capability が無ければ `PasswordTextWithheld` です。`SnapshotUI` 自体は `EditorWidgetPasswordTextRead` を要求しないので、コマンドは失敗しません。
 
@@ -523,6 +533,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 - 結果は移りません。`BlockedCommand` と止まった書き込みの最終結果は、答えたセッションへは返りません。
 - `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorDialogCrossSessionAnswer` を設定して付与します。DefaultDenied です。誰も答えられないダイアログは、代わりに `[UAIP.ModalDialog] UnansweredTimeoutSeconds` で閉じられます（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。
 - そもそも答えられるコマンドは、先に `StarvedTickAllowList` で決まります。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
+- `AcceptDialog` と `CancelDialog` は、`EditorUIAutomationExecute`（DefaultDenied。[Editor operations](#エディタ操作) を参照）も要ります。`StarvedTickAllowList` に載せるだけでは、付与が無いと答えられません。
 
 #### 別ウィンドウを閉じる
 

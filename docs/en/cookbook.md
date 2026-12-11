@@ -199,7 +199,7 @@ If the ref has expired, call `SnapshotUI` again to get a fresh one.
 
 For interactive flows, chain `ClickWidget`, `InputText`, `SetComboSelection`, and `AcceptDialog`.
 
-**Capabilities**: `EditorUIAutomation` — DefaultAllow. Some sub-features need explicit opt-in: `EditorKeyboardInput` for `PressKey`, `AllowContextMenuMutation` for `InvokeContextMenuAction`. See [Safety & Capabilities](safety.md).
+**Capabilities**: `EditorUIAutomation` — DefaultAllow — is the base. `SelectMenuItem`, `ClickWidget`, `InputText`, `SetComboSelection` and `AcceptDialog` (the commands that act on the UI) also need `EditorUIAutomationExecute`, which is DefaultDenied: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` (it allows arbitrary code to run). `SnapshotUI`, `WaitForWidget` and the screenshot need only the base. Some sub-features need explicit opt-in: `EditorKeyboardInput` for `PressKey`, `AllowContextMenuMutation` for `InvokeContextMenuAction`. See [Safety & Capabilities](safety.md).
 
 ---
 

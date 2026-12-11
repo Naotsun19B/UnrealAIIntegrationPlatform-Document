@@ -236,6 +236,8 @@ AllowCapabilityReload=True
 +AllowedCapabilities=PropertyEdit
 +AllowedCapabilities=AssetDelete
 +AllowedCapabilities=EditorActorEdit
+; エディタの UI を操作するコマンド（ClickWidget・InputText・FillForm など）に必要。任意の処理の実行を許す
++AllowedCapabilities=EditorUIAutomationExecute
 ; …ワークフローに応じて追加
 ```
 

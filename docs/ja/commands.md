@@ -1133,7 +1133,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | `GetAutomationTestStatus` | Automation Test マネージャの現在状態を返す（既定はインライン） |
 | `StopAutomationTests` | 実行中の Automation Test バッチのキャンセルを要求 |
 | `RunEditorPythonScript` 🧩 | インライン Python スクリプトまたは `.py` ファイルを実行（`PythonScriptPlugin` 必須） |
-| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行 |
+| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行。`EditorExecution` と `EditorExecutionUtilityBlueprintExecute` が必要。後者は DefaultDenied で、付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照） |
 | `RunNamedEditorCommand` | `GUnrealEd->Exec` 経由で名前付き Editor コンソールコマンドを実行 |
 
 > **`RunEditorPythonScript` は、長引いたスクリプトを打ち切れます。** 省略可能な `AbortAfterSeconds` は `0`〜`1800` の整数です。`0` は打ち切らない意味で、省略するか `null` を渡すと ini の既定（`[UAIP.Python] DefaultAbortAfterSeconds`、これ自体の既定は `0`。[設定](config.md#uaippython--runeditorpythonscript-の既定の打ち切り期限) を参照）が使われます。期限が過ぎると、ゲームスレッド上でスクリプトの中に例外が送られ、スクリプトが止まるまで 1 秒ごとに送り直されます。
@@ -1201,7 +1201,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | 🆓 `CancelDialog` | アクティブなモーダルダイアログをキャンセルする。Cancel、No、Close、Abort をこの順に探して押すか、`ButtonLabel` で指定したボタンを押す（その名前のボタンが無いときは、この順で探す）。窓が閉じたことを確かめてから成功を返す。`ExpectedDialogId` を受け取り、`BlockedCommand` を返す。[書き込みが開いたモーダルダイアログ](#書き込みが開いたモーダルダイアログ)を参照 |
 | 🆓 `GetActiveDialog` | いま開いているモーダルダイアログの内容（`Title`・`Body`・`Buttons`）と、呼び出したセッションが答えられるか、そのセッション自身の書き込みがダイアログで止まった状態と最終結果を読む。読み取り専用（`EditorUIAutomation` が必要）で、ダイアログが開いている間も実行できる数少ないコマンドの 1 つ。[書き込みが開いたモーダルダイアログ](#書き込みが開いたモーダルダイアログ)を参照 |
 | 🆓 `InvokeContextMenuAction` | 指定対象を右クリックしてコンテキストメニューから項目を実行 |
-| 🆓 `HoverWidget` | ウィジェットに OnMouseEnter をシミュレート |
+| 🆓 `HoverWidget` | ウィジェットに OnMouseEnter をシミュレート。マウスの使用中は `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否（表の下の注記を参照） |
 | 🆓 `PressKey` | 修飾キー対応のキー入力をシミュレート（危険ショートカットブラックリスト付き）。メニューを閉じるには `DismissMenus` を使う（Escape は受け取ったウィジェットが消費しうる） |
 | 🆓 `WaitForWidget` | `SnapshotUI` の `WidgetRef` で識別したウィジェットが期待状態になるまでポーリング |
 | 🆓 `FillForm` | フォームウィジェットへの一括入力を逐次 state machine で実行 欄の種類は `textbox` / `checkbox` / `combobox` です。パスワード欄は `AllowPasswordFieldWrite=True` でなければ断られます。パスワード欄かを調べるのは、種類が `checkbox` と `combobox` 以外のすべての欄（種類の指定が無い欄・知らない種類の欄を含む）です。書く直前の確認で断るときも、受け付けのときと同じ文言（`Target widget is a password field; write not allowed by SafetyPolicy.`）です。 `Checkbox` の欄は `SetCheckboxState` と同じ方法で設定します（下の「チェックボックスへの書き込み」を参照）。 |
@@ -1209,6 +1209,12 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | 🆓 `DismissMenus` | 開いているメニューやポップアップ（すべて、または指定したウィジェットを含むメニューとそのサブメニュー）を閉じ、消えるまで待つ |
 | 🆓 `OpenPasswordTestWindow` | パスワード用 `SEditableTextBox` を持つ小さな単独のテストウィンドウを開く（`InputText` やパスワードフィールドのポリシーが、パスワード欄をどう扱うかを確かめるためのターゲット）。アセット・設定・保存済みの状態は何も変更しない。窓を開くだけなので、製品版だけでなくデモ版にも含まれる |
 
+> **操作のコマンドの Capability。** `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、ブリッジ版の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm`（合わせて 15 のコマンド）は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` を要ります。`EditorUIAutomationExecute` は DefaultDenied で、付与すると任意の処理の実行を許すことと同じです（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、呼び出しは `CapabilityNotAvailable` で拒否されます（明示的に禁止しているときは `PolicyViolation`）。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`（独自の `EditorKeyboardInput` を要る）、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません。付与するには、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足します。
+>
+> **ブリッジ版 `InputText` の `Submit`。** `Toolset.Editor.SlateInspector.InputText` の `Submit: true` は入力の後に Enter を押すので、`PressKey` と同じく `EditorKeyboardInput` と `AllowKeyboardInput=True` も要ります（`AllowKeyboardInput` はエディタの起動時に読まれます）。拒否されるのは `Submit: true` の呼び出しだけで、何も入力される前に断ります。`EditorKeyboardInput` を明示的に禁止しているときと `AllowKeyboardInput` が `False` のときは `PolicyViolation`、セッションが Capability を持たないとき（付与していないか、ロールで外れている）は `CapabilityNotAvailable` で、`Result.MissingCapabilities` に名前が載ります。`Submit` を省けば、文字だけを入力できます。`Submit` が真偽値でないときは `InvalidParams` で拒否されます。
+>
+> **マウスの使用中。** `HoverWidget`（ネイティブとブリッジの両方）と `SelectAnimNotify` は、マシンの前の人がマウスを使っている間（ボタンが押されている、スライダー・ビューポート・実行中のゲームなどがマウスを捕まえている、ドラッグ中）、`TooManyRequests` と `Result.Reason: OperationInProgress` で拒否され、何も送られません。操作が終わってから、同じ要求を送り直してください。誰もマウスを触っていないのに拒否が続くときは、ボタンを離したことが届いていません。直前に使ったボタン（左とは限りません）をエディタの上で押して離してから、要求を送り直してください。ドラッグ中は、ネイティブの `HoverWidget` はこれまでどおり `PolicyViolation`（`DragInProgress`）を返します。ブリッジ版は `TooManyRequests` を返します。
+>
 > **Note**: ウィジェットを対象にするコマンドは、ウィジェットパスではなく `SnapshotUI` が返す `WidgetRef` を受け取ります。先に `SnapshotUI` を呼び、対象ウィジェットの `WidgetRef` を渡してください。
 >
 > **`OpenPasswordTestWindow` — 成功時の `Result`。** 開いたウィンドウのタイトル `WindowTitle`（`Password Test Window`）を返します。`SnapshotUI` の `WindowTitle` 引数と同じ綴りなので、後続のコマンドでそのウィンドウを指定できます。
@@ -1227,6 +1233,8 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 > 挙動が変わるのは 1 点です。`ClickWidget`・`AcceptDialog`・`CancelDialog` で、押した操作そのものでモーダルが開いた場合、以前は離す操作がモーダルを閉じた後（応答を返した後）に届いていました。これからは離す操作を送らず、応答は押下を送ったこととして `ModalOpened` と `PartialDelivery: DownOnly` を添えて返ります（ゲームビューポートの UI のクリックと同じです）。
 
 ### 書き込みが開いたモーダルダイアログ
+
+**ダイアログに答えるには付与が要ります。** `AcceptDialog` と `CancelDialog` は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）を要るので、`StarvedTickAllowList` に載せるだけでは足りなくなりました。付与が無いと、`CanAnswer` はどのセッションでも `false` になり、エディタは起動時に、そのコマンドの名前を挙げた警告をログに出します。書き込みが開いたダイアログは、人が答えるまで待ちます（`HandleDialogsOpenedByWrites` が `true` のときは、Material の Apply と `Undo` / `Redo` の確認は、表示されずに中止されます）。付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照）。ダイアログを人に任せるなら、2 つのコマンドを `StarvedTickAllowList` から外してください。
 
 この節は `[UAIP.ModalDialog] HandleDialogsOpenedByWrites` が `true` のときの扱いです（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。**既定は `false` で、1.2.0 の扱いのままです。** どの経路でも、ダイアログは表示されたままになり、呼び出し側は書き込みの最終結果を待ちます。`ModalDialogPending` は返らず、他のセッションの要求はダイアログが閉じるまで待ってから実行されます（`HealthCheck`、`GetActiveDialog`、`ShutdownEditor`、ダイアログに答えるコマンドは、開いている間も応答します）。ダイアログに答えるのは、人か、`EditorDialogCrossSessionAnswer` を持つ別のセッションです（[Safety & Capabilities](safety.md#別のセッションのモーダルダイアログへの回答)を参照）。例外は、Material のコマンドの途中で Material エディタの Apply が出す確認です。1.2.0 では出なかったので、既定では表示せずに中止を選んだ扱いにし、コマンドは `ApplyDeferredReason: ApplyCanceled` を付けて成功します（下の **答えられない確認** を参照）。以下は、断りがない限り、設定が `true` のときだけの説明です。**実行のタイミングは設定に依りません。** HTTP と MCP では、設定がどちらの値でも Editor の書き込みをフレームの終わりで実行します（下の「実行のタイミングが変わります」を参照）。
 
@@ -1320,7 +1328,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 > - **モーダルダイアログの中から。** モーダルダイアログが開いている間、`StarvedTickAllowList` に無いコマンドはその場で `NotAllowed`（メッセージは `[StarvedTick]` で始まります）で断られ、何も閉じません。ダイアログが閉じてから送り直してください。コマンドポンプを有効にしている場合（`uaip.Command.PumpedExecution=1`）だけは、断られずにキューで待ち、ダイアログが閉じてから実行されます。その間に呼び出し側の Transport がタイムアウトすることがあります。モーダルの中から開いたピッカーを閉じるには、`StarvedTickAllowList` に `UAIP.Editor.UIAutomation.DismissMenus` を足して、エディタを再起動します（このリストは起動時に 1 回だけ読まれます。コマンドポンプの有効化は不要です）。閉じるのはピッカーだけで、モーダルダイアログは開いたまま残ります。[`[UAIP.CommandPump]`](config.md#uaipcommandpump--モーダル表示中のコマンド実行既定で無効) を参照してください。
 > - `PressKey` で Escape を送ることはできますが、キーを受け取ったウィジェット（メニューの検索欄など）が消費すると、メニューは閉じません。メニューを閉じるには `DismissMenus` を使ってください。
 >
-> **操作が拒否された理由の確認。** `ClickWidget`・`HoverWidget`・`PressKey` は、ドラッグ中（`DragInProgress`）、モーダルが開いていて対象がその外にあるとき（`ModalActive`）、メニューが開いていて対象がその外にあるとき（`ForeignMenuActive`）に、`PolicyViolation` で拒否されます。`ErrorMessage` はその理由です。応答の `Result` と保存される報告の両方に `GuardDiagnostics` オブジェクトが付くので、artifact を開かなくても原因が分かります。
+> **操作が拒否された理由の確認。** `ClickWidget`・`HoverWidget`・`PressKey` は、ドラッグ中（`DragInProgress`）、モーダルが開いていて対象がその外にあるとき（`ModalActive`）、メニューが開いていて対象がその外にあるとき（`ForeignMenuActive`）に、`PolicyViolation` で拒否されます。`ErrorMessage` はその理由です。マウスの使用中は、`HoverWidget`（両方の版）と `SelectAnimNotify` が、代わりに `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否されます（上の注記を参照）。応答の `Result` と保存される報告の両方に `GuardDiagnostics` オブジェクトが付くので、artifact を開かなくても原因が分かります。
 >
 > | 欄 | 内容 |
 > |---|---|
@@ -1359,8 +1367,8 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | `Toolset.Editor.SlateInspector.UnobserveWidget` | ⚠️ **呼び出せません** — 委譲先が存在しない。下の注記を参照 |
 | `Toolset.Editor.SlateInspector.ListObservers` | 現在有効なウィジェット observer を列挙 |
 | `Toolset.Editor.SlateInspector.ClickWidget` | 指定 ref のウィジェットへのマウスクリックをシミュレート |
-| `Toolset.Editor.SlateInspector.HoverWidget` | 指定 ref のウィジェット上へカーソルを移動 |
-| `Toolset.Editor.SlateInspector.InputText` | 指定 ref のウィジェットにテキストを入力 `AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 |
+| `Toolset.Editor.SlateInspector.HoverWidget` | 指定 ref のウィジェット上へカーソルを移動。マウスの使用中は、カーソルを動かす前に `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否 |
+| `Toolset.Editor.SlateInspector.InputText` | 指定 ref のウィジェットにテキストを入力します。`AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 `Submit: true` は Enter を押すので、`EditorKeyboardInput` と `AllowKeyboardInput=True` も要ります。無いときに拒否されるのはその呼び出しだけです（上の注記を参照）。`Submit` を省けば文字だけを入力できます。 |
 | `Toolset.Editor.SlateInspector.PressKey` | キー入力を送信（`Ctrl+S` のような修飾キープレフィックス対応）。メニューを閉じるには `DismissMenus` を使う（Escape は受け取ったウィジェットが消費しうる） |
 | `Toolset.Editor.SlateInspector.SetComboSelection` | コンボボックスウィジェットの項目を選択 |
 | `Toolset.Editor.SlateInspector.FillForm` | 複数のフォームフィールドを 1 回の呼び出しで入力 `AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 1 欄でも断られればフォーム全体を断ります。チェックされるのは、種類が `checkbox` と `combobox` 以外のすべての欄（種類の指定が無い欄・知らない種類の欄を含む）です。受け付ける種類は `textbox` / `checkbox` / `combobox` です。⚠️ 以前のスキーマの説明は `text` / `combo` でしたが、`combo` で送った欄は知らない種類として扱われ、チェックされます（`AllowPasswordFieldWrite=False` の間はフォーム全体が断られます）。 |
@@ -4310,7 +4318,7 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 | `SetAnimNotifyEvent`（要 `AnimNotifyEdit`） | `NotifyGuid` で識別される通知のイベントフィールド（`StartTime` / `Duration` / `TrackName` / `NotifyName` / `MontageTickType` / トリガー・フィルタ設定）を部分更新する — 指定したフィールドのみが変更される。`Duration` は点通知に対しては拒否、`MontageTickType` は `UAnimMontage` 以外では拒否。PIE/SIE 実行中は `NotAllowed` で拒否 |
 | `SetAnimNotifyProperty`（要 `AnimNotifyEdit`。ハードなオブジェクト/クラス参照の書き込みは追加で `AnimNotifyReferenceEdit` が必要） | `NotifyGuid` で識別される通知インスタンスのトップレベルプロパティ 1 件を、`GetAnimNotifyClassSchema` が `DefaultValueText` として報告するのと同じテキストインポート形式で書き込む。新たに `FGameplayTag` / `FGameplayTagContainer` / `FGameplayCueTag`（未登録タグ、`Categories` / `GameplayTagFilter` の範囲外のタグ、コンテナ内の重複タグはいずれも `InvalidParams` で拒否）と `FBoneReference`（対象スケルトンに存在しないボーン名、または照合先スケルトンを解決できない場合は `InvalidParams` で拒否）も書き込み可能。ソフト/ウィーク/レイジー参照、マップ、セット、オプショナル、参照を含むものも含めたその他の構造体/配列は `ValueJson` で書き込み、コンテナの要素 1 つは `Operation` / `ElementIndex` / `ElementKeyJson` で指定する（[参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照）。ハード参照の値は**既にロード済み**のアセットを指すもので、書き込みが副作用でアセットをロードすることはない。PIE/SIE 実行中は `NotAllowed` で拒否 `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。秘密の対象の書いた値と `ElementKeyJson` は `***` と `IsMasked: true` になり、`Changed` は出ません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `FixupAnimNotifyGuids`（要 `AnimNotifyEdit`） | guid が現在無効な全通知に新しい guid を割り当てる。レガシー通知はこれを実行してアセットを保存するまで、リロードのたびに不安定な guid を持ち続ける。冪等 — 修復対象がない場合も `NumFixed: 0` で成功する。PIE/SIE 実行中は拒否 |
-| `SelectAnimNotify`（要 `EditorUIAutomation`） | `NotifyGuid` で識別される通知を、すでに開いているそのアセットのアニメーションエディタ内で選択し、そのエディタの Details パネルにプロパティが表示されるようにする — エンジンに該当 API が無いため、通知のタイムラインウィジェットへ人間が行うクリックをシミュレートする。アセットは変更しない。UE 5.8 以降専用: UE 5.7 では通知ウィジェットの型とそのノードオブジェクトインターフェースが Persona モジュール内部限定のため、任意の通知を選ぶのではなく `Available: false`（`UnavailableDetail: "EngineVersion"`）を返す — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) 参照。冪等 |
+| `SelectAnimNotify`（要 `EditorUIAutomation`） | `NotifyGuid` で識別される通知を、すでに開いているそのアセットのアニメーションエディタ内で選択し、そのエディタの Details パネルにプロパティが表示されるようにする — エンジンに該当 API が無いため、通知のタイムラインウィジェットへ人間が行うクリックをシミュレートする。アセットは変更しない。UE 5.8 以降専用: UE 5.7 では通知ウィジェットの型とそのノードオブジェクトインターフェースが Persona モジュール内部限定のため、任意の通知を選ぶのではなく `Available: false`（`UnavailableDetail: "EngineVersion"`）を返す — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) 参照。冪等。通知の中心が見えている必要があります。クリックは通知に届くときだけ送るので、タイムラインの表示範囲の外にスクロールされた通知や、別の通知やウィンドウに隠れた通知は、何も押さずに `ExecutionFailed` で拒否されます（ウィンドウが前に出ているので、もう一度呼ぶと選べることが多い）。マウスの使用中は `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否されます。`EditorUIAutomationExecute` は要りません |
 
 ---
 
