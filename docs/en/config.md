@@ -67,7 +67,7 @@ To let the AI answer a dialog that a write opened (see [Modal dialogs opened by 
 
 To close a menu that was opened from inside a modal dialog, add `UAIP.Editor.UIAutomation.DismissMenus` to this list (for example `StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`; the default entries must be kept in the value because the key replaces the default) and restart the editor; the command pump does not need to be on. Without it, `DismissMenus` is refused while the dialog is up (or, with the pump on, waits in the queue until the dialog is closed). Only this one UI command is meant to be added: it changes the state of Slate's menu stack and nothing else.
 
-The effective list is resolved at startup and written to the Output Log as a single line (`Starved tick allowlist: ...`). If an ini edit does not appear to take effect, or an entry was dropped for being malformed, **the startup log is where to look**. Note that reading the `uaip.Command.StarvedTickAllowList` console variable only ever returns the default — the ini and the command line layer on top of it rather than writing back to it.
+The effective list is resolved at startup and written to the Output Log as a single line (`Starved tick allowlist: ...`). If an ini edit does not appear to take effect, or an entry was dropped for being malformed, **the startup log is where to look**. Note that the `uaip.Command.StarvedTickAllowList` console variable is not the list in effect — the ini and the command line do not write back to it, and a value set on it is ignored (see the table below).
 
 #### Console variables
 
@@ -76,9 +76,11 @@ The effective list is resolved at startup and written to the Output Log as a sin
 | `uaip.Command.PumpedExecution` | `0` | Yes | Master switch; `1` enables it |
 | `uaip.Command.MaxQueuedCommands` | `32` | Yes | How many commands may be waiting at once. Anything over is answered with `TooManyRequests` — it never ran, so resending is safe. The per-session limit is derived from this value |
 | `uaip.Command.MaxCommandsPerDrain` | `8` | Yes | Most commands to run in a single frame |
-| `uaip.Command.StarvedTickAllowList` | as above | **No** | Read-only; set it from an ini file or the command line |
+| `uaip.Command.StarvedTickAllowList` | as above | **No** | Not a way to set the list at all; set it from an ini file or the command line |
 
-`StarvedTickAllowList` is read-only because the console is reachable through the very interface this list exists to constrain. A boundary that can be widened from inside is not a boundary.
+⚠️ The `uaip.Command.StarvedTickAllowList` console variable no longer sets the list, from any source (the console, a device profile, a cvars ini, an ini override). The list comes only from the built-in default, `[UAIP.CommandPump] StarvedTickAllowList` and `-uaip-command-pump-starved-tick-allow-list=`. If the variable was set before the list was resolved at startup, the log gets one Warning that points to the right places; a value set later gets no Warning but has no effect either. Reading the variable returns whatever was set, which is not the list in effect. A bridge started with `allow_reload_uaip_ini_override` set to `true` can still change the list through `-ini:UAIP:`, because that setting already lets a reload write UAIP's own ini.
+
+The list is not settable from the console because the console is reachable through the very interface this list exists to constrain. A boundary that can be widened from inside is not a boundary.
 
 ### `[UAIP.EditorLayout]` — Keeping the saved layout in an editor that does not draw (off by default)
 

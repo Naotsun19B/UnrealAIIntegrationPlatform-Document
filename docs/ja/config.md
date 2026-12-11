@@ -67,7 +67,7 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 
 モーダルダイアログの中から開いたメニューを閉じるには、このリストに `UAIP.Editor.UIAutomation.DismissMenus` を足し（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`。このキーは既定値を置き換えるので、既定のエントリも値に残してください）、エディタを再起動します。コマンドポンプの有効化は不要です。足さないと、`DismissMenus` はダイアログが開いている間は断られます（ポンプが有効なら、ダイアログが閉じるまでキューで待ちます）。足すことを想定しているのはこの UI コマンドだけです。変えるのは Slate のメニュースタックの状態だけだからです。
 
-実効値は起動時に解決され、Output Log に 1 行だけ記録されます（`Starved tick allowlist: ...`）。ini に書いたのに効いていない場合や、書式を誤って無視されたエントリがある場合は、**起動直後のログで確認できます**。CVar `uaip.Command.StarvedTickAllowList` を読んでも既定値しか返らない点に注意してください — ini とコマンドラインは CVar を書き換えず、その上に重ねます。
+実効値は起動時に解決され、Output Log に 1 行だけ記録されます（`Starved tick allowlist: ...`）。ini に書いたのに効いていない場合や、書式を誤って無視されたエントリがある場合は、**起動直後のログで確認できます**。CVar `uaip.Command.StarvedTickAllowList` は実効値ではない点に注意してください — ini とコマンドラインは CVar を書き換えず、CVar に設定した値は無視されます（下の表を参照）。
 
 #### コンソール変数
 
@@ -76,9 +76,11 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 | `uaip.Command.PumpedExecution` | `0` | 可能 | この機能のマスタースイッチ。`1` で有効 |
 | `uaip.Command.MaxQueuedCommands` | `32` | 可能 | 順番待ちできるコマンド数の上限。超過分は `TooManyRequests` で断られます（実行されていないので再送は安全）。1 セッションあたりの上限はこの値から導出されます |
 | `uaip.Command.MaxCommandsPerDrain` | `8` | 可能 | 1 フレームで実行する最大コマンド数 |
-| `uaip.Command.StarvedTickAllowList` | 上表のとおり | **不可** | 読み取り専用。ini またはコマンドラインからのみ設定できます |
+| `uaip.Command.StarvedTickAllowList` | 上表のとおり | **不可** | リストを設定する手段ではありません。ini またはコマンドラインから設定します |
 
-`StarvedTickAllowList` を読み取り専用にしているのは、コンソールがまさにこの制限で守ろうとしている経路から到達できるためです。実行中に広げられる防御は防御になりません。
+⚠️ CVar `uaip.Command.StarvedTickAllowList` は、どの経路（コンソール、デバイスプロファイル、cvars の ini、ini の上書き）からも、リストを設定しなくなりました。リストは、組み込みの既定値、`[UAIP.CommandPump] StarvedTickAllowList`、`-uaip-command-pump-starved-tick-allow-list=` からだけ決まります。起動時にリストを解決する前にこの変数が設定されていたときは、正しい場所を案内する Warning を 1 回ログに出します。その後に設定した値には Warning は出ませんが、効果もありません。この変数を読むと、設定された値が返りますが、それは実効のリストではありません。`allow_reload_uaip_ini_override` を `true` にして起動した Bridge は、リロードが UAIP 自身の ini を書けるので、`-ini:UAIP:` からリストを変えることは引き続きできます。
+
+コンソールからリストを設定できないのは、コンソールがまさにこの制限で守ろうとしている経路から到達できるためです。実行中に広げられる防御は防御になりません。
 
 ### `[UAIP.EditorLayout]` — 描画しないエディタで保存済みのレイアウトを守る（既定で無効）
 
