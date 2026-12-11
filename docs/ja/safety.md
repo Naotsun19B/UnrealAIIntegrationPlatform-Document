@@ -264,6 +264,13 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 | `WorldConditionPropertyReferenceEdit` | 参照へ到達しうる型を持つ World Condition のプロパティの書き込み |
 | `ProjectConfigEdit` | プロジェクト設定の読み書き（`GetProjectSetting`、`SetProjectSetting`） |
 | `EditorUndoRedo` | エディタ操作の Undo / Redo。⚠️ Widget Blueprint のコマンドと組み合わせると、パスワード欄の門が弱まる: `SetWidgetProperties` でパスワード欄を普通の欄に変えるには秘密値を読む許可が要るが、同じエディタのセッションで先に行われた `IsPassword` の変更（人によるものなど）を Undo で戻すのには要らない |
+| `PropertyDefaultValuePropagationOutsideContentRootsEdit` | `SetBlueprintComponentProperty`・`SetBlueprintDefault`・`SetBlueprintVariableDefault` が書く値が、UAIP が書き込みを届かせる場所の外のインスタンスにも届くときに要る（下の注を参照）。既定では禁止 |
+
+> **`PropertyDefaultValuePropagationOutsideContentRootsEdit`**: Blueprint の既定値や Blueprint のコンポーネントのプロパティを書くと、詳細パネルと同じく、その Blueprint のインスタンスのうち、値を受け継いでいるもの（レベルに置いたアクターと、派生した Blueprint）へ新しい値が届きます。個別の値を持つインスタンスは値を保ちますが、エディタはそれにも手を触れるので、下の判定に数えます。詳細パネルはマウントポイントを区別しませんが、UAIP は書き込みを `/Game/` と、運用者が `AdditionalContentRoots` で足した場所にだけ届かせ、それ以外のマウントポイントは AI から読み取り専用として扱います。そのため、その Blueprint のインスタンス（個別の値を持つものも含む）にこれらのルートの外のパッケージ（プラグインのコンテンツフォルダーのレベルなど）のものがあると、この Capability が無い限り、3 つのコマンドは何も変えずに書き込み全体を断ります。断るときのエラーは `CapabilityNotAvailable`（`Result.MissingCapabilities` を伴う）で、運用者がこの Capability を明示的に禁止している場合は `PolicyViolation`（`Result.DeniedCapabilities` を伴う）です。どちらにも、ルートの外のパッケージの名前を `Result.PackagesOutsideWritableRoots` に載せます。この Capability を付与すると、詳細パネルと同じく値が届きます。
+>
+> - **値の検証より先に判定します。** そのようなインスタンスがあるあいだは、値の形の誤りや、値が変わらない書き込みも、この理由で断られます。
+> - **対象外:** 保存前の新しいレベル（`/Temp/`）と、エディタの Blueprint のプレビュー（Blueprint エディタのビューポート）。
+> - デモ版にはありません。
 
 > ⚠️ **破壊的変更 — `ComponentCustomTypeEdit` が `AddBlueprintComponent` と `DuplicateBlueprintComponent` にも適用されるようになりました。** これまでこの種の判定は他ドメインのクラス許可リストだけのもので、Blueprint 上でのコンポーネントクラスの追加・複製はクラスに関わらず `BlueprintComponentEdit` だけで通っていました。これまで `BlueprintComponentEdit` だけでプロジェクト定義のコンポーネントを追加・複製できていたセッションは、`ComponentCustomTypeEdit` を名指しした `CapabilityNotAvailable` で拒否されるようになります。`+AllowedCapabilities=ComponentCustomTypeEdit` を追加すると従来どおりに戻ります。両方の経路を同時に対象にしたのは、新設のインスタンス側コマンドだけをゲートしても Blueprint 側が迂回路として残ってしまうためです。この要件はコマンド実行中にクラスから決まるため、3 コマンドいずれの `RequiredCapabilities` にも現れません。`ListActorComponents` がクラスごとに「追加に何が要るか」を返し（`Admission` / `RequiredCapabilities` / `MissingCapabilities`）、`QueryCapabilities` を `IncludeUnavailable: true` で呼べばカタログにこの名前が載ります。[コマンドリファレンス — コンポーネント — SCS](commands.md#コンポーネント--scs8) を参照。
 

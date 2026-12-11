@@ -1629,6 +1629,18 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 
 **書き込み要件も同じ答えを返します。** `GetActorProperty` と、書き込み要件を返す Behavior Tree・UMG・StateTree・Enhanced Input のコマンドは、こうしたプロパティを、どの Capability でも開かないものとして報告します。`IsWritable` は `false` で、`RefusalReason` に断りと同じ理由と代わりの手段が入ります。要件が Capability の不足として挙げているなら、挙がったものを全て許可すればその書き込みは通ります。
 
+<a id="defaults-delivered-to-instances"></a>
+### Blueprint の既定値は置いたインスタンスへ届く
+
+`SetBlueprintComponentProperty`・`SetBlueprintDefault`・`SetBlueprintVariableDefault` は、詳細パネルと同じく、新しい値をその Blueprint のインスタンスへ届けます。開いているレベルに置いたアクターと、派生した Blueprint（そこから置いたアクターにも届きます）が対象です。以前は Blueprint だけが変わり、置いたアクターは古い値のままでした。
+
+- **個別に上書きしたインスタンスは今の値を保ちます。** 新しい値が届くのは、書く前の既定値と同じ値を持っているインスタンスだけです（詳細パネルと同じ判定）。新しい既定値がたまたまインスタンスの個別の値と同じになったときは、その値は個別の値ではなくなります（詳細パネルの「元に戻す」矢印が消えます）。
+- **コンストラクションスクリプトとコンパイル。** 置いたアクターのコンストラクションスクリプトが再実行されます。`SetBlueprintComponentProperty` と `SetBlueprintVariableDefault` は、`SkipCompile` が `true` でなければ、続けて Blueprint をコンパイルします。コンパイルを省いても置いたアクターへ値は届き、後のコンパイルの後も残ります。`SetBlueprintDefault` は今までどおりコンパイルしません。`Instanced` のオブジェクトの中の欄（知覚の設定の中の半径など）も届きます。オブジェクトそのものの差し替えと、`Instanced` のオブジェクトの配列への要素の追加・削除・全消去は、詳細パネルと同じく Blueprint の既定値だけが変わります。
+- **`Result.DirtiedPackages`。** 3 コマンドは、この書き込みで新しく未保存の印が付いたパッケージの名前を返します。書き込み前から未保存だったパッケージと、書き込み先の Blueprint 自身は載りません（書き込んだことは `Changed` で分かります）。配列は成功のたびに載り、新しく印が付いたものが無ければ空です。拒否や失敗の応答には載りません。既定のエディタ設定（「既定値の変更で全インスタンスを変更ありにしない」）では、新しい値を受け継いでいるアクターのレベルにも、個別の値を保つアクターのレベルにも、詳細パネルと同じく通常は印が付きません。載るのは、個別の値がたまたま新しい既定値と同じになり、そのアクターが受け継ぎに戻ったレベルだけです。この設定が無効なら、インスタンスを持つレベルと派生 Blueprint がすべて載ります。印の付かなかったレベルは保存しなくて構いません。開き直せば同じ値になります。ただし Blueprint 自身が保存されているか、エディタのメモリ上に残っていることが前提です。Blueprint を保存せずにエディタを再起動すると、Blueprint もアクターも古い既定値に戻ります。
+- **書き込み可能なルートの外の届け先。** 届け先のインスタンスが、`/Game/` と運用者が `AdditionalContentRoots` で足したルートの外のパッケージにあると、Capability `PropertyDefaultValuePropagationOutsideContentRootsEdit` を持たない限り、3 コマンドは書き込み全体を断り、何も変えません。断りは `CapabilityNotAvailable`（`Result.MissingCapabilities` つき）で、Capability が明示的に禁止されているときは `PolicyViolation`（`Result.DeniedCapabilities` つき）です。どちらにも `Result.PackagesOutsideWritableRoots` が載ります。この判定は値の検証より先に行います。Capability については [Safety](safety.md) を参照してください。
+- **Undo。** `SetBlueprintDefault` は Undo の履歴に残るようになりました。Undo 1 回で、Blueprint の既定値と値を届けた置いたアクターが書く前の値に戻ります（コンパイルの後でも同じ）。Redo で両方が書いた後の値に戻ります。
+- **届かないもの。** 読み込まれていないレベルは、開いたときに新しい既定値を受け取ります。Blueprint エディタのプレビューのアクターには届きますが、保存されないので `DirtiedPackages` には載りません。PIE 中は今までどおり断ります。子アクターのテンプレートのオブジェクトは対象外です。
+
 ---
 
 ## UAIP.Editor.Blueprint
