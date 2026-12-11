@@ -74,7 +74,7 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 ### UAIP Plugin 1.3.1 — 未リリース
 
-マテリアルインスタンスとマテリアル関数インスタンスの親を書くとエディタが止まる・落ちる不具合と、親の鎖が循環したまま保存されたマテリアル系のアセットを読み込むとエディタが止まる・落ちる不具合を直す PATCH リリースです。⚠️ の付いた項目は、成功していた呼び出しが断られるようになるか、成功した書き込みが残す状態が変わります。どれも対処を添えています。
+マテリアルインスタンスとマテリアル関数インスタンスの親を書くとエディタが止まる・落ちる不具合と、親の鎖が循環したまま保存されたマテリアル系のアセットを読み込むとエディタが止まる・落ちる不具合を直す PATCH リリースです。子プロセスに渡す起動引数が、運用者の許可した範囲にしか届かないようにもします。⚠️ の付いた項目は、成功していた呼び出しが断られるようになるか、成功した書き込みが残す状態が変わります。どれも対処を添えています。
 
 #### UAIP Plugin
 
@@ -86,6 +86,13 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **一発実行のフラグと `-uaip-stdin-stream` を一緒に付けると、応答を書くようになりました**: 標準出力のセンチネルか応答ファイルに `InvalidParams`（ロールの設定でこの transport を止めているときは `PolicyViolation`）を書き、終了コード 2 で終わります。以前は、併用をログに出すだけで、応答を書きませんでした。
 - ⚠️ **CLI の一発実行は、コマンドの完了の前にエディタが終了したとき、`InternalError` を書いて終了コード 2 で終わるようになりました**: ウィンドウを閉じた、またはほかの接続がエディタの終了を求めたときは、完了の前にエディタが終了した旨の応答（単発のコマンドでは `SessionId` 付き。シナリオではシナリオのエラーの形で、`ErrorCode` と `ErrorMessage` だけ）を書きます。結果が既に出ているときは、その結果を書き、普段どおり終了コード 0 / 1 で終わります。一発実行の間は、どの接続からエディタの再起動を求めても新しいエディタは起動せず（結果が無ければ、この `InternalError` で終わります）、書き込みがダイアログを開いても、HTTP が返す途中経過の `ModalDialogPending` は返りません。
 - ⚠️ **CLI の一発実行は、待っている間にセッションが終えられると、コマンドを実行せずに `NotFound` と終了コード 2 で終わります**: 渡した `SessionId` のセッション、または一発実行が作ったセッションを、起動と走査の間にほかの接続が終えた（または同じ ID で作り直した）ときは、コマンドを実行しません。作り直されたセッションは、ほかの接続のものとして扱い、使わず、終えもしません。
+- ⚠️ **破壊的変更: 別プロセスで起動する `StartPIE`（`NewProcess`）は、許可リストに無い起動引数を断るようになりました**（`UAIPRuntimePIE` モジュール）: 子プロセスに渡すフラグ名、URL のオプションのキー、値と文字、マップ名、プレビュー言語とプレビュープラットフォーム、ログイン資格情報の欄は、これまで中身を問わず通っていました。今は欄ごとに判定し、許可リストの外の欄は `CapabilityNotAvailable` または `PolicyViolation` で断ります。メッセージが示すのは欄の位置、区分、許可する方法で、値は含みません。別の ini を読み込ませる引数や設定を付け替える引数は、常に断ります。**対処**: `[UAIP.SafetyPolicy]` の `+AllowedPIELaunchArguments=`（フラグ）か `+AllowedPIEURLOptions=`（URL のオプションのキー）へ名前を足すか、`RuntimePIELaunchArgumentExecute`（DefaultDenied）を付与してください。成功の応答では、Capability で通った欄を `Result.FieldsAllowedByCapability` に載せます。
+- ⚠️ **破壊的変更: `NewProcess` の `StartPIE` は、時間切れではなく子プロセスの起動の結果で応答するようになりました**（`UAIPRuntimePIE` モジュール）: 別プロセスの起動ではエディタに PIE のワールドができないため、子が起動しても呼び出しは時間切れで返っていました。今は起動できれば成功し、保存の確認を断った場合と子の起動に失敗した場合は `ExecutionFailed` で返ります。時間切れを正常な結果として扱っていたスクリプトは直す必要があります。
+- ⚠️ **破壊的変更: 子プロセスを作るほかの起動も、同じ規則で判定されます**（`UAIPRuntimePIE` モジュール）: UI の自動操作や人が押す Play、PIE の実行中に足すクライアント、Launcher は、誰が要求したかに関わらず、プロセスが始まる直前に確かめます。許可リストの欄は、通った部分だけで組み直されます（人が書いた許可リストの外の引数も外されます）。組み直せない欄が断られたときは、子が起動した直後に終わります。何を外したかはエディタのログの Warning で分かります。**対処**: 上の 2 つの ini の一覧へ名前を足すか、`RuntimePIEUnattributedLaunchArgumentExecute`（DefaultDenied）を付与してください。これは `StartPIE` 以外の全ての起動に、ロールで絞ったセッションを含めてプロセス全体に効き、ロールで拒否することはできません。許可した文字の外を含む Play Credentials のパスワードでも子が止まります。
+- ⚠️ **破壊的変更: `uaip.Command.StarvedTickAllowList` はコンソール変数では設定できなくなりました**（`UAIPCore` モジュール）: 一覧を決めるときに変数の値は使いません。定義以外の場所から変数を設定していたときは、Warning を 1 回出します。代わりに `[UAIP.CommandPump]` の `StarvedTickAllowList` か起動フラグで設定してください。
+- ⚠️ **破壊的変更: `StartPIE` の時間切れは `ExecutionFailed` ではなく `Timeout` になりました**（`UAIPRuntimePIE` モジュール）: `TimeoutSeconds` を過ぎたとき、どの起動の種類でも同じです。`Timeout` はシナリオのステップの再試行の対象ではないので、`RetryCount` を指定したシナリオでも `StartPIE` の時間切れは再試行されなくなります。代わりに `TimeoutSeconds` を上げてください。
+- ⚠️ **破壊的変更: エンジンに起動の要求が既にあるとき、`StartPIE` は `TooManyRequests` を返します**（`UAIPRuntimePIE` モジュール）。どの起動の種類でも同じです。これまでは、人が押して次のフレームを待っている要求を黙って置き換えて成功していました。フレームが進んでから再試行してください。保存の確認が開いている間は、今までどおり `NotAllowed` が先に返ります。
+- ⚠️ **`GauntletExecution` を付与したセッションの `RunGauntletTest` は、エンジンに処理をさせる引数を、現れる位置に関わらず `GauntletUnrestrictedArguments` で判定するようになりました**（`UAIPRuntimeExecution` モジュール）: 組み立てた引数、pass-through の形、テストごとのパラメーター、テスト名が対象です。そのため、テスト名やマップのパスに `commandlet` などの綴りを含むだけでも、この Capability が要ります。別の ini を読み込ませる引数や設定を付け替える引数は、予約された引数として常に断ります。`GauntletUnrestrictedArguments` を付与するか、テスト名を変えてください。
 
 **修正**
 
@@ -143,6 +150,8 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **`uaip_reload_config` は、既定ではプロジェクト（`uproject_path`）を切り替えなくなりました。切り替える reload は `PolicyViolation` で拒否され、何も変わりません。** プロジェクトは、エディタが読む `Config/DefaultUAIP.ini`（`[UAIP.SafetyPolicy]` を含む）を決めるので、reload でプロジェクトを切り替えられると、エージェントが同じ PC の別のプロジェクトの許可設定を借りられてしまいました。今と違う `UProjectPath` を渡す、または `config.json` の `uproject_path` を書き換えてから reload すると、ゲストモード（`attach_only`）でも拒否されます。応答には `config.json` が今と違う項目も挙げられ、MCP クライアントを再接続するとその値でブリッジが起動する旨が添えられます。同じパスの再指定は、別の表記（大文字小文字・区切り文字・`.` / `..`）を含めて、従来どおり通り、今の表記が保たれます。**対処**: プロジェクトを切り替えるには、`config.json` の `uproject_path`（または `UAIP_UPROJECT_PATH`）を書き換えて MCP クライアントを再接続します。reload で切り替え続けたいときは、ブリッジを起動する前に、新しいキー `allow_reload_project_switch` を `config.json`（または `UAIP_ALLOW_RELOAD_PROJECT_SWITCH`）で `true` にします。このキーはブリッジの起動時にだけ読まれ、`allow_reload_launch_command` とは独立です。`true` のときは、プロジェクトを切り替えた reload のメッセージの末尾に、次のエディタが新しいプロジェクトの ini を読む旨の注記が付き、認証トークン・接続先の記録・ロールのトークンを読む場所も新しいプロジェクトの下に変わります。ブリッジが起動したエディタが動いている間は、切り替えは引き続き拒否されます。`allow_reload_launch_command` を `true` にした環境では、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定は単独では保証になりません。詳細は [設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照。
 - ⚠️ **`UProjectPath` にエンジン標準の `-ini:UAIP:` 上書きを埋め込む経路は、`allow_reload_uaip_ini_override` に加えて `allow_reload_project_switch` も要るようになりました。** これまでは `allow_reload_uaip_ini_override` だけで通っていましたが、そのパスは今の値と違うので、プロジェクトの切り替えとして扱われます。`allow_reload_uaip_ini_override` だけが `true` の場合は `PolicyViolation`、`allow_reload_project_switch` だけが `true` の場合は従来どおり `InvalidParams` で拒否されます。受け付けるには、ブリッジを起動する前に両方を `true` にします。
 - **インストーラは、`allow_reload_project_switch` が `true` のときに警告するようになりました。** 安全を緩めるほかの `config.json` のキーと同じ扱いです（`install.ps1` / `install.sh`）。
+- ⚠️ **`uaip_reload_config` は、`allow_reload_engine_command_arguments` が `true` でない限り、`EditorExtraArgs` の中のエンジンに処理をさせる引数を断るようになりました。** 今の引数に無いこの種の要素（コンソールコマンド、Python、commandlet、コンソール変数、プラグインの読み込みなど）は、キー名を示すメッセージとともに `PolicyViolation` で断ります。このキーの既定は `false` で、ブリッジの起動時に 1 回だけ読み、環境変数が `config.json` に優先します。判定は `allow_reload_launch_command` の関門の後にあるので、それを有効にしていない環境では今までと同じ拒否が返ります。
+- ⚠️ **`uaip_reload_config` は、ファイルを読み込ませる形とプロジェクトを切り替える形のうち、新たに断るものを `PolicyViolation` で断ります。どのキーでも通せません。** 設定ファイルを付け替える要素（名前のどこかにある `DEF<ini 名>INI=`、`<ini 名>INI=`、`-cvarsini=`）と、空白の直後に `-` か `/` が来る `UProjectPath` が対象です。`"` を含む `UProjectPath` は `InvalidParams` で断ります。今の値と同じ要素・パスは判定しません。**対処**: 設定はプロジェクトの `Config` に書くか、`config.json` の `uproject_path` でプロジェクトを切り替えてください。
 
 **修正**
 
