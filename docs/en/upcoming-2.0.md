@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-11-27 (see "Update history" at the end)
+> Last updated: 2026-12-11 (see "Update history" at the end)
 
 ## About this page
 
@@ -451,7 +451,7 @@ Everything here already works in 1.3.0.
 - **Migrate:** Pass `AfterStateId` to keep the position you want.
 
 ### `DragGraphNode` and `ConnectGraphPins` are Deprecated
-- **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab.
+- **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab. From 1.3.1 they need `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`; granting it allows arbitrary code to run.
 - **2.0.0:** Deprecated in 2.0.0; the name keeps being accepted. Use the move and connect commands of each domain instead. Their parameters and response stay as they are in 1.x; the shared graph keys on this page (such as `NodeId`, `Output*` and `Input*`) and the new meaning of `TabId` do not apply to them. They become Deprecated in the release in which every domain has its own move and connect commands; until then they are not marked Deprecated. Once they are, the `DeprecationWarning` of a successful call names the command to use for each domain, and there is no single `MigrationTarget`.
 - **Migrate:** Calls written for 1.x keep working. Connect with the command of the domain (for example `ConnectBlueprintPins`). Move a node with `SetNodePosition` for Control Rig or `RepositionPCGNode` for PCG; the commands that move a node in the other domains are added in 2.0.0.
 
@@ -735,3 +735,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: The basis of the ⚠️ mark in the [Versioning Policy](changelog.md#versioning-policy) of the changelog was changed. From the release after 1.3.0, it is the calls that succeeded in 1.3.0.
 - 2026-11-27: The [Deprecation policy](changelog.md#deprecation-policy-rarely-removed) of the changelog was rewritten. It now has two exceptions: removing a command when Epic removes an engine API, and removing an `Experimental` command that was announced beforehand.
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
+- 2026-12-11: The `Now` line of `DragGraphNode` and `ConnectGraphPins` says that, from 1.3.1, they also need `EditorUIAutomationExecute`.
