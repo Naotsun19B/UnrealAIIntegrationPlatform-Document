@@ -4,6 +4,8 @@
 
 UAIP exposes 1343 **UAIP commands** (provided directly by the plugin itself) and 421 **Toolset bridge commands** (delegating to the UE 5.8 official Toolset framework), for a combined total of 1764 commands organized by domain. These totals count every command the plugin defines for the UE 5.8 editor on Win64, including commands listed with `Available: false` because a plugin they need is disabled. Each command name is fully-qualified — e.g. `UAIP.Editor.Observation.CaptureActiveWindowImage`. This page omits the provider prefix in the tables; the section header tells you what to prepend.
 
+Supported engine versions: UE 5.7 / 5.8 / 5.9. The counts above are for UE 5.8; on UE 5.9, 159 Toolset bridge commands cannot be used — see [UE 5.9 differences](#ue-59-differences) and [the list](ue59-unavailable-bridges.md).
+
 ## How to use this reference
 
 - Get the full parameter schema for a command with `{"Command": "UAIP.Core.DescribeCommand", "Params": {"Name": "<command name>"}}` over HTTP / WebSocket / CLI, or `uaip_describe_command(CommandName="<command name>")` over MCP (the argument is `Name` in the first form and `CommandName` in the second)
@@ -48,6 +50,38 @@ While a Play-in-Editor or Simulate session is in progress, a Toolset bridge comm
 - **Commands that keep working during a session.** Starting and stopping PIE (`StartPIE`, `StopPIE`); `SetSystem` and `SetVariable` of Niagara; the eight UI operations of SlateInspector; `OpenEditorForAsset`, `SelectAssets` and `SetContentBrowserPath`; Logs `SetVerbosity`; the 13 playback and display commands of AnimationAssistant; the six `SetAnimMode*` commands of Control Rig and `SelectControl`, `SelectMirroredControls`, `ClearControlSelection` and `FrameControlSelection`. `ExportFBXFromRig` is not one of them.
 - **Allowing the rest.** A session that holds the DefaultDenied capability `ToolsetEditDuringPlaySession` passes. A call that carries no session (a direct HTTP call without `SessionId`) is never allowed. When the safety policy denies the capability outright, the refusal does not suggest asking for it. See [Safety & Capabilities](safety.md).
 - **Demo build.** The demo build has no Toolset bridge commands, and `ToolsetEditDuringPlaySession` is registered there as not in this edition (`NotInThisEdition`).
+
+### UE 5.9 differences
+
+UAIP 1.3.1 supports UE 5.7, 5.8 and 5.9. Command names and parameters on UE 5.7 and 5.8 are unchanged. The commands below behave differently on UE 5.9 than on UE 5.8; unless a point says otherwise, UE 5.7 and 5.8 are not affected.
+
+**Toolset bridge commands that cannot be used on UE 5.9.** 159 `Toolset.*` commands cannot be used on UE 5.9 (87 have a `UAIP.*` command covering the same operation, 72 do not), because UE 5.9 removed or moved the official tool they delegate to. They are not in the default command list; `IncludeUnavailable: true` lists them with the reason and, where one exists, the `UAIP.*` command to use instead. The full list is on [Toolset bridge commands unavailable on UE 5.9](ue59-unavailable-bridges.md). All `Toolset.*` commands are removed in 2.0.0 — see [Upcoming changes in 2.0 → Toolset entry point](upcoming-2.0.md#toolset-entry-point).
+
+**Toolset bridges**
+
+- **`Toolset.Editor.PCG.ListNativeNodes`** — called without arguments, UE 5.9 returns **all** native node classes (UE 5.8 returns only the commonly used ones). Passing `bCommonOnly: true` explicitly is refused on UE 5.9 with `AbilityUnavailable` (`Result.Reason` = `EngineVersion`) instead of silently returning all of them.
+- **`Toolset.Editor.GAS.GetCueInfo`** — on UE 5.9 UAIP fills `notifyType` from the asset's tags alone, without loading the asset. When it cannot tell, `notifyType` is `"None"`.
+- **`Toolset.Editor.PCG.GetNodeDataView`** — on UE 5.9 the first call runs PCG generation. It needs `PCGGraphExecute` in addition to `PCGNodeInspect`, and is refused during a Play session and when the safety policy is read-only. For a node that was executed more than once, the result shows which executions exist but one of them cannot be chosen (the bridge sends an empty `ExecutionStack`). While generation is in progress, the result carries its state (`status` and similar fields). On UE 5.8 and earlier only `PCGNodeInspect` is needed, as before.
+- **`Toolset.Editor.Toolset.Level.FocusOnActors`** — needs `EditorInspect` on UE 5.8 and earlier and `EditorViewportControl` on UE 5.9.
+- **`Toolset.Plugin.AddPluginDependency`** — UE 5.9 made `bActivate` required. UAIP fills it in: the value of an existing dependency with the same name, otherwise `false`.
+- **`Toolset.Editor.Toolset.Level.GetCameraTransform` and `Toolset.Editor.PCG.SpawnGraphInstance`** — UE 5.9 changed the JSON keys of `FTransform` to `translation` / `scale3D`. These two commands keep the UE 5.8 spelling.
+- **Bridges that return arbitrary property values** (PCG, settings, StateTree and others) — when a value contains an `FTransform`, UE 5.9 returns `translation` / `scale3D` instead of `Translation` / `Scale3D`. Use the UE 5.9 names when writing such a value back. Commands dedicated to a transform (`GetCameraTransform`, Control Rig's `GetGlobalTransform` and others) keep the UE 5.8 names.
+- **Control Rig `Scale`** — when only some components of `Scale` are passed, the missing ones are `0` on UE 5.8 and `1` on UE 5.9.
+- **Unknown arguments** — an unknown top-level argument is refused with `InvalidParams` naming the key on every engine version, as before. New on UE 5.9: an unknown key inside a struct argument that a bridge passes through to the engine is refused, where UE 5.8 ignored it.
+- **`Toolset.Editor.SlateInspector.ClickWidget`** — the modifier keys are spelled `bCtrl` and so on. On UE 5.9 the older spelling `Ctrl` also works; on UE 5.8 use `bCtrl`.
+- **JSON strings in PCG and Niagara** — seven bridges that take a JSON string (`SetGraphParams`, `AddNode` and `UpdateNode` of `Toolset.Editor.PCG.*`; `SetSystemData`, `SetRendererData`, `SetEmitterData` and `SetStackInputData` of `Toolset.Editor.Niagara.*`) refuse a string that is not readable JSON with `InvalidParams` on UE 5.9 (`ExecutionFailed` on UE 5.8).
+- **`Toolset.MVVM.ListWidgetViewBindings`** — on UE 5.9 the result includes the literal values of unbound pins; the value of a pin with a secret-looking name is `***`. The `displayName` of a binding (a field new in UE 5.9) is also replaced with `***` as a whole when the binding holds a masked value, and is listed in `IsMasked` / `MaskedFields`.
+- **Masked values** — on UE 5.9, masking of secret values also covers values of types such as colours, transforms and GUIDs, and failure reasons can be less detailed than on UE 5.8, or left out.
+- **`Toolset.Plugin.IsPluginModificationAllowed`** — returns whether the editor settings allow plugins to be modified. `PluginName` is required but does not affect the answer; for a per-plugin answer use `UAIP.Editor.Engine.Plugin.IsPluginModificationAllowed`. This applies to UE 5.8 as well — the earlier description ("check modification permission" for the given plugin) was wrong.
+
+**UAIP commands**
+
+- **Control Rig `GetDynamicsSolverSettings` / `SetDynamicsSolverSettings` / `GetPhysicsSolverSettings` / `SetPhysicsSolverSettings`** — on UE 5.9 the settings are shown under the engine's new field names (for example `VerticalMotionScale`, a number, became `LinearMotionScale`, three axes). Passing an old name — including the old keys inside `Drag` and the `*_DEPRECATED` fields — is refused without changing anything, and the message names the new field.
+- **UAF variables** — UE 5.9 replaced public / private with five scopes. `bIsPublic` is `true` for every scope except `Local`.
+- **`AddSubsonicParameter`** — on UE 5.9 the parameter is added as private, the engine's default, and is stripped when cooking. To change it at runtime as well, make it public in the editor's Details panel.
+- **Subsonic Play actions** — the sound is `Context.Sound` instead of `Sound` on UE 5.9, for both reading and writing.
+- **`RunEditorPythonScript`** — `AbortAfterSeconds` cannot be used on UE 5.9, whose bundled Python is 3.13. A value other than `0` is refused with `AbilityUnavailable`. Calls without it are unchanged.
+- **Settings writes** — some settings of plugins that are new in UE 5.9 need `ConfigExecutionSettingsEdit`: `MarkingMenuUserSettings.Menus`, the whole `UnrealCanvasBridgeSettings` class, `UnrealCanvasProjectSettings.ProjectTarget` and `.ExtensionCatalog`, `ModularTestFrameworkProjectSettings.ServerWorkerExtraArgs`, and `ProvenanceSettingsPerUserC2PA.SigningSettings`. See [Settings writes: what is refused and what they need](#settings-writes-what-is-refused-and-what-they-need).
 
 ---
 
@@ -372,7 +406,7 @@ The rows are listed in each domain's own section below. The nodes of the Unified
 ### Choosing the method
 
 - **`Builtin`** — UAIP's own layout. Deterministic, idempotent (arranging an arranged graph again moves nothing as long as node sizes are obtained the same way), and available for every graph.
-- **`Engine`** — the engine's own arrangement. Only three kinds of graph have one: **BehaviorTree**, **Material / MaterialFunction** and **PCG (UE 5.8 only)**. Asking for it on any other graph — or for PCG on UE 5.7 — is `InvalidParams`, as is combining it with `NodeIds` or a spacing. When the preconditions of the engine's arrangement are not met the command is refused with `PreconditionFailed` and says what is missing; it never silently falls back to `Builtin`.
+- **`Engine`** — the engine's own arrangement. Only three kinds of graph have one: **BehaviorTree**, **Material / MaterialFunction** and **PCG (UE 5.8 and later)**. Asking for it on any other graph — or for PCG on UE 5.7 — is `InvalidParams`, as is combining it with `NodeIds` or a spacing. When the preconditions of the engine's arrangement are not met the command is refused with `PreconditionFailed` and says what is missing; it never silently falls back to `Builtin`.
 - **`Auto`** — `Builtin`, except for **BehaviorTree**, where the engine's arrangement is used when all of this holds: the asset is open in the BehaviorTree editor and its graph tab has been shown with every node drawn; no `NodeIds`, no spacing and no comment box with content; every node is connected to the root; no two siblings share the same X (the engine could reorder them); and the links that start at the root do not form a loop. Material and PCG always use `Builtin` under `Auto`, even though the engine has an arrangement (Material's is not stable and leaves nodes behind; PCG's depends on the editor selection). When the engine's arrangement is used the editor zooms to fit the whole graph.
 
 Engine preconditions: BehaviorTree — the asset is open, every node has been drawn, the graph is shown in a graph panel, and the links that start at the root do not form a loop (a loop the root does not lead to does not count; when any of these is missing the command is refused with `PreconditionFailed`) (with `Engine` the other two `Auto` conditions are not checked: nodes that are not connected to the root stay where they are, and siblings at the same X may swap their execution order). Material — none, but comments and nodes not wired to an output stay where they are, and for a MaterialFunction only the input side may be arranged. PCG — UE 5.8; the graph is open in **its own** PCG editor (showing it only as a subgraph inside another graph's editor does not count), its tab is visible and no other graph tab has the focus. If nodes are selected in that editor, only the selected nodes are arranged, so `MovedNodeCount` can be smaller than `TotalNodeCount`.
@@ -704,7 +738,7 @@ Bridge commands via the `PluginToolset` (UE 5.8+). Provider: `Toolset.Plugin.*`.
 > **Arguments are held to what the Plugin toolset declares.**
 >
 > - ⚠️ **`UpdatePluginDescriptor` takes the whole descriptor.** `Descriptor` is an object with exactly these 14 members, all required and no others: `FriendlyName`, `Description`, `Category`, `VersionName`, `CreatedBy`, `CreatedByURL`, `DocsURL`, `MarketplaceURL`, `SupportURL` (strings), `Version` (integer), `bCanContainContent`, `bIsBetaVersion`, `bIsExperimentalVersion`, `bIsSealed` (booleans). The toolset writes all 14 and saves the `.uplugin`, so a member left out would be saved empty; a partial `Descriptor` is therefore refused with `InvalidParams`. Earlier calls always failed in the toolset.
-> - **`AddPluginDependency`: `bOptional` defaults to `false` and `bEnabled` to `true`**, as in the native command, and both are always sent.
+> - **`AddPluginDependency`: `bOptional` defaults to `false` and `bEnabled` to `true`**, as in the native command, and both are always sent. On UE 5.9, `bActivate` is filled in as well. See [UE 5.9 differences](#ue-59-differences).
 
 | Command | Description |
 |---|---|
@@ -718,7 +752,7 @@ Bridge commands via the `PluginToolset` (UE 5.8+). Provider: `Toolset.Plugin.*`.
 | `Toolset.Plugin.GetPluginDependents` | List plugins that depend on a given plugin |
 | `Toolset.Plugin.GetPluginTemplateDescriptions` | List scaffold templates |
 | `Toolset.Plugin.IsPluginCreationAllowed` | Check creation permission |
-| `Toolset.Plugin.IsPluginModificationAllowed` | Check modification permission |
+| `Toolset.Plugin.IsPluginModificationAllowed` | Return whether the editor settings allow plugins to be modified. `PluginName` is required but does not affect the answer; for a per-plugin answer use `UAIP.Editor.Engine.Plugin.IsPluginModificationAllowed`. See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Plugin.SetPluginEnabled` | Enable / disable a plugin (requires `PluginEnableToggle`) Refused with `PolicyViolation` while `DisableSave` is in force, before the Toolset is called. |
 | `Toolset.Plugin.UpdatePluginDescriptor` | Update descriptor fields (requires `PluginDescriptorEdit`) Refused with `PolicyViolation` while `DisableSave` is in force, before the Toolset is called. |
 | `Toolset.Plugin.AddPluginDependency` | Add a dependency (requires `PluginDependencyEdit`) Refused with `PolicyViolation` while `DisableSave` is in force, before the Toolset is called. |
@@ -779,6 +813,7 @@ Both are DefaultDenied and not in the demo build. A write that needs one that is
 | Names of classes the engine or the editor creates (input, UI, levels, recording, rendering) | `InputSettings.DefaultPlayerInputClass`, `UserInterfaceSettings.CustomScalingRuleClass`, `WorldPartitionSettings.RuntimeHashDefaultClass`, `TakePresetSettings.TargetRecordClass`, `MovieRenderPipelineProjectSettings.DefaultLocalExecutor` |
 | Hosts, ports and addresses to connect to | `ConcertClientConfig.DefaultServerURL`, `MQTTClientSettings.DefaultURL`, `ADMSpatializationSettings.IPAddress` |
 | Switches and ports that open a listener or a server (at startup, or in a packaged build) | `AndroidFileServerRuntimeSettings.bAllowExternalStartInShipping`, `StageMonitoringSettings.MonitorSettings`, `DMXProtocolSettings.InputPortConfigs` |
+| Settings of plugins new in UE 5.9 (marking menus, Unreal Canvas, Modular Test Framework, C2PA provenance) | `MarkingMenuUserSettings.Menus`, `UnrealCanvasBridgeSettings` (whole class), `UnrealCanvasProjectSettings.ProjectTarget`, `UnrealCanvasProjectSettings.ExtensionCatalog`, `ModularTestFrameworkProjectSettings.ServerWorkerExtraArgs`, `ProvenanceSettingsPerUserC2PA.SigningSettings` |
 
 A class derived from a listed class is judged by the same row. The table shows examples only, and the list UAIP uses does not guarantee that every setting that can reach execution is on it. To learn what one setting needs, read `WriteRequirements` (see "Reading what a write needs" below).
 
@@ -1134,7 +1169,7 @@ Run tests, Python scripts, and Editor Utility Blueprints.
 | `RunEditorUtilityBlueprint` | Run a specified Editor Utility Blueprint. Requires `EditorExecution` and `EditorExecutionUtilityBlueprintExecute`; the second is DefaultDenied, and granting it allows arbitrary code to run (see [Safety & Capabilities](safety.md#editor-operations)) |
 | `RunNamedEditorCommand` | Run a named editor console command via `GUnrealEd->Exec` |
 
-> **`RunEditorPythonScript` can interrupt a script that runs too long.** The optional `AbortAfterSeconds` parameter is an integer from `0` to `1800`. `0` means never interrupt; omitting it or passing `null` uses the ini default (`[UAIP.Python] DefaultAbortAfterSeconds`, itself `0` by default — see [Configuration](config.md#uaippython--default-abort-deadline-for-runeditorpythonscript)). Once the deadline passes, an exception is raised inside the script on the game thread, and raised again every second until the script stops.
+> **`RunEditorPythonScript` can interrupt a script that runs too long.** The optional `AbortAfterSeconds` parameter is an integer from `0` to `1800`. `0` means never interrupt; omitting it or passing `null` uses the ini default (`[UAIP.Python] DefaultAbortAfterSeconds`, itself `0` by default — see [Configuration](config.md#uaippython--default-abort-deadline-for-runeditorpythonscript)). Once the deadline passes, an exception is raised inside the script on the game thread, and raised again every second until the script stops. `AbortAfterSeconds` cannot be used on UE 5.9. See [UE 5.9 differences](#ue-59-differences).
 >
 > **This is best effort.** The exception arrives only between Python bytecode instructions, so a script blocked inside a native call (`time.sleep`, a long engine call) is interrupted only when that call returns. Edits made before the interruption **remain**. A script that catches the exception is not stopped — it is sent again every second — and the repeated exception can also interrupt the script's own cleanup. After the deadline the exception can reach other Python running on the same thread. Threads the script started are not stopped. The abort works only on Python 3.11 builds; on another version a call that asks for one is refused with `AbilityUnavailable`.
 >
@@ -1355,7 +1390,7 @@ Bridge commands via the `SlateInspectorToolset` (UE 5.8+). Provider: `Toolset.Ed
 | `Toolset.Editor.SlateInspector.ObserveWidget` | ⚠️ **Not callable** — no delegation target exists. See the note below |
 | `Toolset.Editor.SlateInspector.UnobserveWidget` | ⚠️ **Not callable** — no delegation target exists. See the note below |
 | `Toolset.Editor.SlateInspector.ListObservers` | List every currently active widget observer |
-| `Toolset.Editor.SlateInspector.ClickWidget` | Simulate a mouse click on the widget at the given ref |
+| `Toolset.Editor.SlateInspector.ClickWidget` | Simulate a mouse click on the widget at the given ref. See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Editor.SlateInspector.HoverWidget` | Move the cursor over the widget at the given ref. Refused with `TooManyRequests` and `Result.Reason: OperationInProgress` while the mouse is in use, before the cursor moves |
 | `Toolset.Editor.SlateInspector.InputText` | Type text into the widget at the given ref. Refused with `PolicyViolation` while `AllowPasswordFieldWrite=False` (the default) when the target is a password field **or its password state cannot be determined** (a stale ref, a ref that is not a text field, a wrong-typed argument), before the Toolset is called; the wording is that of the native command and does not name the field. `Submit: true` presses Enter, so it also needs `EditorKeyboardInput` and `AllowKeyboardInput=True`; without them only that call is refused (see the note above), and leaving `Submit` out types the text alone. |
 | `Toolset.Editor.SlateInspector.PressKey` | Send a key press; modifier prefixes are supported (e.g. `Ctrl+S`). To close open menus use `DismissMenus`: Escape may be consumed by the widget that receives it |
@@ -1530,9 +1565,9 @@ Bridge commands via the `EditorAppToolset` (UE 5.8+, EditorToolset plugin). Prov
 |---|---|
 | `Toolset.Editor.Toolset.Level.GetSelectedActors` | Return actors currently selected in the level editor viewport |
 | `Toolset.Editor.Toolset.Level.SelectActors` | Select the specified actors in the level editor (requires `EditorActorEdit`) |
-| `Toolset.Editor.Toolset.Level.GetCameraTransform` | Get the active viewport camera transform |
+| `Toolset.Editor.Toolset.Level.GetCameraTransform` | Get the active viewport camera transform. See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Editor.Toolset.Level.SetCameraTransform` | Set the active viewport camera transform (requires `EditorViewportControl`) |
-| `Toolset.Editor.Toolset.Level.FocusOnActors` | Focus the viewport on the specified actors (requires `EditorViewportControl`) |
+| `Toolset.Editor.Toolset.Level.FocusOnActors` | Focus the viewport on the specified actors (requires `EditorInspect` on UE 5.8 and earlier, `EditorViewportControl` on UE 5.9). See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Editor.Toolset.Level.GetVisibleActors` | List actors visible in the active viewport |
 | `Toolset.Editor.Toolset.Level.WorldPosToScreenCoords` | Project a world position to screen space |
 | `Toolset.Editor.Toolset.Level.ScreenCoordsToWorld` | Project screen coordinates to world space (requires `EditorInspect`) |
@@ -2894,7 +2929,7 @@ Bridge commands via the `MVVMToolset` plugin (UE 5.8+). Provider: `Toolset.MVVM.
 | `Toolset.MVVM.ListViewModels` | List ViewModel classes (by class-type filter) |
 | `Toolset.MVVM.ListWidgetViewModels` | List ViewModels wired to a WidgetBlueprint |
 | `Toolset.MVVM.AddViewModelToWidget` | Add a ViewModel to a WidgetBlueprint |
-| `Toolset.MVVM.ListWidgetViewBindings` | List View Bindings of a WidgetBlueprint |
+| `Toolset.MVVM.ListWidgetViewBindings` | List View Bindings of a WidgetBlueprint. See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.MVVM.RemoveWidgetViewBinding` | Remove a View Binding from a WidgetBlueprint |
 | `Toolset.MVVM.CreateViewBinding` | Create a View Binding in a WidgetBlueprint |
 | `Toolset.MVVM.ListConversionFunctions` | List available conversion functions |
@@ -3472,7 +3507,7 @@ PCG graph editing. Requires `PCG` plugin.
 | `GetPCGNodeDataView` 🧩 | Get a PCG node's execution data view (requires `PCGNodeInspect`; returns CapabilityNotAvailable when `PCG_PROFILING_ENABLED=0`) |
 | `RunPCGInstantGraph` 🧩 | Fire-and-forget PCG graph execution with no actor or component required (requires `PCGGraphExecute`) |
 | `DrawPCGSpline` 🧩 | Starts an interactive spline draw the human finishes in the level viewport and returns an `InteractionId` right away (`IsInteractive: true`) — poll with `GetPendingInteractionStatus`, block briefly with `WaitForPendingInteraction`, or cancel with `CancelPendingInteraction`. Requires `PCGSplineDraw` and `SafetyPolicy.AllowUserInteractionPrompt` (a separate gate); one interaction may hold the level viewport at a time |
-| `ArrangePCGGraph` 🧩 | Arrange a PCG graph so the data flows left to right. Takes `AssetPath` (`/Game/` only) plus the common arguments; `NodeIds` are the `NodePath` values of `GetPCGGraphInfo`. The graph's input and output nodes are arranged too unless `NodeIds` is given. A comment box that encloses nodes moves with them; box sizes and node sizes are measured when the graph has been opened in a PCG editor and estimated otherwise. Positions are written whether or not an editor is open (and reach the editor graph, so a later open shows them). Position only; nothing is regenerated. `Method=Auto` always uses the built-in layout. **`Method=Engine` exists on UE 5.8 only** (`InvalidParams` on 5.7) and runs the PCG editor's own Auto Layout: the graph must be open in its own PCG editor with its tab visible and no other graph tab focused, otherwise `PreconditionFailed`; if nodes are selected there, only they are arranged. A built-in result outside ±100000 is refused with `ExecutionFailed` before anything is written. Requires `PCGGraphEdit`. See [Arranging a graph](#arranging-a-graph) |
+| `ArrangePCGGraph` 🧩 | Arrange a PCG graph so the data flows left to right. Takes `AssetPath` (`/Game/` only) plus the common arguments; `NodeIds` are the `NodePath` values of `GetPCGGraphInfo`. The graph's input and output nodes are arranged too unless `NodeIds` is given. A comment box that encloses nodes moves with them; box sizes and node sizes are measured when the graph has been opened in a PCG editor and estimated otherwise. Positions are written whether or not an editor is open (and reach the editor graph, so a later open shows them). Position only; nothing is regenerated. `Method=Auto` always uses the built-in layout. **`Method=Engine` exists on UE 5.8 and later** (`InvalidParams` on 5.7) and runs the PCG editor's own Auto Layout: the graph must be open in its own PCG editor with its tab visible and no other graph tab focused, otherwise `PreconditionFailed`; if nodes are selected there, only they are arranged. A built-in result outside ±100000 is refused with `ExecutionFailed` before anything is written. Requires `PCGGraphEdit`. See [Arranging a graph](#arranging-a-graph) |
 
 ### Toolset bridges — PCG (31) 🧩
 
@@ -3528,7 +3563,7 @@ Bridge commands via the `PCGToolset` (UE 5.8+). Provider: `Toolset.Editor.PCG.*`
 | `Toolset.Editor.PCG.GetGraphInstanceParams` | Get per-instance parameter overrides |
 | `Toolset.Editor.PCG.SetGraphInstanceParams` | Set per-instance overrides (requires `PCGGraphEdit`) Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret (see [Writing back a masked value](#writing-back-a-masked-value)). |
 | `Toolset.Editor.PCG.ResetGraphInstanceParams` | Reset per-instance overrides (requires `PCGGraphEdit`) |
-| `Toolset.Editor.PCG.ListNativeNodes` | List all registered native PCG node classes |
+| `Toolset.Editor.PCG.ListNativeNodes` | List all registered native PCG node classes. See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Editor.PCG.ListAvailableSubgraphs` | List PCG assets available as subgraphs |
 | `Toolset.Editor.PCG.GetNativeNodeSchema` | Get the parameter schema for a native node class |
 | `Toolset.Editor.PCG.AddNode` | Add a native node (requires `PCGGraphEdit` + `PCGToolsetUnsafeNodeAdd`; bypasses allowlist) Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret (see [Writing back a masked value](#writing-back-a-masked-value)). |
@@ -3538,7 +3573,7 @@ Bridge commands via the `PCGToolset` (UE 5.8+). Provider: `Toolset.Editor.PCG.*`
 | `Toolset.Editor.PCG.GetNodeInfo` | Get info for a specific node |
 | `Toolset.Editor.PCG.RepositionNode` | Move a node on the graph canvas (requires `PCGGraphEdit`) |
 | `Toolset.Editor.PCG.RemoveNode` | Remove a node (requires `PCGGraphEdit`) |
-| `Toolset.Editor.PCG.GetNodeDataView` | Get the last-execution data view of a node (requires `PCGNodeInspect`) |
+| `Toolset.Editor.PCG.GetNodeDataView` | Get the last-execution data view of a node (requires `PCGNodeInspect`). See [UE 5.9 differences](#ue-59-differences). |
 | `Toolset.Editor.PCG.ConnectNodePins` | Connect two node pins (requires `PCGGraphEdit`) |
 | `Toolset.Editor.PCG.DisconnectNodePins` | Disconnect node pins (requires `PCGGraphEdit`) |
 | `Toolset.Editor.PCG.AddCommentBox` | Add a comment box (requires `PCGGraphEdit`) |
@@ -3885,7 +3920,7 @@ Every command here reports `Stability: Experimental`, because `ControlRigDynamic
 
 | Command | Description |
 |---|---|
-| `GetDynamicsSolverSettings` | `Settings`, `SpaceMotion` and `TeleportDetection` of a `FRigDynamicsSolverComponent`. Its `Particles` / `Colliders` / `Constraints` / `ConeLimits` / `Confiners` reference arrays are not reported here — read them with `GetComponent` |
+| `GetDynamicsSolverSettings` | `Settings`, `SpaceMotion` and `TeleportDetection` of a `FRigDynamicsSolverComponent`. Its `Particles` / `Colliders` / `Constraints` / `ConeLimits` / `Confiners` reference arrays are not reported here — read them with `GetComponent`. See [UE 5.9 differences](#ue-59-differences). |
 | `GetDynamicsParticleProperties` | `ParticleProperties` of a `FRigDynamicsParticleComponent` |
 | `GetDynamicsColliderShapes` | `Shapes` (`Boxes`, `Capsules`, `Planes`) of a `FRigDynamicsColliderComponent`, shaped the same way `SetDynamicsColliderShapes` accepts them back |
 | `GetDynamicsConstraintSettings` | `ConstraintType`, `Strength`, `DampingRatio`, `ExtraDamping`, `bAccelerationMode`, `LengthMultiplier` and `ExtraLength` of a `FRigDynamicsConstraintComponent`. The topology keys are not reported here |
@@ -3896,7 +3931,7 @@ Every command here reports `Stability: Experimental`, because `ControlRigDynamic
 
 | Command | Description |
 |---|---|
-| `SetDynamicsSolverSettings` | Replace `Settings`, `SpaceMotion` and/or `TeleportDetection`. The solver's reference arrays cannot be changed here — use `AddComponentToDynamicsSolver` / `RemoveComponentFromDynamicsSolver` |
+| `SetDynamicsSolverSettings` | Replace `Settings`, `SpaceMotion` and/or `TeleportDetection`. The solver's reference arrays cannot be changed here — use `AddComponentToDynamicsSolver` / `RemoveComponentFromDynamicsSolver`. See [UE 5.9 differences](#ue-59-differences). |
 | `SetDynamicsParticleProperties` | Replace one or more `ParticleProperties` fields. `Radius` and `Mass` must be strictly positive; `Strength`, `DampingRatio`, `ExtraDamping`, `AngleLimit`, `AngleLimitStrength` and `Damping` must not be negative; `TargetMode` is 0.0–1.0; `MovementType` is `Kinematic` or `Simulated` |
 | `SetDynamicsColliderShapes` | Replace the whole `Shapes` collection. Every transform must be finite, box and plane extents positive on every axis, capsule radius positive, capsule length not negative |
 | `SetDynamicsConstraintSettings` | Replace one or more settings. `ConstraintType` is `Hard` or `Soft`; `Strength`, `DampingRatio`, `ExtraDamping` and `LengthMultiplier` must not be negative; `ExtraLength` may be any finite number. The topology keys are carried through unchanged |
@@ -3941,7 +3976,7 @@ Reads require `EditorInspect`; every write requires `ControlRigComponentEdit` (d
 
 | Command | Description |
 |---|---|
-| `GetPhysicsSolverSettings` | `SolverSettings`, `SpaceMotion` and `TeleportDetection` of a `FRigPhysicsSolverComponent` on UE 5.8 (`SolverSettings` and `SimulationSpaceSettings` on UE 5.7). `SolverSettings.SpaceBone` is not reported here — read it with `GetComponent` |
+| `GetPhysicsSolverSettings` | `SolverSettings`, `SpaceMotion` and `TeleportDetection` of a `FRigPhysicsSolverComponent` on UE 5.8 (`SolverSettings` and `SimulationSpaceSettings` on UE 5.7). `SolverSettings.SpaceBone` is not reported here — read it with `GetComponent`. See [UE 5.9 differences](#ue-59-differences). |
 | `GetPhysicsBodySettings` | The tunable settings of a `FRigPhysicsBodyComponent` — mass and inertia overrides, damping, `MovementType`, `CollisionType`, `KinematicTargetSpace`, gravity multiplier, blend weight, CCD, and the rest — reported at the top level. Topology, collision shapes and the kinematic target are not reported here |
 | `GetPhysicsJointSettings` | `JointData` and `DriveData` of a `FRigPhysicsJointComponent`, as whole JSON objects. The parent / child body keys are not reported here |
 | `GetPhysicsControlSettings` | `ControlData`, `ControlMultiplier`, `ControlTarget` and `UseParentBodyAsDefault` of a `FRigPhysicsControlComponent`. The parent / child body keys are not reported here |
@@ -3950,7 +3985,7 @@ Reads require `EditorInspect`; every write requires `ControlRigComponentEdit` (d
 
 | Command | Description |
 |---|---|
-| `SetPhysicsSolverSettings` | Replace `SolverSettings`, `SpaceMotion` and/or `TeleportDetection` on UE 5.8 (`SolverSettings` and/or `SimulationSpaceSettings` on UE 5.7). A `SolverSettings` object that names `SpaceBone` is refused |
+| `SetPhysicsSolverSettings` | Replace `SolverSettings`, `SpaceMotion` and/or `TeleportDetection` on UE 5.8 (`SolverSettings` and/or `SimulationSpaceSettings` on UE 5.7). A `SolverSettings` object that names `SpaceBone` is refused. See [UE 5.9 differences](#ue-59-differences). |
 | `SetPhysicsBodySettings` | Replace one or more body settings. `MovementType` is `Static`, `Kinematic`, `Simulated` or `Default`; `CollisionType` is `NoCollision`, `QueryOnly`, `PhysicsOnly`, `QueryAndPhysics`, `ProbeOnly` or `QueryAndProbe`; `KinematicTargetSpace` is `World`, `Component`, `OffsetInBoneSpace` or `OffsetInWorldSpace`. `LinearDamping` and `AngularDamping` must not be negative. Topology, collision shapes and the kinematic target are carried through unchanged |
 | `SetPhysicsJointSettings` | Replace `JointData` and/or `DriveData`. `LinearProjectionAmount` and `AngularProjectionAmount` must fall within 0.0–1.0 and `ParentInverseMassScale` must not be negative. The parent / child body keys cannot be changed here — use `SetComponentContent` |
 | `SetPhysicsControlSettings` | Replace `ControlData`, `ControlMultiplier`, `ControlTarget` and/or `UseParentBodyAsDefault`. A negative strength, damping or multiplier is refused. The parent / child body keys cannot be changed here — use `SetComponentContent` |
@@ -4020,7 +4055,7 @@ Editor-time GameplayAbilities asset editing — GameplayCue tags and Cue Notify 
 
 ### Toolset bridges (14) 🧩
 
-Mirror of native commands via the `GASToolsets` plugin (UE 5.8+). Provider: `Toolset.Editor.GAS.*`. Groups: runtime inspection (6) — `GetAttributeValues`, `GetActiveEffects`, `GetGrantedAbilities`, `GetActiveTags`, `FindAttributeSetClasses`, `ListAttributes`; GameplayCue authoring (8) — `ListCues`, `GetCueInfo`, `FindCueNotifyAssets`, `FindCueTagsWithoutNotifies`, `ExecuteCueOnSelectedActor`, `CreateCueNotifyAsset`, `AddCueTag`, `RemoveCueTag`.
+Mirror of native commands via the `GASToolsets` plugin (UE 5.8+). Provider: `Toolset.Editor.GAS.*`. Groups: runtime inspection (6) — `GetAttributeValues`, `GetActiveEffects`, `GetGrantedAbilities`, `GetActiveTags`, `FindAttributeSetClasses`, `ListAttributes`; GameplayCue authoring (8) — `ListCues`, `GetCueInfo`, `FindCueNotifyAssets`, `FindCueTagsWithoutNotifies`, `ExecuteCueOnSelectedActor`, `CreateCueNotifyAsset`, `AddCueTag`, `RemoveCueTag`. On UE 5.9, `GetCueInfo` fills `notifyType` itself and `FindCueNotifyAssets` cannot be used. See [UE 5.9 differences](#ue-59-differences).
 
 ---
 
@@ -4186,7 +4221,7 @@ Motion Matching editing for the Pose Search plugin — `UPoseSearchDatabase` ani
 | `GetPoseSearchDatabaseInfo` | Structural info for a `UPoseSearchDatabase` — Schema/NormalizationSet references, PoseSearchMode, PCA/KDTree settings, and every `AnimationAssets` entry (path, class, enabled, mirror option, sampling range/grid). Rejects Chooser-owned databases Also readable while PIE or Simulate runs. |
 | `AddAnimationToPoseSearchDatabase` (requires `PoseSearchAssetEdit`) | Add an animation asset at `InsertAt` with optional per-entry settings (enabled, mirror option, sampling range/grid). Idempotent by default for an animation already registered as a normal (non-BranchIn) entry; set `bAllowDuplicate: true` to bypass that check and always insert a new entry |
 | `RemoveAnimationFromPoseSearchDatabase` (requires `PoseSearchAssetEdit`) | Remove every entry referencing an animation asset. All-or-nothing: fails if any matching entry was created by the PoseSearchBranchIn animation notify |
-| `SetPoseSearchDatabaseAnimationSettings` (requires `PoseSearchAssetEdit`) | Partially update one existing `AnimationAssets` entry's settings, resolved by animation path (disambiguated by `Index` when needed). UE 5.8 only; reports `Available: false` on UE 5.7 |
+| `SetPoseSearchDatabaseAnimationSettings` (requires `PoseSearchAssetEdit`) | Partially update one existing `AnimationAssets` entry's settings, resolved by animation path (disambiguated by `Index` when needed). UE 5.8 and later; reports `Available: false` on UE 5.7 |
 | `SetPoseSearchDatabaseSchema` (requires `PoseSearchAssetEdit`) | Set a database's `Schema` reference; replacing an already-assigned one requires `bAllowOverwrite` |
 | `SynchronizePoseSearchDatabase` (requires `PoseSearchAssetEdit`) | Explicitly merge every `UAnimSequenceBase`'s `PoseSearchBranchIn` notify entries (`BranchInId != 0`) into the database's `AnimationAssets`, since the engine has no reliable event to observe that merge happening on its own — call it after adding/editing a `PoseSearchBranchIn` notify and saving the animation asset, before reading `GetPoseSearchDatabaseInfo`. ⚠️ Calling it in the same request as that save can report zero merged entries: the asset registry's referencer index rebuilds asynchronously after a save, so re-issue the call once the save has settled. Idempotent — nothing new to merge leaves the database untouched. Rejects Chooser-owned databases with `NotAllowed` |
 
@@ -4416,7 +4451,7 @@ Structural editing of `USubsonicEventCollection` assets for the Subsonic audio e
 
 | Command | Description |
 |---|---|
-| `AddSubsonicParameter` | Add a parameter named `ParameterName` to the `FInstancedPropertyBag` selected by `Scope` (`Collection` or `Event`; `EventTag` required for `Event`). `ParameterType` is an `EPropertyBagPropertyType` enumerator name (`Bool` / `Int32` / `Int64` / `Float` / `Double` / `Name` / `String` / `Enum` / `Object` / `Struct`); `ValueTypePath` is required for `Enum` / `Object` / `Struct` and must be omitted for every other type — a struct `ValueTypePath` is additionally limited to `FGameplayTag`, the only currently writable struct type. Re-adding an existing parameter name is rejected rather than overwritten, so an existing binding's type can never change silently. Rejected while a play session is in progress |
+| `AddSubsonicParameter` | Add a parameter named `ParameterName` to the `FInstancedPropertyBag` selected by `Scope` (`Collection` or `Event`; `EventTag` required for `Event`). `ParameterType` is an `EPropertyBagPropertyType` enumerator name (`Bool` / `Int32` / `Int64` / `Float` / `Double` / `Name` / `String` / `Enum` / `Object` / `Struct`); `ValueTypePath` is required for `Enum` / `Object` / `Struct` and must be omitted for every other type — a struct `ValueTypePath` is additionally limited to `FGameplayTag`, the only currently writable struct type. Re-adding an existing parameter name is rejected rather than overwritten, so an existing binding's type can never change silently. Rejected while a play session is in progress. See [UE 5.9 differences](#ue-59-differences). |
 | `RemoveSubsonicParameter` | Remove the parameter named `ParameterName` from the selected `Scope`'s bag. `UnboundPropertyCount` / `ReboundPropertyCount` classify what happened to every action property that was bound to it — rebound properties kept resolving because a same-named, type-compatible collection-level parameter took over (only possible for `Scope: "Event"`). Fails with `NotFound` when no parameter named `ParameterName` exists in the selected scope. `AffectedEvents` lists the events whose fingerprint changed because of the removal; an event where only the value of a secret property changed is not listed. It is a hint and does not affect the safety of writes, so read the events again when you need the exact set. Rejected while a play session is in progress |
 | `SetSubsonicParameterValue` | Set the default value of the existing parameter named `ParameterName` in the selected `Scope`'s bag. `Value` is validated through the same allowlist the action-property setters use, including NaN/Inf rejection for `Float` / `Double`. `Value` is already a JSON value and there is no `ValueJson`; `Operation` / `ElementIndex` / `ElementKeyJson` address a single container element (see [Writing references, structs and containers](#writing-references-structs-and-containers)). A struct or container additionally requires `PropertyStructuredEdit`, and a reference names an **already-loaded** asset — the target is no longer loaded implicitly. Fails with `NotFound` when no parameter named `ParameterName` exists in the selected scope. Rejected while a play session is in progress Takes `IncludeSecretValues` as a permission only (it allows an element operation on a secret container and never returns a plain value). A secret target's response is masked and carries no `Changed` — see [Reading secret values](#reading-secret-values). Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret (see [Writing back a masked value](#writing-back-a-masked-value)). |
 
