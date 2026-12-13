@@ -59,7 +59,7 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 
 **Toolset ブリッジ**
 
-- **`Toolset.Editor.PCG.ListNativeNodes`** — 引数を指定しないと、UE 5.9 はネイティブのノードのクラスを**すべて**返します（UE 5.8 はよく使うものだけに絞った結果）。`bCommonOnly: true` を明示すると、UE 5.9 では `AbilityUnavailable`（`Result.Reason` = `EngineVersion`）で断ります。黙って全部を返すことはしません。
+- **`Toolset.Editor.PCG.ListNativeNodes`** — 引数を指定しないと、UE 5.9 はネイティブのノードのクラスを**すべて**返します（UE 5.8 はよく使うものだけに絞った結果）。`bCommonOnly: true` を明示すると、UE 5.9 では `AbilityUnavailable`（`Result.Reason`: `EngineVersion`）で断ります。黙って全部を返すことはしません。
 - **`Toolset.Editor.GAS.GetCueInfo`** — UE 5.9 では、UAIP がアセットのタグだけから `notifyType` を埋めます（アセットは読み込みません）。判定できなければ `notifyType` は `"None"` です。
 - **`Toolset.Editor.PCG.GetNodeDataView`** — UE 5.9 では、最初の呼び出しで PCG の生成を実行します。`PCGNodeInspect` に加えて `PCGGraphExecute` が要り、Play セッション中と、安全ポリシーが読み取り専用のときは断られます。複数回実行されたノードは、どの回があるかまでは分かりますが、回を選んで見ることはできません（ブリッジは `ExecutionStack` に空文字を送ります）。生成中は、その状態（`status` などの欄）が結果に出ます。UE 5.8 以前は今までどおり `PCGNodeInspect` だけです。
 - **`Toolset.Editor.Toolset.Level.FocusOnActors`** — UE 5.8 以前は `EditorInspect`、UE 5.9 では `EditorViewportControl` が要ります。
@@ -802,7 +802,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | `ConfigExecutionSettingsEdit` | その設定がコードを実行する・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める、のいずれかに届く。クラス全体が対象のもの（たとえば Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定と、Game Features のプラグインのテンプレート）はどのプロパティでも要る。汎用のクラスでは、リストにある危険なプロパティだけが対象（たとえば Play In Editor の追加の起動パラメーターと Play From Here のプレイヤースタートのクラス、`GameSingletonClassName`・`AssetManagerClassName` のようにエンジンと AI システムが読み込んで生成するクラスの名前、パッケージ化の設定のカスタムビルド、Movie Render Graph がレンダーの後に起動するプレイヤー） | `ExecutionReachingSetting` |
 | `ConfigUserGlobalSettingsEdit` | その設定がユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される: エディタの個人設定（コンテンツブラウザー・パフォーマンス・キーボードショートカットなど）と、グローバルなユーザー設定 | `UserGlobalConfig`（両方なら `ExecutionReachingSetting+UserGlobalConfig`） |
 
-どちらも DefaultDenied で、デモ版には含まれません。要る Capability が付与されていない書き込みは `CapabilityNotAvailable` で断られ、`MissingCapabilities` に不足しているものをすべて並べます（書く値の型が要る `PropertyStructuredEdit` なども含め、1 回の応答で挙げます）。ポリシーの `DeniedCapabilities` に挙がっている Capability があれば `PolicyViolation` で、`Result.DeniedCapabilities` に載り、メッセージは付与を勧めません。セッションが無い呼び出しは、名前を挙げない `CapabilityNotAvailable` です。拒否には `SettingsClass`・`Properties`（クラス全体のときは省略）・`Basis`、ユーザーごとのファイルのときは `Path` も付きます。
+この拒否の `Reason` は `ExecutionReachingSetting`・`UserGlobalConfig`・`ExecutionReachingSetting+UserGlobalConfig`（両方に当たるとき）のどれかです。どちらの Capability も DefaultDenied で、デモ版には含まれません。要る Capability が付与されていない書き込みは `CapabilityNotAvailable` で断られ、`MissingCapabilities` に不足しているものをすべて並べます（書く値の型が要る `PropertyStructuredEdit` なども含め、1 回の応答で挙げます）。ポリシーの `DeniedCapabilities` に挙がっている Capability があれば `PolicyViolation` で、`Result.DeniedCapabilities` に載り、メッセージは付与を勧めません。セッションが無い呼び出しは、名前を挙げない `CapabilityNotAvailable` です。拒否には `SettingsClass`・`Properties`（クラス全体のときは省略）・`Basis`、ユーザーごとのファイルのときは `Path` も付きます。
 
 **`ConfigExecutionSettingsEdit` のリストにあるもの。** 汎用のクラスの設定は、値の行き先で選んでいます。例を挙げます（`クラス.プロパティ`。エンジンのバージョンによって無いものや、プラグインが有効なときだけあるものを含みます）:
 
@@ -863,7 +863,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | 欄 | 意味 |
 |---|---|
 | `WriteRequirements` | `GetProjectSetting` は、設定オブジェクトについて [書き込みに何が必要かを知る](#書き込みに何が必要かを知る) の共通のレポートを返す。`ListSettingsSections` と `GetSettingsSchema` はセクションごとに、操作別の項目を持つオブジェクトを返す: `Write`（メモリのみ、`SetSettingsValues`）、`PersistedWrite`（書いて保存、`SetSectionProperties`）、`Save`、`Reset` |
-| `IsWritable` / `RefusalReason` | 何を付与してもその操作が成功しうるか。`RefusalReason` は上の `Reason` の値、または `CannotEdit` / `CannotSave` / `CannotReset` |
+| `IsWritable` / `RefusalReason` | 何を付与してもその操作が成功しうるか。`RefusalReason` は `CannotEdit`・`CannotSave`・`CannotReset` か、上の拒否の表の値 |
 | `AdditionalRequiredCapabilities` | 基本の Capability に加えて要るもの。`ConfigExecutionSettingsEdit` と `ConfigUserGlobalSettingsEdit` |
 | `RequirementScope` | `None`、`Section`（セクション全体）、`Properties`（一部のプロパティだけ。このセクションの保存・リセットは今の値で判定するので、後で書くと答えが変わりうる） |
 | `MissingCapabilities` / `DeniedCapabilities` | セッションに足りないもの、明示的に拒否されているもの |
