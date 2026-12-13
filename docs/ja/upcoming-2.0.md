@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-11（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-13（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -244,11 +244,6 @@
 - **現在:** エンジンの終了中に、キューが受け付けない要求は `InternalError` を返します。
 - **2.0.0:** `Reason: EngineExitRequested` を伴う `NotAllowed` を返します。
 - **移行:** 内部エラーではなく、拒否として扱ってください。
-
-### ⚠️ 破壊的変更: `CapabilityNotAvailable` は HTTP 403 です
-- **現在:** `api.md` には 403 と書いてありますが、`CapabilityNotAvailable` は HTTP 503 で送られます。
-- **2.0.0:** ドキュメントどおり、HTTP 403 で送られます。
-- **移行:** スクリプトが HTTP ステータスを直接読んでいるなら、403 を受け付けてください。
 
 ### ⚠️ 破壊的変更: 送信元の制限で断られた要求は `PolicyViolation` です
 - **現在:** 送信元を理由に断られた HTTP 要求は、`ErrorCode` の表にない `Forbidden` を返します。
@@ -734,3 +729,4 @@
 - 2026-11-27: changelog の [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を書き直しました。例外が 2 つになりました。Epic 社がエンジン API を削除したときのコマンドの削除と、前もって告知した `Experimental` のコマンドの削除です。
 - 2026-11-27: `DragGraphNode`・`ConnectGraphPins` と、1 つのファミリーのジョブのコマンドが 2.0.0 でどう残るかを決めました。1.x の形のままで、置き換えのコマンドがそろったときに非推奨になります。`UAIP.Core.WaitForJob` と、シナリオの `ArtifactIds` から `Artifacts` への変更を足しました。
 - 2026-12-11: `DragGraphNode`・`ConnectGraphPins` の「現在」の行に、1.3.1 から `EditorUIAutomationExecute` も要ることを書きました。
+- 2026-12-13: `CapabilityNotAvailable` が HTTP 403 になる項目を外しました。1.3.1 で直したので、2.0.0 では何も変わりません。

@@ -99,7 +99,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `AcceptDialog` / `CancelDialog` でモーダルダイアログの応答
 - `CaptureActiveWindowImage` で視覚的なリグレッション証跡を残す
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本。`PressKey` を使う場合は `EditorKeyboardInput` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
+**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本。UI を操作するコマンドには DefaultDenied の `EditorUIAutomationExecute` も要ります。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください（任意の処理の実行を許すことになります）。`PressKey` を使う場合は `EditorKeyboardInput` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
 
 **Cookbook の対応レシピ**：[UI 自動化テスト](cookbook.md#5-ui-自動化テスト)。
 

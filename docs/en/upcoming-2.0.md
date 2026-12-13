@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-11 (see "Update history" at the end)
+> Last updated: 2026-12-13 (see "Update history" at the end)
 
 ## About this page
 
@@ -246,11 +246,6 @@ Everything here already works in 1.3.0.
 - **Now:** A request that the queue does not accept while the engine is exiting returns `InternalError`.
 - **2.0.0:** It returns `NotAllowed` with `Reason: EngineExitRequested`.
 - **Migrate:** Treat it as a refusal, not an internal error.
-
-### ⚠️ Breaking: `CapabilityNotAvailable` is HTTP 403
-- **Now:** `CapabilityNotAvailable` is sent with HTTP 503, although `api.md` documents 403.
-- **2.0.0:** It is sent with HTTP 403, as documented.
-- **Migrate:** If your scripts read the HTTP status directly, accept 403.
 
 ### ⚠️ Breaking: a request refused by the origin restriction is `PolicyViolation`
 - **Now:** An HTTP request refused because of where it comes from returns an `ErrorCode` of `Forbidden`, which is not in the table of `ErrorCode` values.
@@ -736,3 +731,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: The [Deprecation policy](changelog.md#deprecation-policy-rarely-removed) of the changelog was rewritten. It now has two exceptions: removing a command when Epic removes an engine API, and removing an `Experimental` command that was announced beforehand.
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
 - 2026-12-11: The `Now` line of `DragGraphNode` and `ConnectGraphPins` says that, from 1.3.1, they also need `EditorUIAutomationExecute`.
+- 2026-12-13: The item that `CapabilityNotAvailable` becomes HTTP 403 was removed. It was fixed in 1.3.1, so nothing changes in 2.0.0.

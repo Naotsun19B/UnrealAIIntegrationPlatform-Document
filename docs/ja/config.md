@@ -65,6 +65,8 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 - **`CancelDialog` だけでは、中止のみを許せません。** 一覧はコマンド単位で、`ButtonLabel` を指定すれば `Continue` を含む任意のボタンを押せます。
 - `GetActiveDialog` と `HealthCheck` は、ダイアログが開いている間は常に通り、一覧への記載は要りません。[`[UAIP.ModalDialog]`](#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効) の `HandleDialogsOpenedByWrites` が `true` のとき、`AcceptDialog` も `CancelDialog` も一覧に無いと、Material の Apply と `Undo` / `Redo` の確認は、表示されず中止を選んだ扱いになります。既定の `false` では、一覧はこれに影響しません。Material の Apply の確認は常に表示せずに中止され、`Undo` / `Redo` の確認は常に表示されます。
 
+答えるには付与も要ります。`AcceptDialog` と `CancelDialog` は `EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）を要るので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も足してください。付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。2 つのコマンドを一覧に載せたまま 1.3.1 へ更新し、答えさせ続けるなら、付与の行はプラグインを差し替えた後、最初にエディタを起動する前に足してください。付与の無いまま開いたダイアログには答えられず、開いた後に ini を直しても `ReloadCapabilities` を呼んでも間に合いません。
+
 モーダルダイアログの中から開いたメニューを閉じるには、このリストに `UAIP.Editor.UIAutomation.DismissMenus` を足し（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`。このキーは既定値を置き換えるので、既定のエントリも値に残してください）、エディタを再起動します。コマンドポンプの有効化は不要です。足さないと、`DismissMenus` はダイアログが開いている間は断られます（ポンプが有効なら、ダイアログが閉じるまでキューで待ちます）。足すことを想定しているのはこの UI コマンドだけです。変えるのは Slate のメニュースタックの状態だけだからです。
 
 実効値は起動時に解決され、Output Log に 1 行だけ記録されます（`Starved tick allowlist: ...`）。ini に書いたのに効いていない場合や、書式を誤って無視されたエントリがある場合は、**起動直後のログで確認できます**。CVar `uaip.Command.StarvedTickAllowList` を読んでも既定値しか返らない点に注意してください — ini とコマンドラインは CVar を書き換えず、その上に重ねます。
@@ -154,7 +156,7 @@ SuppressLayoutSaveWhenHeadless=True
 | `MaxAllowedLifetimeHours` | float | `168.0` | `[1.0, 87600.0]` | 更新を含めたセッション総寿命の上限 |
 | `MaxScanFiles` | int32 | `1000` | `[1, 100000]` | 起動時にセッションを復元する際にスキャンする最大ファイル数 |
 
-CLI フラグ：`-uaip-session-enabled` / `-uaip-session-sub-directory=...` / `-uaip-session-max-command-log-entries=N` / `-uaip-session-lifetime-hours=N` / `-uaip-session-max-allowed-lifetime-hours=N` / `-uaip-session-max-scan-files=N`
+CLI フラグ：`-uaip-session-enabled=True` / `-uaip-session-sub-directory=...` / `-uaip-session-max-command-log-entries=N` / `-uaip-session-lifetime-hours=N` / `-uaip-session-max-allowed-lifetime-hours=N` / `-uaip-session-max-scan-files=N`
 
 ### `[UAIP.Roles]` — 役割による Capability の降格
 
@@ -171,7 +173,7 @@ Artifact ルート配下の古い Artifact ファイルを定期的に削除す�
 | `MaxSessionCount` | int32 | `50` | `[1, 100000]` | セッション数がこれを超えると古い順に削除 |
 | `CleanupIntervalSeconds` | float | `3600.0` | `[60.0, 86400.0]` | GC 実行間隔 |
 
-CLI フラグ：`-uaip-gc-enabled` / `-uaip-gc-max-age-hours=N` / `-uaip-gc-max-session-count=N` / `-uaip-gc-cleanup-interval-seconds=N`
+CLI フラグ：`-uaip-gc-enabled=True` / `-uaip-gc-max-age-hours=N` / `-uaip-gc-max-session-count=N` / `-uaip-gc-cleanup-interval-seconds=N`
 
 ### `[UAIP.PythonExtension]` — Python コマンド拡張（🧩 `PythonScriptPlugin`）
 
@@ -333,7 +335,7 @@ TraceLeftoverReferenceChains=False
 | `AutoStartPort` | int32 | `0` | `[0, 65535]` | 最初に試すポート。`0` は transport の組み込み既定ポート（`8765`）を意味します |
 | `AutoStartPortScanCount` | int32 | `8` | `[1, 64]` | `AutoStartPort` から何個連続したポートを試すか |
 
-CLI フラグ（ini を編集せずに 1 回だけ試すための alias）：`-uaip-auto-start-mcp` / `-uaip-auto-start-port=N` / `-uaip-auto-start-port-scan-count=N`
+CLI フラグ（ini を編集せずに 1 回だけ試すための alias）：`-uaip-auto-start-mcp=True` / `-uaip-auto-start-port=N` / `-uaip-auto-start-port-scan-count=N`
 
 範囲外の値は**丸められません** — 起動時に Warning を出したうえで既定値のまま動作します（UAIP が読む他の範囲付き ini キーと同じ「警告して変更しない」挙動です）。コマンドラインに `-uaip-mcp-enable` または `-uaip-http-enable` が指定されている場合、このセクションはそもそも読まれません — 明示フラグは常に自動起動より優先されます。
 
@@ -394,11 +396,31 @@ AllowedArtifactDirectory=Saved/MyCustomUAIPStorage
 - ini で設定（専用の CLI フラグはなし。Shipping 以外のビルドではエンジン標準の `-ini:` 引数で上書きできる。サンドボックスルートはプロセス起動時に確定）
 - 絶対パスでなければプロジェクトルートからの相対パスとして解決
 
+### `AllowedPIELaunchArguments` / `AllowedPIEURLOptions` — PIE の子プロセスの起動引数の許可リスト
+
+これも `[UAIP.SafetyPolicy]` 配下のキーです。PIE が子プロセスを起動するとき、そのコマンドラインに入る設定（起動パラメーター、URL のオプション）を 2 つの許可リストで確かめ、リストの外のものには DefaultDenied の Capability が要ります。このキーでリストを広げます。1 行に 1 つ書きます：
+
+```ini
+[UAIP.SafetyPolicy]
+; フラグ名: "-" の後に英数字・"_"・"."。値を取るフラグは末尾に "=" を付ける（-ResX=）
++AllowedPIELaunchArguments=-MyFlag
+; URL のオプションのキー: 英数字と "_"
++AllowedPIEURLOptions=MyOption
+```
+
+- ini に書かなくても入っているもの：フラグ `-log`・`-windowed`・`-fullscreen`・`-ResX=`・`-ResY=`・`-WinX=`・`-WinY=`・`-ForceRes`・`-nosound` と、URL のオプション `Listen`。名前の大文字小文字は区別しない
+- エディタの起動時に 1 回だけ読む。`UAIP.Core.ReloadCapabilities` では変わらない。CLI フラグは無い
+- 形の正しくない行と、別のファイルを読ませるスイッチや、エンジンにコマンドの実行やコードの読み込みをさせる引数を書いた行は、起動時に Warning を出して捨てる。行ごとに判定する
+- `Config/DefaultUAIP.ini` は通常バージョン管理に入っているので、残した行はこのファイルを読むすべての環境のすべてのセッションに効く。必要な実行のときだけ足し、終わったら消す
+- 各設定が満たすべき形と、確認を外す Capability（`RuntimePIELaunchArgumentExecute`・`RuntimePIEUnattributedLaunchArgumentExecute`）は [Safety & Capabilities → Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) を参照
+
 ---
 
 ## CLI 起動フラグ
 
 CLI フラグはエディタプロセスのコマンドライン（`UnrealEditor.exe MyProject.uproject <flags>`）から読み込まれます。ini 由来の値より優先され、プロセス起動中のみ有効です。
+
+下の表のオン・オフのスイッチ（`-uaip-http-enable`・`-uaip-ws-no-auth`・`-uaip-ws-no-output-log` など `=` を付けずに書いたもの）は、**値を付けない形**で読みます。`-uaip-http-enable=True` や `-uaip-http-no-auth=True` のように値を付けて書いたスイッチは、値の無い形を示す警告をログに出して無視されます（サーバーは起動せず、認証は有効のままです）。例外は、付けるとエージェントにできることを減らすだけの 2 本（`-uaip-ws-no-output-log` と `-uaip-require-artifact-session-id`）で、`=True` を付けても効きます。`=False` やほかの値は、警告を出して無視されます。同じスイッチを値付きと値なしの両方で書いたときは、値の無い形が決め、もう一方には警告が出ます。`=True` / `=False` で書くフラグ（[SafetyPolicy 系 CLI フラグ](#safetypolicy-系-cli-フラグ)など）の規則は逆で、その節に書いてあります。
 
 ### Transport opt-in
 
@@ -485,7 +507,7 @@ UnrealEditor-Cmd.exe MyProject.uproject \
 | `AllowDisclosingTraceAttachment` | `-uaip-policy-allow-disclosing-trace-attachment=True` |
 | `AllowUserInteractionPrompt` | `-uaip-policy-allow-user-interaction-prompt=True` |
 
-**どのフラグも値が必要です。** 設定をオンにするには `-uaip-policy-read-only=True`、ini でオンにした設定をオフにするには `=False` と書きます。値は `True` / `False`、`Yes` / `No`、`On` / `Off`、`1` / `0` のいずれかで、大文字小文字は区別しません。`-uaip-policy-read-only` のように値を付けずに書いたフラグは**警告なしに無視され**、ini の値のままになります。これら以外の値は、ログに警告を出して無視されます。
+**どのフラグも値が必要です。** 設定をオンにするには `-uaip-policy-read-only=True`、ini でオンにした設定をオフにするには `=False` と書きます。値は `True` / `False`、`Yes` / `No`、`On` / `Off`、`1` / `0` のいずれかで、大文字小文字は区別しません。これら以外の値は、ログに警告を出して無視されます。`-uaip-policy-allow-log-dump` のように値を付けずに書いたフラグは、`=True` の形を示す警告をログに出して**無視され**、ini の値のままになります。例外は、`True` がエージェントにできることを減らすだけの 3 本（`-uaip-policy-read-only`・`-uaip-policy-disable-save`・`-uaip-policy-disable-pie-start`）で、値を付けずに書くと `=True` として効きます。同じフラグを値付きと値なしの両方で書いたときは、値付きの形が決め、もう一方には警告が出ます。`/flag=True` の形や、値の無い `--flag` の形は認識されず、警告なしに無視されます。
 
 `AllowCapabilityReload` / `AllowToolsetErrorText` / `AllowedCapabilities` / `DeniedCapabilities` / `DeniedCommands` / `AllowedArtifactDirectory` / `ExternalTraceDirectory` は **ini で設定し、専用の CLI フラグはありません**。Capability の昇格やサンドボックス境界に関わるため、クライアントが実行中に送る値では変えられない設計です。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:UAIP:[UAIP.SafetyPolicy]:<キー>=<値>` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）で上書きできます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[ブリッジの起動時にだけ読まれる設定](#ブリッジの起動時にだけ読まれる設定) を参照）。
 
