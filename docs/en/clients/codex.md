@@ -18,14 +18,11 @@ Codex applies the same `mcp_servers` block to every project. If you want differe
 
 ## Configuration
 
-Translate the JSON snippet the installer printed into TOML:
+Translate the JSON snippet `install` printed into TOML:
 
 ```toml
 [mcp_servers.uaip-MyGame]
-command = "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe"
-args = [
-    "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py",
-]
+command = "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe"
 
 [mcp_servers.uaip-MyGame.env]
 UAIP_UE_EDITOR_PATH = "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe"
@@ -36,28 +33,15 @@ UAIP_UPROJECT_PATH  = "E:/MyProjects/MyGame/MyGame.uproject"
 
 - Replace `uaip-MyGame` with your own server key
 - Use absolute paths with forward slashes (Windows accepts forward slashes in TOML strings)
-- `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 Restart Codex CLI after saving so it picks up the new server.
 
 ---
 
-## AI usage guides (`AGENTS.md`)
+## AI usage guides
 
-Codex reads `AGENTS.md` from the project root for project-specific instructions, and `~/.codex/AGENTS.md` for user-wide instructions. Deploy the UAIP usage guides as instruction files:
-
-```powershell
-# Per-project (recommended): paste the usage guide into the project's AGENTS.md
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md `
-    | Add-Content AGENTS.md
-
-# Or user-wide: applies to every Codex session on this machine
-mkdir -Force ~/.codex
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md `
-    | Add-Content ~/.codex/AGENTS.md
-```
-
-For deeper coverage (scenarios, capabilities, artifacts) append the matching `.md` files from `guides/` to the same `AGENTS.md`.
+The usage guides ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool: the AI reads the index (`Name: "index"`) and then only the guide a task needs. The bridge's own instructions already tell the AI to do this, so there is nothing to copy or paste into `AGENTS.md`. Copies of the guides made for an earlier bridge (`Plugins/UAIPMCPBridge/install/guides/`, `usage.md`, `.cursor/uaip/guides/` and so on) are no longer updated by anything, and `check-guides` no longer exists; delete them, and remove any instruction that points at them.
 
 ---
 
@@ -87,7 +71,7 @@ Expected response shape:
 
 | Symptom | Fix |
 |---|---|
-| Codex shows the server as failed | Run `python <path-to>/thin_proxy.py` directly — the error appears in stderr |
+| Codex shows the server as failed | Run `<path-to>/uaip-mcp-bridge.exe version` directly. If it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | Codex doesn't surface MCP at all | Confirm your Codex CLI version supports MCP servers (`codex --version`); upgrade if needed |
 | TOML parse error on Codex startup | Section headers must be exactly `[mcp_servers.<key>]` and `[mcp_servers.<key>.env]`. Strings need double quotes |
 | Editor doesn't launch | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` in the `[mcp_servers.<key>.env]` block |

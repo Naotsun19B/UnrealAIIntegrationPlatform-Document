@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/1e4f4ab9-8cf1-4a0a-ba69-bee81b322a31
 ```mermaid
 flowchart LR
     AI["AI Client<br/>Claude Code / Codex / Cursor / Windsurf / Copilot"]
-    Bridge["MCP Bridge<br/>(thin_proxy.py)"]
+    Bridge["MCP Bridge<br/>(uaip-mcp-bridge.exe)"]
     Editor["UE Editor<br/>UAIP Plugin"]
     Artifacts[("Artifacts<br/>PNG / JSON / Log / Report")]
 
@@ -90,11 +90,11 @@ The full version (every transport, full Editor / Runtime editing, no watermark) 
 
 ## Setup
 
-The MCP Bridge is a thin Python proxy that connects your AI client to the UE Editor. It is distributed **separately from the plugin** as `UAIP-MCPBridge-<version>.zip` in this repository's [Releases](../../releases) (UE-version-agnostic).
+The MCP Bridge connects your AI client to the UE Editor. It is a single Windows executable (`uaip-mcp-bridge.exe`, no Python needed), distributed **separately from the plugin** as a release archive (the download address is announced with the 2.0.0 release).
 
-1. Download `UAIP-MCPBridge-<version>.zip` and extract it **outside** the project's or engine's `Plugins` folder (for example into `Downloads`). To update later, extract the new zip outside again and run its installer; running the installer already deployed in `Plugins` is only a repair (1.3.0 and later)
-2. Run the installer from the extracted folder — `install/install.ps1` (Windows; or `install/install.cmd` if PowerShell execution policy is restricted) — and answer the interactive prompts for your `.uproject` or engine path. The installer deploys the bridge to `<UAIP-parent>/UAIPMCPBridge/` (sibling to the UAIP plugin), creates a Python venv, and prints an MCP client registration snippet
-3. Paste the printed snippet into your AI client's MCP config file
+1. Download the bridge archive, verify it (sha256 and attestation, see [Connection Methods](docs/en/connections.md#verify-the-download)) and extract it **outside** the project's or engine's `Plugins` folder (for example into `Downloads`)
+2. Run `.\uaip-mcp-bridge.exe install --project "<YourProject>.uproject"`. It shows a plan, asks for confirmation, deploys the bridge to `<UAIP-parent>/UAIPMCPBridge/` (sibling to the UAIP plugin) and prints an MCP client registration snippet. To update or repair later, run `install` again or `repair`
+3. Paste the printed snippet into your AI client's MCP config file and add `UAIP_UE_EDITOR_PATH` to its `env`
 4. Ask the AI: **"Run a UAIP HealthCheck"** to verify
 
 For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-client setup see [Connection Methods](docs/en/connections.md). Full installer details are in `install/SETUP.md` inside the bridge zip.
@@ -131,7 +131,7 @@ For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-clie
 
 The demo binary available in this repository's [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo) (under `Demo-v<X.Y.Z>` tags) is provided under the terms of `EULA.txt` included in the release archive.  
 The full product distributed on Fab is provided under the [Fab Standard License (Fab EULA)](https://www.fab.com/eula).  
-The **MCP Bridge** (`UAIP-MCPBridge-<version>.zip`, also distributed via this repository's [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge) under `MCPBridge-v<X.Y.Z>` tags) is provided under the [MIT License](https://opensource.org/licenses/MIT) — the full license text ships inside the archive as `LICENSE`.  
+The **MCP Bridge** (the bridge release archive) is provided under the [MIT License](https://opensource.org/licenses/MIT) — the full license text ships inside the archive as `LICENSE`.  
 Unless explicitly stated otherwise, all documentation content in this repository is © 2026 Naotsun. All rights reserved.
 
 ## Author

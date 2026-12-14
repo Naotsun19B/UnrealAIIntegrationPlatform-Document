@@ -32,9 +32,9 @@ When something fails, the response includes an `ErrorCode` and `ErrorMessage`. T
 
 The MCP Bridge launches the editor on the first call. If it doesn't come up:
 
-1. Check the bridge config: `Plugins/UAIPMCPBridge/config.json` — `ue_editor_path` and `uproject_path` must be absolute and correct. Or, more commonly, the MCP client `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) which takes precedence.
+1. Check the bridge config: `Plugins/UAIPMCPBridge/config.json` — `editor_path` and `uproject_path` must be absolute and correct. Or, more commonly, the MCP client `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) which takes precedence.
 2. Try launching the editor manually with the same `uproject` to confirm UE itself opens. If it doesn't, that's an engine issue, not UAIP.
-3. Check Python is on `PATH` and `python --version` reports 3.10+.
+3. Run `uaip-mcp-bridge.exe version` from the deploy target. If it does not start, see [The bridge executable does not start](#the-bridge-executable-does-not-start-windows-blocked-it) below.
 4. If you see "Editor restart limit exceeded", you hit the 3-restarts-per-60-s guard. Wait 60 s and retry.
 
 ### "The first call times out, but subsequent calls work"
@@ -128,21 +128,30 @@ A progress bar (slow task) is different: nothing is answered there even with the
 4. If MCP itself is unresponsive (not just the editor), restart only the bridge process; the editor can stay running.
 5. Only as an absolute last resort, manually `Stop-Process` the specific editor PID after closing the AI client — and only after `uaip_get_editor_status` has ruled out `UNRESPONSIVE`.
 
-### "The MCP Bridge installer says 'The deployment was refused (exit N)'"
+### The bridge executable does not start (Windows blocked it)
 
-Nothing was deleted. The reason is printed just above that line. Find the exit code below.
+`uaip-mcp-bridge.exe` is **not code-signed**, so Windows can refuse or warn about it. Symptoms: the AI client reports that the MCP server failed to start, SmartScreen asks for confirmation, or `install` / `repair` stops at its self-check (exit code 5) and prints the same guidance.
+
+| Cause | What to do |
+|---|---|
+| **Mark of the Web** — a file downloaded in a browser carries a "downloaded from the internet" mark, and extracting the zip passes it on to the executable | First verify the download (see [Verify the download](connections.md#verify-the-download): the sha256 on the release page and `gh attestation verify`). Then open the zip's file properties and choose **Unblock** before extracting, or run `Unblock-File -LiteralPath "<path>\uaip-mcp-bridge.exe"`. The bridge never removes the mark itself |
+| **Smart App Control** — on a PC where it is on, an executable that is not signed or not known to Microsoft can be refused outright. It cannot be turned off for one file | Either build the executable yourself from the tagged source (`cargo build --release --locked`; a file you built carries no download mark), or turn Smart App Control off in Windows Security > App & browser control > Smart App Control settings. Turning it off cannot be undone without reinstalling Windows, so decide this yourself. "Evaluation" mode may switch itself on later |
+| **sha256 or attestation does not match** | Do not run the file. Download it again from the release page; if it still does not match, report it |
+
+### `install` / `repair` stopped with an exit code
+
+Nothing is changed unless the report says so. The reason is printed above the exit.
 
 | Exit | Meaning | Fix |
 |---|---|---|
-| 13 | The UAIP plugin was not found | Place it under the `Plugins` folder shown, or pass `-UAIPPluginDir` / `--uaip-plugin-dir` with the folder that directly contains `UnrealAIIntegrationPlatform.uplugin` |
-| 14 | Two or more UAIP copies were found | Move the copies you do not use out of `Plugins`, or pass `-UAIPPluginDir` / `--uaip-plugin-dir` with one of the listed paths |
-| 15 | The extracted package and the deploy target contain one another | Extract the release zip outside the deploy target (for example into Downloads) and run the installer from there |
-| 16 | The deploy target would fall outside the search root (the plugin sits directly in `Plugins`, or directly under a drive root) | Move the plugin files into their own folder under `Plugins`, or place the plugin folder at least one level below the drive root |
-| 17 | A folder could not be read while searching | Fix the access to that folder, or pass `-UAIPPluginDir` / `--uaip-plugin-dir` to skip the search |
-| 18 | The existing deploy target is not a directory or does not look like a bridge | Check what is in that folder and move it away, then run the installer again |
-| 19 | The deploy target cannot be used safely (it is a link, overlaps the plugin, search root or project folder, or its path has unsupported characters) | If it is a link, remove only the link and run again: `cmd /c rmdir "<path>"` from PowerShell, `cmd //c rmdir "<path>"` from Git Bash, `rm "<path>"` (no trailing slash) on macOS / Linux. Do not use PowerShell's `rmdir`, which is `Remove-Item` |
+| 0 | Success (also a `--dry-run` that only showed the plan) | — |
+| 1 | Unexpected failure | Read the message; report it if it is not clear |
+| 2 | A missing argument or precondition: no `.uproject` (or several), no UAIP plugin found (or several in one layer), no deploy target to `repair`, an unsafe target (a link, overlapping the plugin, `Plugins` or project folder, or not a bridge), or a folder that cannot be written | Pass `--project` / `--dest`. For a link target, remove only the link. For a folder that cannot be written (an engine under `Program Files`), run as administrator or pass a writable `--dest` |
+| 3 | No confirmation: the input is not a terminal and `--yes` was not given, or you answered N | Run it in a terminal, or pass `--yes` |
+| 4 | A bridge is running from the deploy target, or a process that might be one cannot be inspected (its PID is shown) | Close the AI client (and anything the message names), then run it again |
+| 5 | Failed midway: the executable could not be placed or did not start (the old one is restored), or the clean-up stopped partway | Read the list of what was removed and what remains. If the executable did not start, see the section above |
 
-`-UAIPPluginDir` belongs to `install.ps1` / `install.cmd`; `--uaip-plugin-dir` belongs to `install.sh`. See [Connection Methods → MCP Bridge](connections.md#mcp-bridge).
+See [Connection Methods → MCP Bridge](connections.md#mcp-bridge) for the options.
 
 ---
 

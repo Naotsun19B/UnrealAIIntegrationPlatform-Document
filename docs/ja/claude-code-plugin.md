@@ -190,7 +190,7 @@ python "<展開先フォルダ>/plugins/uaip/scripts/exec.py" "UAIP.Editor.Execu
 | 使用するトランスポート | UAIP の HTTP API へ直接 | MCP over stdio → Bridge プロセス → UAIP の HTTP API |
 | Claude Code 以外のクライアントに対応 | しない | する（Codex CLI・Claude Desktop・Cursor・Windsurf・Copilot — [接続方法](connections.md#mcp-bridge) 参照） |
 | デモ版での利用 | 不可 — HTTP API は製品版限定 | 可 — MCP トランスポートはデモ版でも利用可能 |
-| 配布 | 本リポジトリの Releases、`uaip-tools` マーケットプレイス | 本リポジトリの Releases、`UAIP-MCPBridge-<version>.zip` |
+| 配布 | 本リポジトリの Releases、`uaip-tools` マーケットプレイス | 本リポジトリの Releases、Bridge のリリースアーカイブ |
 
 ---
 

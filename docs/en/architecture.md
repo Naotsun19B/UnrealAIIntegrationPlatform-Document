@@ -18,7 +18,7 @@ flowchart TB
 
     subgraph Transports["Transport layer"]
         direction LR
-        MCP["MCP Bridge<br/>(thin_proxy.py)"]
+        MCP["MCP Bridge<br/>(uaip-mcp-bridge.exe)"]
         HTTP["HTTP<br/>:8765 / :8767"]
         WS["WebSocket<br/>:8766 / :8768"]
         CLI["CLI<br/>-uaip-request / stdin-stream"]
@@ -80,7 +80,7 @@ The hard rule: **dependencies only flow downward**. The Transport layer doesn't 
 |---|---|---|
 | **Core** | `UAIPCore` | Session, capability, policy, command registry, artifact manager. Loaded in every configuration |
 | **Shared** | `UAIPEditorShared`, `UAIPRuntimeShared`, `UAIPExecutionShared`, `UAIPArtifacts`, `UAIPWatchdogSupport` | Cross-domain utilities — no commands directly |
-| **Transports** | `UAIPTransportHTTP`, `UAIPTransportWS`, `UAIPTransportCLI` | Per-transport listeners; MCP is external to the editor (Python bridge) |
+| **Transports** | `UAIPTransportHTTP`, `UAIPTransportWS`, `UAIPTransportCLI` | Per-transport listeners; MCP is external to the editor (a standalone bridge executable) |
 | **Editor domain** | `UAIPEditor*` (Workspace, Observation, Execution, UIAutomation, Assets, Level, Property, Blueprint, UMG, Material, GameplayTags, GameFeatures, Niagara, Physics, Dataflow, Skeleton, DataTable, AnimBlueprint, SoundCue, BehaviorTree, MetaSound, EQS, Sequencer, StateTree, Curve, PCG, WorldConditions, Conversation, ControlRig, EnhancedInput, GAS, Foliage, WorldPartition, MVVM, Sound, ChaosClothAsset, DataRegistry, EngineManagement, Sandbox, Debugger, PythonExtension) | Editor-side semantic commands. Loaded in `EditorNoCommandlet` phase |
 | **Runtime domain** | `UAIPRuntimePIE`, `UAIPRuntimeObservation`, `UAIPRuntimeExecution`, `UAIPRuntimeAssertion`, `UAIPRuntimeWorld`, `UAIPRuntimeGAS`, `UAIPRuntimeInput`, `UAIPRuntimeNiagara`, `UAIPRuntimeEngineManagement` | Runtime / PIE-side commands. Some opt-in to packaged builds for Gauntlet |
 | **Scenario** | `UAIPScenario` | Scenario route — independent of `uaip_execute` but reuses `CommandDispatcher` |

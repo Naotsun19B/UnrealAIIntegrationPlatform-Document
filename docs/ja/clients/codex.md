@@ -18,14 +18,11 @@ Codex は同じ `mcp_servers` ブロックをすべてのプロジェクトに�
 
 ## 設定
 
-インストーラが出力した JSON スニペットを TOML に書き換えます：
+`install` が出力した JSON スニペットを TOML に書き換えます：
 
 ```toml
 [mcp_servers.uaip-MyGame]
-command = "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe"
-args = [
-    "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py",
-]
+command = "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe"
 
 [mcp_servers.uaip-MyGame.env]
 UAIP_UE_EDITOR_PATH = "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe"
@@ -36,28 +33,15 @@ UAIP_UPROJECT_PATH  = "E:/MyProjects/MyGame/MyGame.uproject"
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは絶対パスを、フォワードスラッシュ区切りで書いてください（Windows でも TOML 文字列ではフォワードスラッシュを受け付けます）
-- `command` にはインストーラが作成した venv の Python を指定するため、system-wide な Python が `PATH` に通っている必要はありません
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
 
 保存できたら、Codex CLI を再起動してください。
 
 ---
 
-## AI 利用ガイド（`AGENTS.md`）
+## AI 利用ガイド
 
-Codex はプロジェクトルートの `AGENTS.md`（プロジェクト固有の指示）と、`~/.codex/AGENTS.md`（ユーザー全体の指示）を読み込みます。UAIP の利用ガイドを次のように配置してください：
-
-```powershell
-# プロジェクト単位（推奨）：プロジェクトの AGENTS.md に utility ガイドを追記
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md `
-    | Add-Content AGENTS.md
-
-# あるいはユーザー全体：このマシン上のすべての Codex セッションに適用
-mkdir -Force ~/.codex
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md `
-    | Add-Content ~/.codex/AGENTS.md
-```
-
-シナリオや Capability などのコンテキストも追加したい場合は、`guides/` 配下の他の `.md` ファイルも同じ要領で `AGENTS.md` に追記してください。
+利用ガイドはプラグインに同梱されていて、Bridge が `uaip_read_guide` ツールで返します。AI は入口（`Name: "index"`）を読み、タスクに必要なガイドだけを読みます。Bridge 自身の指示にその旨が入っているので、`AGENTS.md` へコピーや貼り付けをする作業はありません。以前の Bridge のために作ったガイドの写し（`Plugins/UAIPMCPBridge/install/guides/`・`usage.md`・`.cursor/uaip/guides/` など）は、もう何も更新せず、`check-guides` も廃止されました。削除して、それらを指す指示も取り除いてください。
 
 ---
 
@@ -87,7 +71,7 @@ Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md `
 
 | 症状 | 対処 |
 |---|---|
-| Codex でサーバが Failed と表示される | `python <thin_proxy.py のパス>` を直接実行してみてください。stderr にエラーが出力されます |
+| Codex でサーバが Failed と表示される | `<パス>/uaip-mcp-bridge.exe version` を直接実行してみてください。起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)）。起動するなら `command` のパスを確認してください |
 | Codex に MCP 関連の機能が出てこない | Codex CLI のバージョンが MCP サーバに対応しているか確認してください（`codex --version`）。古い場合はアップデート |
 | Codex 起動時に TOML パースエラー | セクション見出しは `[mcp_servers.<キー>]` と `[mcp_servers.<キー>.env]` の形式が必要です。文字列はダブルクォートで囲んでください |
 | エディタが起動しない | `[mcp_servers.<キー>.env]` ブロックの `UAIP_UE_EDITOR_PATH` と `UAIP_UPROJECT_PATH` を再確認してください |

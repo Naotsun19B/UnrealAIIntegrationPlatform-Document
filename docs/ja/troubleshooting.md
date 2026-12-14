@@ -32,9 +32,9 @@ UAIP のコマンドが失敗すると、レスポンスに `ErrorCode` と `Err
 
 MCP Bridge は最初の呼び出しでエディタを立ち上げます。立ち上がらない場合は以下を確認してください：
 
-1. Bridge の設定を確認する：`Plugins/UAIPMCPBridge/config.json` の `ue_editor_path` と `uproject_path` が絶対パスで正しく設定されているか。一般的には MCP クライアントの `env` ブロック（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されるのでそちらも確認
+1. Bridge の設定を確認する：`Plugins/UAIPMCPBridge/config.json` の `editor_path` と `uproject_path` が絶対パスで正しく設定されているか。一般的には MCP クライアントの `env` ブロック（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されるのでそちらも確認
 2. 同じ `uproject` を手動でエディタから開けるか確認する：開けない場合は UE 側の問題で、UAIP の問題ではありません
-3. Python が `PATH` に通っているか、`python --version` が 3.10 以上を返すかを確認する
+3. 配置先で `uaip-mcp-bridge.exe version` を実行する。起動しないときは、下の「Bridge の実行ファイルが起動しない」を参照する
 4. `"Editor restart limit exceeded"` と出る場合は、60 秒に 3 回までの再起動ガードに引っかかっています。60 秒待ってから再試行してください
 
 ### 初回呼び出しはタイムアウトするが、それ以降は動く
@@ -130,21 +130,30 @@ UAIP は多くのエンジンのプラグインと任意で連携します。ソ
 4. MCP 自体（エディタではなく）が応答しない場合は、Bridge プロセスだけを再起動してください（エディタは生かしたままで OK）。
 5. 最終手段として、`uaip_get_editor_status` で `UNRESPONSIVE` ではないことを確認した上でのみ、AI クライアントを閉じてから対象エディタの PID を狙って `Stop-Process` を呼んでください。
 
-### 「MCP Bridge のインストーラが 'The deployment was refused (exit N)' と表示する」
+### Bridge の実行ファイルが起動しない（Windows に止められた）
 
-何も削除されていません。理由はその行のすぐ上に表示されています。下の表で終了コードを探してください。
+`uaip-mcp-bridge.exe` は **コード署名されていない** ため、Windows が拒否したり警告したりすることがあります。症状：AI クライアントが MCP サーバーの起動失敗を報告する、SmartScreen が確認を求める、`install` / `repair` が自己確認で止まる（終了コード 5。同じ案内を表示します）。
+
+| 原因 | 対処 |
+|---|---|
+| **Mark of the Web（MotW）** — ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、zip を展開すると実行ファイルに引き継がれる | 先にダウンロードを確認する（[ダウンロードの確認](connections.md#ダウンロードの確認)：リリースページの sha256 と `gh attestation verify`）。そのうえで、展開する前に zip のプロパティで **許可する** を選ぶか、`Unblock-File -LiteralPath "<path>\uaip-mcp-bridge.exe"` を実行する。Bridge が自分で印を外すことはありません |
+| **Smart App Control** — オンの PC では、署名がない・Microsoft に知られていない実行ファイルが起動ごと拒否されることがある。1 ファイルだけ無効にはできない | タグ付きのソースから自分でビルドする（`cargo build --release --locked`。自分でビルドしたファイルにはダウンロードの印が付きません）か、Windows セキュリティの「アプリとブラウザー コントロール」→「Smart App Control の設定」でオフにする。オフにすると Windows を再インストールしない限り戻せないので、ご自身で判断してください。「評価」モードは後でオンになることがあります |
+| **sha256 や attestation が一致しない** | そのファイルを実行しない。リリースページから取り直し、それでも一致しなければ報告する |
+
+### `install` / `repair` が終了コードを返して止まった
+
+報告に書いてある場合を除き、何も変わっていません。理由は終了の前に表示されています。
 
 | 終了コード | 意味 | 対処 |
 |---|---|---|
-| 13 | UAIP プラグインが見つからない | 表示された `Plugins` フォルダの下に置くか、`UnrealAIIntegrationPlatform.uplugin` を直接含むフォルダを `-UAIPPluginDir` / `--uaip-plugin-dir` で渡す |
-| 14 | UAIP のコピーが 2 つ以上見つかった | 使わないコピーを `Plugins` の外へ移すか、表示されたパスのうち 1 つを `-UAIPPluginDir` / `--uaip-plugin-dir` で渡す |
-| 15 | 展開したパッケージとデプロイ先が互いを含んでいる | リリース zip をデプロイ先の外（例：Downloads）に展開し、そこからインストーラを実行する |
-| 16 | デプロイ先が探索の起点の外に出てしまう（プラグインが `Plugins` の直下、またはドライブルートの直下にある） | プラグインのファイルを `Plugins` の下の専用フォルダに移すか、プラグインのフォルダをドライブルートより 1 階層以上下に置く |
-| 17 | 探索中にフォルダを読めなかった | そのフォルダへのアクセスを直すか、`-UAIPPluginDir` / `--uaip-plugin-dir` を渡して探索を省く |
-| 18 | 既存のデプロイ先がディレクトリでない、または Bridge に見えない | そのフォルダの中身を確認して退避し、インストーラをもう一度実行する |
-| 19 | デプロイ先を安全に使えない（リンクである、プラグイン・探索の起点・プロジェクトフォルダと重なる、パスに未対応の文字がある） | リンクなら、リンクだけを外してから再実行する：PowerShell では `cmd /c rmdir "<path>"`、Git Bash では `cmd //c rmdir "<path>"`、macOS / Linux では `rm "<path>"`（末尾にスラッシュを付けない）。PowerShell の `rmdir` は `Remove-Item` なので使わない |
+| 0 | 成功（`--dry-run` で計画を表示しただけの場合も） | — |
+| 1 | 予期しない失敗 | メッセージを読む。分からなければ報告する |
+| 2 | 引数・前提の不足：`.uproject` が決まらない（複数ある）、UAIP プラグインが見つからない（同じ階層に複数ある）、`repair` する配置先が無い、配置先が安全でない（リンク・プラグイン／`Plugins`／プロジェクトのフォルダと重なる・Bridge でない）、書き込めない | `--project` / `--dest` を指定する。リンクなら、リンクだけを外す。書き込めない（`Program Files` の下のエンジンなど）なら、管理者で実行するか書き込める `--dest` を指定する |
+| 3 | 確認が得られない：入力が端末でなく `--yes` も無い、または N と答えた | 端末で実行するか、`--yes` を付ける |
+| 4 | 配置先の Bridge が起動中、または Bridge かもしれないプロセスを調べられない（PID を表示） | AI クライアント（とメッセージが挙げたもの）を閉じてから再実行する |
+| 5 | 途中で失敗：実行ファイルを置けない・起動しない（古いものを戻す）、または片付けの途中で止まった | 消したものと残ったものの一覧を読む。実行ファイルが起動しなかったなら、上の節を参照する |
 
-`-UAIPPluginDir` は `install.ps1` / `install.cmd` の引数、`--uaip-plugin-dir` は `install.sh` の引数です。[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
+オプションは [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
 
 ---
 

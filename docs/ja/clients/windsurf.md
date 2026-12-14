@@ -18,16 +18,13 @@ Windsurf は現状ユーザー全体の設定 1 つしかサポートしてい�
 
 ## 設定
 
-インストーラが表示したスニペットを貼り付けます：
+`install` が表示したスニペットを貼り付けます：
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -39,21 +36,15 @@ Windsurf は現状ユーザー全体の設定 1 つしかサポートしてい�
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは **絶対パスを、フォワードスラッシュ区切りで** JSON に書いてください
-- `command` にはインストーラが作成した venv の Python を指定するため、system-wide な Python が `PATH` に通っている必要はありません
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
 
 複数のプロジェクトを扱う場合は、`mcpServers` 配下にプロジェクトごとに別のキー（`uaip-GameA`・`uaip-GameB` など）でエントリを追加してください。
 
 ---
 
-## AI 利用ガイド（`.windsurfrules`）
+## AI 利用ガイド
 
-Windsurf はワークスペースルートにある `.windsurfrules` を読み込みます。次のように `usage.md` の内容を追記してください：
-
-```powershell
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md | Add-Content .windsurfrules
-```
-
-シナリオや Capability などのコンテキストも追加したい場合は、`guides/` フォルダ内のほかの `.md` ファイルも同じ要領で追記してください。
+利用ガイドはプラグインに同梱されていて、Bridge が `uaip_read_guide` ツールで返します。AI は入口（`Name: "index"`）を読み、タスクに必要なガイドだけを読みます。Bridge 自身の指示にその旨が入っているので、`.windsurfrules` へコピーや貼り付けをする作業はありません。以前の Bridge のために作ったガイドの写し（`Plugins/UAIPMCPBridge/install/guides/`・`usage.md`・`.cursor/uaip/guides/` など）は、もう何も更新せず、`check-guides` も廃止されました。削除して、それらを指す指示も取り除いてください。
 
 ---
 
@@ -71,7 +62,7 @@ Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md | Add-Content .windsur
 | 症状 | 対処 |
 |---|---|
 | Cascade にサーバが表示されない | JSON の構文エラーかパスの誤りが原因です。JSON を検証してから Windsurf を再起動してください |
-| サーバが赤く表示される | Windsurf のログ（`~/.codeium/windsurf/logs/`）で `thin_proxy.py` の stderr を確認してください |
+| サーバが赤く表示される | Windsurf のログ（`~/.codeium/windsurf/logs/`）で Bridge の stderr を確認してください。`<パス>/uaip-mcp-bridge.exe version` を直接実行し、起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)） |
 | ツール呼び出しは成功するが、AI が UAIP コンテキストを無視している | `.windsurfrules` がワークスペースルートにないか、内容が追記されていない可能性があります。`Add-Content` を再実行してください |
 | エディタが起動しない | `UAIP_UE_EDITOR_PATH` と `UAIP_UPROJECT_PATH` を再確認してください |
 

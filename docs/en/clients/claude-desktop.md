@@ -19,16 +19,13 @@ If the file doesn't exist, create it.
 
 ## Configuration
 
-Paste the snippet the installer printed:
+Paste the snippet `install` printed:
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -40,7 +37,7 @@ Paste the snippet the installer printed:
 
 - Replace `uaip-MyGame` with your own server key
 - Use **absolute paths with forward slashes** in JSON
-- `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 Save the file and **quit Claude Desktop completely** (system tray → Quit), then relaunch.
 
@@ -48,12 +45,7 @@ Save the file and **quit Claude Desktop completely** (system tray → Quit), the
 
 ## AI usage guides
 
-Claude Desktop doesn't have a per-project rules system. You have two options:
-
-- **Inline**: paste the content of `Plugins/UAIPMCPBridge/install/guides/usage.md` at the start of each conversation
-- **System prompt** (Claude Pro / Team): set a project-wide custom instruction containing the usage guidelines
-
-The CLI-based [Claude Code](claude-code.md) handles this better. Consider it if you do a lot of UAIP work.
+The usage guides ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool: the AI reads the index (`Name: "index"`) and then only the guide a task needs. The bridge's own instructions already tell the AI to do this, so there is nothing to copy or paste into the conversation or a custom instruction. Copies of the guides made for an earlier bridge (`Plugins/UAIPMCPBridge/install/guides/`, `usage.md`, `.cursor/uaip/guides/` and so on) are no longer updated by anything, and `check-guides` no longer exists; delete them, and remove any instruction that points at them.
 
 ---
 
@@ -71,7 +63,7 @@ The CLI-based [Claude Code](claude-code.md) handles this better. Consider it if 
 | Symptom | Fix |
 |---|---|
 | 🔌 shows 0 servers | Config file path or JSON syntax error. Validate JSON, restart Claude Desktop |
-| Server icon is red | Click it to see the stderr from `thin_proxy.py`. Common cause: Python not on `PATH` — use the absolute `python.exe` path |
+| Server icon is red | Click it to see the stderr. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | AI doesn't know about UAIP commands | The usage guides aren't loaded. Paste `usage.md` inline at the start of the conversation |
 
 See [Troubleshooting](../troubleshooting.md) for the full error code reference.

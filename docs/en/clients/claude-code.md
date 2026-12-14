@@ -18,16 +18,13 @@ Plugins/UAIPMCPBridge/config.json
 
 ## Option A — Per-project (recommended)
 
-Paste the snippet the installer printed into `.mcp.json` next to your `.uproject`. The shape:
+Paste the snippet `install` printed into `.mcp.json` next to your `.uproject`. The shape:
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -39,7 +36,7 @@ Paste the snippet the installer printed into `.mcp.json` next to your `.uproject
 
 - Replace `uaip-MyGame` with your own server key (see [Connection Methods → MCP Bridge Step 3](../connections.md#step-3--pick-an-mcp-server-key))
 - Use **absolute paths with forward slashes** (Windows accepts forward slashes in JSON)
-- The `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- The `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 Claude Code picks this up the next time you start it from the project directory.
 
@@ -51,35 +48,13 @@ Edit `~/.claude.json` and add the same `mcpServers` block at the top level. Use 
 
 ---
 
-## Step — Deploy the AI usage guides (recommended)
+## The AI usage guides
 
-`<UAIP-parent>/UAIPMCPBridge/install/guides/` ships with Markdown documents that teach Claude how to use UAIP idiomatically (scenarios, capabilities, artifacts, graph editing, safety). Without them, Claude figures it out per-conversation, which wastes turns.
+The usage guides (scenarios, capabilities, artifacts, graph editing, safety) ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool. Nothing is copied to `~/.claude/`. Claude reads the index with `uaip_read_guide` (`Name: "index"`) and then only the guide a task needs; the bridge's own instructions already tell it to.
 
-```powershell
-# Copy all guide files to ~/.claude/uaip/guides/ (outside ~/.claude/rules/)
-mkdir -Force ~/.claude/uaip/guides
-cp Plugins/UAIPMCPBridge/install/guides/*.md ~/.claude/uaip/guides/
-```
+### Upgrading from copies of the guides in `~/.claude/`
 
-Then import **only the index** from `~/.claude/CLAUDE.md`:
-
-```markdown
-@uaip/guides/index.md
-```
-
-`index.md` points Claude at the guide a task needs, and Claude reads that guide from `~/.claude/uaip/guides/` only when it needs it. Do not import every guide, and do not put them anywhere under `~/.claude/rules/` — Claude Code loads every `.md` there into every session, whatever `CLAUDE.md` imports. Together the guides are over 150k characters, enough to trigger Claude Code's instruction-size warning and to crowd every conversation, including ones that never touch UAIP.
-
-After upgrading the bridge, check that the deployed copy is current with `python Plugins/UAIPMCPBridge/install/check_guides.py` (add `--apply` to update it; see `install/SETUP.md` Step 3a).
-
-### Upgrading from the old location
-
-Earlier versions of this page had you copy the guides into `~/.claude/rules/uaip/` and import several of them. To move them:
-
-```powershell
-python Plugins/UAIPMCPBridge/install/check_guides.py --apply --migrate
-```
-
-This deploys the guides to `~/.claude/uaip/guides/` and, only once that copy is current, deletes the guide files from `~/.claude/rules/uaip/` (and the folder, if that empties it). Files it does not recognize as UAIP guides are kept and listed. Then replace the `@rules/uaip/...` lines in `~/.claude/CLAUDE.md` with the single `@uaip/guides/index.md` line, and start a new session.
+Copies in `~/.claude/uaip/guides/` (or the older `~/.claude/rules/uaip/`) are no longer updated by anything, and `check-guides` no longer exists. `install` / `repair` do not delete them (you may have edited them). Remove the `@uaip/guides/index.md` (or `@rules/uaip/...`) line from `~/.claude/CLAUDE.md`, delete the copies if you do not need them, and start a new session. Files under `~/.claude/rules/` are loaded into every session, so leaving old copies there still triggers the instruction-size warning.
 
 ---
 
@@ -109,9 +84,8 @@ Expected response shape:
 
 | Symptom | Fix |
 |---|---|
-| Startup warns that instruction files exceed the size limit, naming files under `.claude\rules\uaip\` | The guides are still in the old location. See [Upgrading from the old location](#upgrading-from-the-old-location) |
-| `claude mcp list` shows the server as failed | Run `python <path-to>/thin_proxy.py` directly — the error appears in stderr |
-| `TypeError: ...` from `thin_proxy.py` startup | Wrong Python version. Confirm `python --version` is 3.10+ |
+| Startup warns that instruction files exceed the size limit, naming files under `.claude\rules\uaip\` | Old copies of the guides are still there. See [Upgrading from copies of the guides in `~/.claude/`](#upgrading-from-copies-of-the-guides-in-claude) |
+| `claude mcp list` shows the server as failed | Run `<path-to>/uaip-mcp-bridge.exe version` directly. If it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | `HealthCheck` works once, then later calls hang | The editor crashed and the bridge is reconnecting. Wait 60 s or check `Saved/Crashes/` |
 | "Couldn't reach MCP" after editor restart | Check `Data.Lock` from `uaip_get_editor_status()` (see [Connection Methods → Lock diagnostics](../connections.md#lock-diagnostics)). The OS releases `mcp_proxy.lock` the instant the holding process ends, however it exited, so a leftover lock file is not the cause. A launch refused because another bridge is genuinely still holding the lock is expected — disconnect or stop that session rather than deleting the file |
 

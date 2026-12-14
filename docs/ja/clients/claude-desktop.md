@@ -19,16 +19,13 @@ Claude Desktop はスタンドアロンのデスクトップチャットアプ�
 
 ## 設定
 
-インストーラが表示したスニペットを貼り付けます：
+`install` が表示したスニペットを貼り付けます：
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -40,7 +37,7 @@ Claude Desktop はスタンドアロンのデスクトップチャットアプ�
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは **絶対パスを、フォワードスラッシュ区切りで** JSON に書いてください
-- `command` にはインストーラが作成した venv の Python を指定するため、system-wide な Python が `PATH` に通っている必要はありません
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
 
 保存できたら、システムトレイから **Claude Desktop を完全に終了** したうえで再起動してください。
 
@@ -48,12 +45,7 @@ Claude Desktop はスタンドアロンのデスクトップチャットアプ�
 
 ## AI 利用ガイド
 
-Claude Desktop にはプロジェクト単位のルール機構がありません。次の 2 つの方法から選んでください：
-
-- **インラインで貼り付ける**：各会話の冒頭で `Plugins/UAIPMCPBridge/install/guides/usage.md` の内容を貼り付ける
-- **システムプロンプトに設定する**（Claude Pro / Team プラン）：プロジェクト全体のカスタム指示として利用ガイドラインを登録する
-
-この点については、CLI ベースの [Claude Code](claude-code.md) のほうが扱いやすくなっています。UAIP を頻繁に使う予定なら、そちらの利用も検討してください。
+利用ガイドはプラグインに同梱されていて、Bridge が `uaip_read_guide` ツールで返します。AI は入口（`Name: "index"`）を読み、タスクに必要なガイドだけを読みます。Bridge 自身の指示にその旨が入っているので、会話やカスタム指示へコピーや貼り付けをする作業はありません。以前の Bridge のために作ったガイドの写し（`Plugins/UAIPMCPBridge/install/guides/`・`usage.md`・`.cursor/uaip/guides/` など）は、もう何も更新せず、`check-guides` も廃止されました。削除して、それらを指す指示も取り除いてください。
 
 ---
 
@@ -71,7 +63,7 @@ Claude Desktop にはプロジェクト単位のルール機構がありませ�
 | 症状 | 対処 |
 |---|---|
 | 🔌 が 0 サーバと表示される | 設定ファイルのパス、もしくは JSON の構文に誤りがあります。JSON を検証してから Claude Desktop を再起動してください |
-| サーバアイコンが赤になっている | アイコンをクリックすると `thin_proxy.py` の stderr が確認できます。`python` が `PATH` に通っていないのが典型的な原因です — 絶対パスで `python.exe` を指定してください |
+| サーバアイコンが赤になっている | アイコンをクリックすると stderr が確認できます。`<パス>/uaip-mcp-bridge.exe version` を直接実行し、起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)）。起動するなら `command` のパスを確認してください |
 | AI が UAIP コマンドを認識しない | 利用ガイドがロードされていません。会話の冒頭で `usage.md` の内容をインライン貼り付けしてください |
 
 完全なエラーコードリファレンスは [トラブルシューティング](../troubleshooting.md) を参照。

@@ -16,17 +16,14 @@ VS Code の [GitHub Copilot Chat](https://docs.github.com/ja/copilot) は VS Cod
 
 ## 設定
 
-インストーラが表示したスニペットを Copilot 形式（`mcpServers` → `servers`、`type: "stdio"` 追加）に書き換えます：
+`install` が表示したスニペットを Copilot 形式（`mcpServers` → `servers`、`type: "stdio"` 追加）に書き換えます：
 
 ```json
 {
   "servers": {
     "uaip-MyGame": {
       "type": "stdio",
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -40,22 +37,15 @@ VS Code の [GitHub Copilot Chat](https://docs.github.com/ja/copilot) は VS Cod
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは絶対パスを、フォワードスラッシュ区切りで記述してください
-- `command` にはインストーラが作成した venv の Python を指定するため、system-wide な Python が `PATH` に通っている必要はありません
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
 
 保存すると、VS Code から MCP サーバの起動を確認するプロンプトが出ます。承認するか、**コマンドパレット → MCP: Restart Server** を実行してください。
 
 ---
 
-## AI 利用ガイド（`.github/copilot-instructions.md`）
+## AI 利用ガイド
 
-Copilot はリポジトリ全体のカスタム指示として `.github/copilot-instructions.md` を読み込みます。UAIP ガイドの要約を次のように追記してください：
-
-```powershell
-mkdir -Force .github
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md | Add-Content .github/copilot-instructions.md
-```
-
-Copilot はカスタム指示用のコンテキスト予算が他のクライアントより小さめです。`usage.md` と、ワークフローに直結するガイド（シナリオを多用するなら `scenario.md` など）に絞って貼り付けてください。すべてのガイドを一度に貼るのは避けたほうが無難です。
+利用ガイドはプラグインに同梱されていて、Bridge が `uaip_read_guide` ツールで返します。AI は入口（`Name: "index"`）を読み、タスクに必要なガイドだけを読みます。Bridge 自身の指示にその旨が入っているので、`.github/copilot-instructions.md` へコピーや貼り付けをする作業はありません。以前の Bridge のために作ったガイドの写し（`Plugins/UAIPMCPBridge/install/guides/`・`usage.md`・`.cursor/uaip/guides/` など）は、もう何も更新せず、`check-guides` も廃止されました。削除して、それらを指す指示も取り除いてください。
 
 ---
 
@@ -73,7 +63,7 @@ Copilot はカスタム指示用のコンテキスト予算が他のクライア
 | 症状 | 対処 |
 |---|---|
 | コマンドパレットに MCP コマンドが見当たらない | VS Code のバージョンが古い可能性があります。1.99 以降にアップデートしてください |
-| `MCP: List Servers` でサーバが Failed と出る | サーバ名をクリックして **View Logs** を確認してください。選択した Python に `mcp` パッケージが入っていないのが典型的な原因です |
+| `MCP: List Servers` でサーバが Failed と出る | サーバ名をクリックして **View Logs** を確認してください。`<パス>/uaip-mcp-bridge.exe version` を直接実行し、起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)）。起動するなら `command` のパスを確認してください |
 | Copilot が UAIP コンテキストを無視している | `.github/copilot-instructions.md` がロードされていません。**GitHub Copilot Chat: Use Instruction Files** が有効になっているか確認してください |
 | ツール呼び出しが提案されない | 「UAIP をチェックして」ではなく「UAIP の HealthCheck ツールを使って」のように、具体的に依頼してみてください |
 

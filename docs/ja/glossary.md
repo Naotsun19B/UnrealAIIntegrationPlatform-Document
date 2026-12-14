@@ -40,10 +40,10 @@ UAIP には 2 つの配布形式があります。**デモ版** は GitHub Relea
 1 つのコマンドを実装する C++ クラスのことです（例：`FCaptureActiveWindowImageHandler`）。起動時に親モジュールが `CommandRegistry` に登録し、対応する `UAIPEditor*` / `UAIPRuntime*` モジュール内に置かれます。
 
 ### MCP（Model Context Protocol）
-AI クライアント（Claude Code・Codex CLI・Cursor・Windsurf・Copilot など）がツールを発見・呼び出しするときに使うオープンプロトコルです。UAIP は **MCP Bridge**（`thin_proxy.py`）を介して MCP サーバとして自身を公開します。詳細は [接続方法](connections.md) を参照してください。
+AI クライアント（Claude Code・Codex CLI・Cursor・Windsurf・Copilot など）がツールを発見・呼び出しするときに使うオープンプロトコルです。UAIP は **MCP Bridge**（`uaip-mcp-bridge.exe`）を介して MCP サーバとして自身を公開します。詳細は [接続方法](connections.md) を参照してください。
 
 ### MCP Bridge
-AI クライアントと UE Editor をつなぐ薄い Python プロキシ（`Plugins/UAIPMCPBridge/thin_proxy.py`）です。MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換し、エディタのライフサイクル（自動起動、クラッシュやハングからの復旧）も管理します。Artifact のインライン化処理もここで行います。プラグイン本体とは別配布で、ドキュメントリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge)（`MCPBridge-v<X.Y.Z>` タグ）から `UAIP-MCPBridge-<version>.zip` として提供されます。
+AI クライアントと UE Editor をつなぐ単一の実行ファイルのプロキシ（`Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe`）です。MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換し、エディタのライフサイクル（自動起動、クラッシュやハングからの復旧）も管理します。Artifact のインライン化処理もここで行います。プラグイン本体とは別配布で、リリースアーカイブとして提供されます（ダウンロード先は 2.0.0 のリリースと同時に案内します）。
 
 ### Operational Constraints
 `UAIP.Core.QueryCapabilities` が返す SafetyPolicy フラグのスナップショットです。AI が事前に「この操作が許可されるか」を判断するために使います（例：`ReadOnly=True` ならエディタライフサイクルコマンドを除く書き込みが失敗することが事前にわかる）。

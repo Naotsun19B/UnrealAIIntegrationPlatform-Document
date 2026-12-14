@@ -522,7 +522,7 @@ UnrealEditor-Cmd.exe MyProject.uproject \
 
 ## MCP Bridge `config.json`
 
-MCP Bridge（`<UAIP-parent>/UAIPMCPBridge/` — 通常は `<Project>/Plugins/UAIPMCPBridge/` にデプロイ）経由で接続する場合、追加の JSON 設定レイヤーが適用されます。これは Python プロキシ側が読み込むもので、エディタ側は関与しません。Bridge はドキュメントリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip` として配布されます。
+MCP Bridge（`<UAIP-parent>/UAIPMCPBridge/` — 通常は `<Project>/Plugins/UAIPMCPBridge/` にデプロイ）経由で接続する場合、追加の JSON 設定レイヤーが適用されます。これは Bridge の実行ファイル（`uaip-mcp-bridge.exe`）が読み込むもので、エディタ側は関与しません。Bridge は Bridge 専用のリリースページから zip として配布されます。[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
 
 | キー | 型 | デフォルト | 説明 |
 |---|---|---|---|
@@ -541,7 +541,7 @@ MCP Bridge（`<UAIP-parent>/UAIPMCPBridge/` — 通常は `<Project>/Plugins/UAI
 | `probe_ping_timeout_seconds` | float | `5.0` | LISTEN 中のエディタが実際に応答するかを確認する HTTP ping タイムアウト |
 | `process_exit_wait_seconds` | int | `10` | Bridge が起動したエディタプロセスの終了を待つ最大秒数 |
 | `allow_unverified_attach` | bool | `false` | `HealthCheck` 応答に `ProjectFilePath` を持たない旧バージョンのプラグインへアタッチすることを許可するオプトイン。**既定では拒否**される — 同一性を検証できないピアは黙ってアタッチせず拒否するのが既定の挙動。Bridge の起動時にだけ読まれる。`true` の環境では、`http_port` を変えると UNC のパスにある別のプロジェクトのエディタへ繋がりうるので、プロジェクトのパスの固定（`allow_reload_project_switch`）は単独では保証になりません |
-| `log_level` | string | `"INFO"` | Python logger の冗長度 — `DEBUG` / `INFO` / `WARNING` / `ERROR` |
+| `log_level` | string | `"INFO"` | Bridge のログの冗長度 — `DEBUG` / `INFO` / `WARNING` / `ERROR` |
 | `enable_scenario` | bool | `false` | `true` のとき Bridge がエディタを `-uaip-enable-scenario` 付きで起動する。環境変数オーバーライド：`UAIP_ENABLE_SCENARIO=1` |
 | `role_name` | string | `""` | エディタの `[UAIP.Roles]` が役割を 1 つ以上定義している場合のみ必要。この Bridge が認証する役割名を指定する。対応するトークンは `Saved/UAIP/Roles/<role_name>.token` から**遅延読み込み**される — 一定周期ではなく、リクエストが `401` で返ってきたときにだけ読み直す。環境変数オーバーライド：`UAIP_ROLE_NAME` |
 | `role_token` | string | `""` | 役割の Bearer Token 値を直接指定し、`role_token_file` の読み込みを完全にバイパスする。トークンをシークレット管理ツールなど別の方法で払い出している場合に使う。設定されていれば `role_name` によるファイル参照より優先される。環境変数オーバーライド：`UAIP_ROLE_TOKEN`。`role_name` と `role_token` を両方とも空のままにすると、役割機能が存在しなかった場合と全く同じリクエストが送信される — 詳細は [Safety & Capabilities → 役割](safety.md#役割layer-15) を参照 |
@@ -570,7 +570,7 @@ MCP Bridge（`<UAIP-parent>/UAIPMCPBridge/` — 通常は `<Project>/Plugins/UAI
 | `allow_reload_launch_command` | bool | `false` | `uaip_reload_config` で `editor_path`・追加の起動引数・`enable_scenario`・`launch_attended` を変えられるようにする。[reload が既定では変えないもの](#reload-が既定では変えないもの) を参照。`true` にすると、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定（`allow_reload_project_switch`）は単独では保証になりません。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_LAUNCH_COMMAND`（`1`） |
 | `allow_reload_uaip_ini_override` | bool | `false` | `uaip_reload_config` の `EditorExtraArgs` に、エンジン標準の `-ini:UAIP:` 上書きを含められるようにする（既定では reload が拒否する）。`allow_reload_launch_command` とは独立で、reload で追加の起動引数を変えること自体には、引き続き `allow_reload_launch_command` が要る。`true` にすると、次に Bridge が起動するエディタは、この UAIP の ini 上書きの値（`[UAIP.SafetyPolicy]` のキーを含む）を読むので、安全性が下がる。`UProjectPath` に `-ini:UAIP:` を埋め込む経路は、そのパスが今の値と違うので、`allow_reload_project_switch` も要る。`-uaip-policy-*` などほかの拒否は変わらない。この経路で通った reload は、応答メッセージの末尾に注記が付く。[reload が既定では変えないもの](#reload-が既定では変えないもの) を参照。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_UAIP_INI_OVERRIDE`（`1`） |
 | `allow_reload_engine_command_arguments` | bool | `false` | `uaip_reload_config` の `EditorExtraArgs` に、次のエディタでエンジンに何かを実行させる引数を含められるようにする。コンソールコマンド（`-ExecCmds=` など）、コマンドレット、Python、コンソール変数、`-ini:UAIP:` 以外の `-ini:`、プラグインの読み込み、外部コマンドの入口（メッセージバス、Remote Control、名前付きパイプ）です。これがないと、そのような要素は `PolicyViolation` で拒否され、要素の位置と種類とこのキーの名前を示し（引数そのものは示さない）、何も変わりません。reload が追加の起動引数を変えられるようにするものではなく、それには引き続き `allow_reload_launch_command` が要ります。UAIP 自身の制限を外す引数や、別のファイルから ini の設定を読ませる引数の拒否も解除しません。この経路で通った reload は、メッセージの末尾に注記が付きます。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_ENGINE_COMMAND_ARGUMENTS`（`1`）。[reload が既定では変えないもの](#reload-が既定では変えないもの) を参照 |
-| `allow_reload_bridge_code` | bool | `false` | `uaip_reload_config` で Bridge 自身のソースファイルを読み直せるようにする。[reload が既定では変えないもの](#reload-が既定では変えないもの) を参照。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_BRIDGE_CODE`（`1`） |
+| `allow_reload_bridge_code` | bool | `false` | 受け取って無視します。Bridge は単一の実行ファイルで、読み直すソースファイルがありません。値が設定されていると、起動時のログと `uaip_get_editor_status` の `Result.IgnoredSettings` で知らせます。`install` / `repair` は `config.json` から取り除きます。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_BRIDGE_CODE`（`1`） |
 | `allow_reload_project_switch` | bool | `false` | `uaip_reload_config` で `uproject_path` を変えられるようにする（引数 `UProjectPath` でも `config.json` でも）。既定ではプロジェクトのパスは Bridge の起動時の値のままで、変える reload は `PolicyViolation` で拒否され、何も変わらない。これはゲストモード（`attach_only`）でも同じ。プロジェクトは、エディタが読む `Config/DefaultUAIP.ini`（`[UAIP.SafetyPolicy]` を含む）を決めるので、`true` にすると、reload で別のプロジェクトの許可設定へ切り替えられるようになり、安全性が下がる。`allow_reload_launch_command` とは独立で、片方を `true` にしても、もう片方の拒否は外れない。同じパスの別の表記（大文字小文字・区切り文字・`.` / `..`）は、このキーの値を問わず同じプロジェクトとして通り、今の表記が保たれる。今のパスが UNC や相対パスのときは、文字列が完全に同じ場合だけ「同じ」とみなす。Bridge が起動したエディタが動いている間は、切り替えは引き続き拒否される。採用したパスが UNC のパスなら、その後の処理がネットワークの共有へアクセスしうる。プロジェクトを切り替えた reload は、メッセージの末尾に注記が付く。Bridge の起動時にだけ読まれ、`true` のときはインストーラが警告する。[reload が既定では変えないもの](#reload-が既定では変えないもの) を参照。環境変数オーバーライド：`UAIP_ALLOW_RELOAD_PROJECT_SWITCH`（`1`） |
 | `allow_unverified_port_owner` | bool | `false` | Windows では、Bridge がエディタのポートを持っているプロセスを確かめる。確かめられないとき（OS への問い合わせが毎回失敗する、持ち主が見えない）は、既定では止まってコマンドを送らない。自分が起動したエディタが対象なら、そのエディタは閉じずに残す。`true` にすると、そのときに限り、Windows 以外と同じくプロジェクトの確認だけで進む（同じプロジェクトを開いた別のエディタとは見分けられなくなる）。別のプロセスがポートを持つと確かめられた場合には効かない。環境変数オーバーライド：`UAIP_ALLOW_UNVERIFIED_PORT_OWNER`（`1`） |
 
@@ -664,7 +664,7 @@ HTTP ポートを変える場合も同じ規則です。以前は、古いエデ
 reload が変えるのは、AI が新しい何かを実行させるのに使えない設定だけです。
 
 - **起動コマンドは Bridge の起動時に固定される。** `editor_path`・追加の起動引数（`EditorExtraArgs`）・`enable_scenario`・`launch_attended` は、Bridge を起動したときの値から変わりません。これらを `uaip_reload_config` の引数で渡しても、`config.json` を書き換えてから reload しても、reload 全体が `PolicyViolation` で拒否され、何も変わらず、エディタの再起動も停止も起きません。同じ値の再指定は拒否されません。`config.json` が書き換わっていた場合、応答は変わった項目と新しい値を挙げ、MCP クライアントを再接続するとその値でエディタが起動されるので、先に確かめるよう案内します。reload が通った場合でも、`config.json` が書き換わったままなら、同じ案内が警告として返ります。このため、`uaip_reload_config(EditorPath=...)` でエンジンのバージョンを切り替える運用は、`allow_reload_launch_command` を `true` にしたときだけ使えます。
-- **Bridge 自身のコードは読み直さない。** Bridge は起動時に読み込んだコードで動き続けます。読み込んだファイルのどれかが起動したときから変わっていれば（起動時に読めなかったファイルを含む）、reload は `PolicyViolation` で拒否され、変わったファイルの名前が示されます。新しいコードを使うには MCP クライアントを再接続してください。また Bridge は、起動を終えた後に自分のフォルダを Python の読み込み先から外すので、後からそこに置かれたファイルは読み込まれません。
+- **Bridge 自身の実行ファイルは差し替わらない。** Bridge は起動時の実行ファイルで動き続けます。Bridge は起動時に自分の実行ファイルのパスとハッシュを記録します。その後に実行ファイルが差し替えられた場合（例：`repair`）、`uaip_reload_config` と `uaip_get_editor_status` が知らせます。新しい実行ファイルで動かすには MCP クライアントを再接続してください。
 - **プロジェクトのパスは Bridge の起動時に固定される。** `uproject_path` は、Bridge を起動したときの値から変わりません。今と違う `UProjectPath` を `uaip_reload_config` に渡しても、`config.json` の `uproject_path` を書き換えてから reload しても、reload 全体が `PolicyViolation` で拒否され、何も変わりません。ゲストモード（`attach_only`）でも、reload が `attach_only` をどう変えるかに関わらず同じです。プロジェクトはエディタが読む `Config/DefaultUAIP.ini` を決めるので、切り替えを許すと、エージェントが別のプロジェクトの許可設定を借りられてしまうためです。同じパスの再指定は、別の表記（大文字小文字・区切り文字・`.` / `..`）を含めて拒否されません。今の表記が保たれ、エディタも止まりません（今のパスが UNC や相対パスのときは、文字列が完全に同じ場合だけ「同じ」とみなします）。`config.json` が書き換わっていた場合、応答は変わった項目を挙げ、MCP クライアントを再接続するとその値で Bridge が起動されるので、先に確かめるよう案内します。reload が通った場合でも、`config.json` が書き換わったままなら、同じ案内が警告として返ります。プロジェクトを切り替えるには、`config.json` の `uproject_path`（または `UAIP_UPROJECT_PATH`）を書き換えて MCP クライアントを再接続するか、`allow_reload_project_switch` を `true` にして Bridge を起動します。`true` なら、Bridge が起動したエディタが動いていないときに切り替えが通り、応答の末尾に、次のエディタが新しいプロジェクトの `Config/DefaultUAIP.ini` を読む旨の注記が付きます。認証トークン・接続先の記録・ロールのトークンを読む場所も、新しいプロジェクトの下に変わります。`allow_reload_launch_command` はこの拒否を外さず、`allow_reload_project_switch` は上の起動コマンドの拒否を外しません。`allow_reload_launch_command` を `true` にした環境では、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定は単独では保証になりません。
 - **従来どおり reload で変えられるもの：** `http_port`、そのほか起動コマンドとプロジェクトのパスに関わらない設定。Bridge が起動したエディタがまだ動いている間は、プロジェクトを切り替える reload（`allow_reload_project_switch` のときだけ可能）は何も変えずに拒否されます。そのエディタを閉じて（`ShutdownEditor`、または手で）から、もう一度 reload してください。
 
@@ -676,7 +676,7 @@ reload が変えるのは、AI が新しい何かを実行させるのに使え�
 - **外した要素は、そのままでは戻らない。** `EditorExtraArgs` はリスト全体を置き換えるので、ある reload で外した要素は、後の reload でまた渡すと新しい要素として数えられ、上のとおり拒否されます。戻すには `allow_reload_engine_command_arguments` が要ります。
 - **⚠️ 新しいプロジェクトのパスも調べる。** `allow_reload_project_switch` があっても、ダブルクォートを含む `UProjectPath` は `InvalidParams` で拒否されます。空白（全角の空白を含む。エンジンは空白の後ろを別のフラグとして読むため）の直後に `-` か `/` があるパスや、最初の語の後に `Commandlet` で終わる語があるパスは、`PolicyViolation` で拒否されます。パスは示しません。意図的に広くしてあり、`D:\My Projects\-Game\X.uproject` も拒否されます。今有効なパスと同一のものは拒否されず、引数の名前に似ているだけの語（`D:\Projects\CommandletSamples\X.uproject`）は通ります。
 
-従来の挙動に戻すには、Bridge を起動する**前**に、`config.json` の `allow_reload_launch_command`・`allow_reload_project_switch`・`allow_reload_bridge_code` を `true` にします（または環境変数を設定します）。いずれも Bridge の安全性を下げる設定で、reload では切り替えられません。
+従来の挙動に戻すには、Bridge を起動する**前**に、`config.json` の `allow_reload_launch_command`・`allow_reload_project_switch` を `true` にします（または環境変数を設定します）。いずれも Bridge の安全性を下げる設定で、reload では切り替えられません。
 
 ---
 

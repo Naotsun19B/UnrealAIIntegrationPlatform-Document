@@ -18,16 +18,13 @@ Windsurf currently only supports a single user-wide config — multiple UE proje
 
 ## Configuration
 
-Paste the snippet the installer printed:
+Paste the snippet `install` printed:
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -39,21 +36,15 @@ Paste the snippet the installer printed:
 
 - Replace `uaip-MyGame` with your own server key
 - Use **absolute paths with forward slashes** in JSON
-- `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 For multiple projects, add an entry per project under `mcpServers` with distinct keys (`uaip-GameA`, `uaip-GameB`, …).
 
 ---
 
-## AI usage guides (`.windsurfrules`)
+## AI usage guides
 
-Windsurf reads `.windsurfrules` at the workspace root. Append the content of `usage.md`:
-
-```powershell
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md | Add-Content .windsurfrules
-```
-
-For more context (scenarios, capabilities, etc.), repeat for the other `.md` files in the `guides/` folder.
+The usage guides ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool: the AI reads the index (`Name: "index"`) and then only the guide a task needs. The bridge's own instructions already tell the AI to do this, so there is nothing to copy or paste into `.windsurfrules`. Copies of the guides made for an earlier bridge (`Plugins/UAIPMCPBridge/install/guides/`, `usage.md`, `.cursor/uaip/guides/` and so on) are no longer updated by anything, and `check-guides` no longer exists; delete them, and remove any instruction that points at them.
 
 ---
 
@@ -71,7 +62,7 @@ For more context (scenarios, capabilities, etc.), repeat for the other `.md` fil
 | Symptom | Fix |
 |---|---|
 | Server doesn't appear in Cascade | JSON syntax error or wrong path. Validate JSON, restart Windsurf |
-| Server appears in red | Check the Windsurf logs (`~/.codeium/windsurf/logs/`) for stderr from `thin_proxy.py` |
+| Server appears in red | Check the Windsurf logs (`~/.codeium/windsurf/logs/`) for the bridge's stderr. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)) |
 | Tool calls succeed but the AI ignores UAIP context | `.windsurfrules` not in the workspace root, or content not appended. Re-run the `Add-Content` command |
 | Editor doesn't launch | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` |
 

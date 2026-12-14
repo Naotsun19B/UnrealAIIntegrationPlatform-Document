@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/1e4f4ab9-8cf1-4a0a-ba69-bee81b322a31
 ```mermaid
 flowchart LR
     AI["AI クライアント<br/>Claude Code / Codex / Cursor / Windsurf / Copilot"]
-    Bridge["MCP Bridge<br/>(thin_proxy.py)"]
+    Bridge["MCP Bridge<br/>(uaip-mcp-bridge.exe)"]
     Editor["UE Editor<br/>UAIP プラグイン"]
     Artifacts[("Artifacts<br/>PNG / JSON / Log / Report")]
 
@@ -90,11 +90,11 @@ UAIP には **デモ版** と **製品版** の 2 つの配布形式がありま
 
 ## セットアップ
 
-MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキシです。**プラグイン本体とは別配布** で、このリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip`（UE バージョン非依存）をダウンロードします。
+MCP Bridge は UE Editor と AI クライアントをつなぎます。単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`。Python は不要）で、**プラグイン本体とは別配布** のリリースアーカイブとして提供します（ダウンロード先は 2.0.0 のリリースと同時に案内します）。
 
-1. `UAIP-MCPBridge-<version>.zip` をダウンロードして、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開。後で更新するときも、新しい zip を外に展開してそのインストーラを実行する（`Plugins` にデプロイ済みのインストーラの実行は修復にとどまる。1.3.0 以降）
-2. 展開したフォルダから `install/install.ps1`（Windows / PowerShell の実行ポリシー制限がある場合は `install/install.cmd` ラッパー）を実行し、対話プロンプトに `.uproject` パスまたはエンジンパスを入力。インストーラは Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）に展開し、Python venv を作成し、MCP クライアント登録用スニペットを表示します
-3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け
+1. Bridge のアーカイブをダウンロードして確認（sha256 と attestation。[接続方法](connections.md#ダウンロードの確認) を参照）し、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開
+2. `.\uaip-mcp-bridge.exe install --project "<YourProject>.uproject"` を実行。計画を表示して確認を取り、Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）に配置して、MCP クライアント登録用スニペットを表示します。後で更新や修復をするときは `install` をもう一度、または `repair` を実行
+3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け、`env` に `UAIP_UE_EDITOR_PATH` を足す
 4. AI に「UAIP の HealthCheck を実行して」と聞いて動作確認
 
 5 分で動かす最短ルートは [クイックスタート](quickstart.md) を、クライアント別の詳細な設定は [接続方法](connections.md) を参照してください。インストーラの詳細は Bridge zip 同梱の `install/SETUP.md` を参照。
@@ -131,7 +131,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキ�
 
 本リポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo)（`Demo-v<X.Y.Z>` タグ）で配布するデモバイナリは、リリースアーカイブに同梱の `EULA.txt` に従って提供されます。  
 Fab で配布される製品版は [Fab Standard License (Fab EULA)](https://www.fab.com/ja/eula) に基づいて提供されます。  
-**MCP Bridge**（本リポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge) で `MCPBridge-v<X.Y.Z>` タグとして配布する `UAIP-MCPBridge-<version>.zip`）は [MIT License](https://opensource.org/licenses/MIT) のもとで提供されます。ライセンス全文はアーカイブ内に `LICENSE` として同梱されています。  
+**MCP Bridge**（Bridge のリリースアーカイブ）は [MIT License](https://opensource.org/licenses/MIT) のもとで提供されます。ライセンス全文はアーカイブ内に `LICENSE` として同梱されています。  
 特に明記がない限り、本リポジトリ内のドキュメントの著作権は © 2026 Naotsun に帰属し、無断転載は禁止です。
 
 ## 作者

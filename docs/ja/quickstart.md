@@ -9,7 +9,6 @@
 ## 必要なもの
 
 - **UE 5.7 または 5.8** のプロジェクト（Windows）
-- **Python 3.10 以降**（`PATH` を通しておくこと。MCP Bridge が使用します）
 - 以下のいずれかの AI クライアント：**Claude Code** / **Codex CLI** / **Cursor** / **Windsurf** / **GitHub Copilot Chat**（その他 MCP 対応クライアントも可）
 
 ---
@@ -40,31 +39,30 @@
 
 ## 3. MCP Bridge をインストールする（1 分）
 
-Bridge は AI クライアントと UE Editor をつなぐ薄い Python プロキシです。エディタが起動していなければ自動で立ち上げる役割も担います。**Bridge はプラグイン本体とは別配布** — このリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip`（UE バージョン非依存の単一 zip）をダウンロードしてプロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開し、インストーラを実行してください：
+Bridge は AI クライアントと UE Editor をつなぐ単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）です。エディタが起動していなければ自動で立ち上げる役割も担います。Python などのランタイムは要りません。**Bridge はプラグイン本体とは別配布** — Bridge のリリースページ（アドレスは 2.0.0 のリリースと合わせて案内します。UE バージョン非依存の単一 zip）から zip をダウンロードし、sha256 と Attestations を確かめ（[ダウンロードの確認](connections.md#ダウンロードの確認)）、作業用のフォルダ（例：`Downloads`）に展開して `install` コマンドを実行してください：
 
 ```powershell
-cd <展開先>/UAIPMCPBridge
-./install/install.ps1
+cd <展開したフォルダ>
+.\uaip-mcp-bridge.exe install --project "<プロジェクト>/<プロジェクト>.uproject"
 ```
 
-> **zip を `Plugins` に展開しないでください。** zip のトップフォルダは `UAIPMCPBridge/` なので、そこに展開するとデプロイ先そのものに置くことになります。後で更新するときも、新しい zip を `Plugins` の外に展開してそのインストーラを実行します。`Plugins` にデプロイ済みのインストーラを実行しても、修復（1.3.0 以降）として venv と `config.json` を作り直すだけです。
+> **Windows が実行ファイルを止めることがあります。** 実行ファイルはコード署名されていません。ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、Smart App Control は署名のない実行ファイルを起動ごと拒否することがあります。[ダウンロードの確認](connections.md#ダウンロードの確認)と[トラブルシューティング](troubleshooting.md)を参照してください。
 
 > **対応プラットフォーム**：v1.0 は **Windows (Win64) のみ** が対象です。macOS / Linux 対応は将来検討項目です。
 
-インストーラは対話形式です — `.uproject` パス（またはエンジンパス）を聞き、Bridge を `<プロジェクト>/Plugins/UAIPMCPBridge/`（UAIP プラグインと同階層）に展開し、Python venv を作成して、最後にコピペできる MCP クライアント登録用スニペットを表示します。
+`install` は実行ファイルを `<プロジェクト>/Plugins/UAIPMCPBridge/`（UAIP プラグインと同階層）に置き、`config.json` を作り、最後にコピペできる MCP クライアント登録用スニペットを表示します。実行の前に計画を表示して確認を求めます（計画だけ見るなら `--dry-run`）。後で更新するときは、新しい zip を展開して `repair` コマンドを実行します（[更新と修復](connections.md#更新と修復)）。
 
 ---
 
 ## 4. AI クライアントに MCP サーバを登録する（1 分）
 
-インストーラが表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。形式は次の通り：
+`install` が表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。形式は次の通り：
 
 ```json
 {
   "mcpServers": {
     "uaip": {
-      "command": "<プロジェクト>/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args":    ["<プロジェクト>/Plugins/UAIPMCPBridge/thin_proxy.py"],
+      "command": "<プロジェクト>/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "<UnrealEditor.exe の絶対パス>",
         "UAIP_UPROJECT_PATH":  "<your.uproject の絶対パス>"
@@ -76,7 +74,7 @@ cd <展開先>/UAIPMCPBridge
 
 設定を反映するため、AI クライアントを再起動してください。
 
-> **ヒント**：インストーラはパスを自動検出し、実際の値を埋めたスニペットを表示するので、そのまま貼り付けることもできます。
+> **ヒント**：`install` はプロジェクトのパスを埋めたスニペットを表示します。`UAIP_UE_EDITOR_PATH` は `install` が検出しないので自分で足してください。
 
 ---
 

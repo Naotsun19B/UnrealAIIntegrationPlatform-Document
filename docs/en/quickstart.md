@@ -9,7 +9,6 @@ This page gets you from a fresh checkout to running your first UAIP command from
 ## What you need
 
 - **UE 5.7 or 5.8** project on Windows
-- **Python 3.10+** on your `PATH` (used by the MCP Bridge)
 - One of: **Claude Code**, **Codex CLI**, **Cursor**, **Windsurf**, or **GitHub Copilot Chat** (any MCP-capable client works)
 
 ---
@@ -40,31 +39,30 @@ For the demo, also copy `Config/DefaultUAIP.ini` from the release zip into your 
 
 ## 3. Install the MCP Bridge (1 min)
 
-The bridge is a thin Python proxy that connects your AI client to the UE Editor. It also handles starting the editor when it isn't running yet. **The bridge is distributed separately from the plugin** — download `UAIP-MCPBridge-<version>.zip` from this repository's [Releases](../../../releases) (one zip works for every UE version) and extract it **outside** your project's or engine's `Plugins` folder (for example into `Downloads`), then run the installer:
+The bridge is a single Windows executable (`uaip-mcp-bridge.exe`) that connects your AI client to the UE Editor. It also handles starting the editor when it isn't running yet. No Python or other runtime is needed. **The bridge is distributed separately from the plugin** — download the bridge zip from the bridge's release page (the address is announced with the 2.0.0 release; one zip works for every UE version), check its sha256 and attestation (see [Verify the download](connections.md#verify-the-download)), and extract it into a scratch folder (for example `Downloads`). Then run its `install` command:
 
 ```powershell
-cd <wherever-you-extracted>/UAIPMCPBridge
-./install/install.ps1
+cd <wherever-you-extracted>
+.\uaip-mcp-bridge.exe install --project "<YourProject>/<YourProject>.uproject"
 ```
 
-> **Do not extract the zip into `Plugins`.** Its top-level folder is `UAIPMCPBridge/`, so extracting it there places it exactly on the deploy target. To update later, extract the new zip outside `Plugins` again and run its installer; running the installer already deployed in `Plugins` only repairs the venv and `config.json` (1.3.0 and later).
+> **Windows may block the executable.** The executable is not code-signed. A file downloaded in a browser carries a "downloaded from the internet" mark, and Smart App Control can refuse an unsigned executable outright. See [Verify the download](connections.md#verify-the-download) and [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it).
 
-> **Supported platform**: UAIP v1.0 targets **Windows (Win64) only**. macOS / Linux support is a future consideration.
+> **Supported platform**: UAIP targets **Windows (Win64) only**. macOS / Linux support is a future consideration.
 
-The installer is interactive — it asks for your `.uproject` path (or engine path), deploys the bridge to `<YourProject>/Plugins/UAIPMCPBridge/` (sibling to the UAIP plugin), creates a Python venv, and prints a copy-pasteable MCP client registration snippet at the end.
+`install` copies the executable to `<YourProject>/Plugins/UAIPMCPBridge/` (sibling to the UAIP plugin), writes `config.json`, and prints a copy-pasteable MCP client registration snippet at the end. It shows its plan and asks for confirmation first; add `--dry-run` to only see the plan. To update later, extract the new zip and run its `repair` command (see [Update or repair](connections.md#update-or-repair)).
 
 ---
 
 ## 4. Register the MCP server in your AI client (1 min)
 
-Paste the snippet the installer printed into your AI client's MCP config file. The exact file path differs per client — see [Connection Methods → MCP Bridge](connections.md#mcp-bridge) for the locations. The shape is:
+Paste the snippet `install` printed into your AI client's MCP config file. The exact file path differs per client — see [Connection Methods → MCP Bridge](connections.md#mcp-bridge) for the locations. The shape is:
 
 ```json
 {
   "mcpServers": {
     "uaip": {
-      "command": "<YourProject>/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args":    ["<YourProject>/Plugins/UAIPMCPBridge/thin_proxy.py"],
+      "command": "<YourProject>/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "<absolute path to UnrealEditor.exe>",
         "UAIP_UPROJECT_PATH":  "<absolute path to your.uproject>"
@@ -76,7 +74,7 @@ Paste the snippet the installer printed into your AI client's MCP config file. T
 
 Restart your AI client so it picks up the new server.
 
-> **Tip**: the installer auto-detects the paths and prints the snippet with real values filled in — paste it as-is.
+> **Tip**: `install` fills in the project path. Add `UAIP_UE_EDITOR_PATH` yourself; `install` does not detect the editor.
 
 ---
 

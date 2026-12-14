@@ -202,7 +202,7 @@ editor session.
 | Transport it uses | UAIP HTTP API directly | MCP over stdio → the bridge process → UAIP HTTP API |
 | Works with clients other than Claude Code | No | Yes (Codex CLI, Claude Desktop, Cursor, Windsurf, Copilot — see [Connection Methods](connections.md#mcp-bridge)) |
 | Demo build support | No — HTTP API is Pro-only | Yes — MCP transport is available in the demo |
-| Distribution | This repository's Releases, `uaip-tools` marketplace | This repository's Releases, `UAIP-MCPBridge-<version>.zip` |
+| Distribution | This repository's Releases, `uaip-tools` marketplace | This repository's Releases, the bridge release archive |
 
 ---
 

@@ -38,92 +38,111 @@ All four transports terminate at the same dispatch core inside the editor (see [
 
 ## MCP Bridge
 
-The MCP Bridge is the recommended transport for AI client integration. A thin Python proxy (`thin_proxy.py`) sits between the AI client and the UE Editor, translating MCP tool calls into UAIP HTTP requests internally. The AI client ↔ Bridge link is MCP over stdio; the Bridge ↔ UE Editor link is loopback HTTP.
+The MCP Bridge is the recommended transport for AI client integration. It is a single Windows executable (`uaip-mcp-bridge.exe`) that sits between the AI client and the UE Editor, translating MCP tool calls into UAIP HTTP requests internally. The AI client ↔ Bridge link is MCP over stdio; the Bridge ↔ UE Editor link is loopback HTTP. No Python or other runtime is needed.
 
 If you only want the shortest path to a working setup, see [Quickstart](quickstart.md).
 
-> The MCP Bridge is distributed **separately from the plugin** as `UAIP-MCPBridge-<version>.zip` in the documentation repository's [Releases](../../../releases). Per Fab packaging rules, it is not bundled with the plugin itself. A single zip works for every supported UE version.
+> The MCP Bridge is distributed **separately from the plugin**, as a zip on the bridge's own release page (the address is announced with the 2.0.0 release). Per Fab packaging rules, it is not bundled with the plugin itself. A single zip works for every supported UE version. The zip holds the executable, `compatibility.json`, `config.json.example`, `LICENSE`, `THIRD-PARTY-LICENSES.html` and `README.txt`.
 
 > **Since UAIP 1.2.0**: the bridge verifies the editor's identity — via [instance proof](security.md#instance-proof) — before attaching a role token's credential to a request, on the first request of a new connection and again after any reconnect, restart, or config reload. This needs no setup of its own, but it does mean `uproject_path` (already unconditionally required in `config.json`, see [Configuration](config.md#mcp-bridge-configjson)) is also what the bridge reads the per-launch secret file under; a role configured with `role_token` / `role_name` genuinely needs it correct, not just present.
 
 ### Prerequisites
 
-- The UAIP plugin is placed under your project's `Plugins` folder (or the engine's `Engine/Plugins` folder). The installer finds it by the file `UnrealAIIntegrationPlatform.uplugin`, so the name of the folder that contains it does not matter
+- The UAIP plugin is placed under your project's `Plugins` folder (or the engine's `Engine/Plugins` folder). `install` finds it by the file `UnrealAIIntegrationPlatform.uplugin`, so the name of the folder that contains it does not matter
 - The **UnrealAIIntegrationPlatform** plugin is enabled in the UE project
-- Python 3.10 or newer is installed and available on `PATH`
 - One of the supported AI clients (Claude Code, Codex CLI, Claude Desktop, Cursor, Windsurf, GitHub Copilot)
 
-### Step 1 — Download and extract the Bridge zip
+### Step 1 — Download and verify the Bridge zip
 
-Download `UAIP-MCPBridge-<version>.zip` from the documentation repository's [Releases](../../../releases) page and extract it anywhere — for example, a temporary `Downloads/UAIPMCPBridge/` folder. The extracted layout is the **installer source**, not the final deployment location.
+Download the bridge zip from the bridge's release page and check it before you extract it.
 
-> **Extract the zip outside the deploy target.** Use a folder such as `Downloads`, not the project's or the engine's `Plugins` folder. The zip's top-level folder is `UAIPMCPBridge/`, so extracting it into `Plugins` places it exactly on the deploy target. See [Running the installer from the deploy target](#running-the-installer-from-the-deploy-target) below.
+#### Verify the download
 
-### Step 2 — Run the installer
+- **sha256**: the release page publishes the sha256 of the zip next to the zip. Compare it with `Get-FileHash <archive>.zip -Algorithm SHA256`.
+- **Attestation**: the zip carries a GitHub artifact attestation that ties it to the workflow run that built it. With the GitHub CLI:
 
-From the extracted folder, run `install/install.ps1` (Windows) or `install/install.cmd` (wrapper for restricted PowerShell execution policy):
+  ```powershell
+  gh attestation verify <archive>.zip --repo <owner>/<bridge-repository>
+  ```
 
-```powershell
-.\install\install.ps1
-```
+  The repository name is on the release page.
+- **Mark of the Web**: a file downloaded in a browser carries a "downloaded from the internet" mark, and extracting the zip passes the mark on to the executable. After you have verified the sha256 and the attestation, open the zip's file properties and choose **Unblock** before extracting, or run `Unblock-File` on the executable.
+- **Smart App Control**: the executable is **not code-signed**, so Windows Smart App Control may refuse to start it. Smart App Control cannot be turned off for one file: it is on or off for the whole PC. If it blocks the bridge, either build the executable yourself from the tagged source with `cargo build --release --locked` (a file you built is not marked as downloaded), or turn Smart App Control off in Windows Security > App & browser control > Smart App Control settings. Turning it off cannot be undone without reinstalling Windows, so decide this yourself. `install` and `repair` print this guidance when they see the mark or Smart App Control; they never remove the mark for you. See also [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it).
 
-The installer is **interactive** when called without arguments: it asks whether to deploy as a project plugin sibling or an engine plugin sibling, then prompts for the corresponding path.
+Extract the zip anywhere outside your project's and engine's `Plugins` folders (for example `Downloads`). The extracted folder is only the source of the `install` command, not the final location.
 
-| Choice | Prompt | Deploys to |
-|---|---|---|
-| `1` Project install | `.uproject` path | `<Project>/Plugins/UAIPMCPBridge/` |
-| `2` Engine install | Engine root | `<Engine>/Engine/Plugins/.../UAIPMCPBridge/` |
+### Step 2 — Run `install`
 
-You can skip the prompts by passing the path directly:
-
-```powershell
-.\install\install.ps1 -ProjectPath "F:\MyProjects\MyGame\MyGame.uproject"
-.\install\install.ps1 -EnginePath  "F:\Epic Games\UE_5.8"
-```
-
-The installer searches `<Project>/Plugins` (project install) or `<Engine>/Engine/Plugins` (engine install) for `UnrealAIIntegrationPlatform.uplugin`. If the plugin lives elsewhere (for example under a directory listed in `AdditionalPluginDirectories`), or if more than one copy is found, pass the folder that directly contains that file. The bridge is then deployed next to that folder, as `<folder>/../UAIPMCPBridge/`:
+From the extracted folder:
 
 ```powershell
-.\install\install.ps1 -UAIPPluginDir "F:\MyProjects\MyGame\Plugins\UnrealAIIntegrationPlatform"
+.\uaip-mcp-bridge.exe install --project "F:\MyProjects\MyGame\MyGame.uproject"
 ```
 
-On macOS / Linux (and Git Bash), `install.sh` takes `--uaip-plugin-dir "<folder>"` instead.
+`install` copies `uaip-mcp-bridge.exe` and `compatibility.json` into the deploy target, creates `config.json` (an existing `config.json` is merged and your values are kept), and prints an MCP client registration snippet. It prints a plan first and asks `y/N` when something would be replaced or removed.
 
-What the installer does:
+| Option | Meaning |
+|---|---|
+| `--project <.uproject>` | The project to install for. Without it, `install` walks up from the current directory to the first `.uproject` (it stops if one folder holds several). With neither, it asks you to pass `--project` |
+| `--dest <folder>` | The deploy target. The default is `UAIPMCPBridge/` next to the UAIP plugin folder: `<Project>/Plugins/UAIPMCPBridge/` for a UAIP in the project, `Engine/Plugins/Marketplace/UAIPMCPBridge/` for a UAIP in the engine |
+| `--dry-run` | Show the plan only. Nothing is changed |
+| `--yes` | Skip the confirmation (needed when the input is not a terminal, such as in a script) |
+
+`install` stops and asks for `--dest` when no UAIP plugin is found, or when more than one is found in the same layer. It also stops, without deleting anything, when the target is a link (junction or symbolic link), overlaps the plugin, `Plugins` or project folder, or does not look like a bridge install. If the target cannot be written (an engine under `Program Files`, for example), run it as administrator or pass a writable `--dest`; it never raises its own privileges.
+
+An engine-wide install shares the deploy target and `config.json` across every project. The registration snippet therefore always carries `UAIP_UPROJECT_PATH` in `env` so each registration names its own project.
+
+What `install` does, in order (a new executable is placed before the old files are cleaned up, so a working bridge remains wherever it fails):
 
 | Step | Action |
 |---|---|
-| 1 | Locate the UAIP plugin (by `UnrealAIIntegrationPlatform.uplugin`, whatever the folder is called; or the folder you passed with `-UAIPPluginDir`) and resolve the deploy target |
-| 2 | Copy bridge files into `<UAIP-parent>/UAIPMCPBridge/` |
-| 3 | Verify Python 3.10+ is available |
-| 4 | Create a Python virtual environment at `<bridge-root>/.venv/` |
-| 5 | `pip install -r requirements.txt` into the venv |
-| 6 | Write a default `<bridge-root>/config.json` |
-| 7 | Print an MCP client registration snippet with auto-detected paths |
+| 1 | Refuse, changing nothing, if a bridge is running from the deploy target (it prints the PID and asks you to close the AI client first). A process that cannot be inspected also stops it |
+| 2 | Place the new executable (the old one is renamed aside, and restored on failure) |
+| 3 | Start the placed executable with `version` as a self-check |
+| 4 | Create or merge `config.json`; a broken one (0 bytes, not valid JSON, over 1 MiB) is moved to `config.json.broken.<time>` and recreated |
+| 5 | Remove the files of a 1.x bridge (`thin_proxy.py`, `.venv`, the old installer and so on). Only files known from the 1.x packages are removed, after the plan is shown; other files are left |
+| 6 | Print guidance about the old `~/.claude/uaip/guides/` copies (see [Migrating from the 1.x bridge](#migrating-from-the-1x-bridge)) |
+| 7 | Print guidance about the Mark of the Web and Smart App Control, if either applies |
 
-Once finished, the bridge lives at `<UAIP-parent>/UAIPMCPBridge/` (sibling to `UnrealAIIntegrationPlatform/`) and the venv Python is at `<bridge-root>/.venv/Scripts/python.exe` (Windows) or `<bridge-root>/.venv/bin/python` (macOS / Linux).
+#### Update or repair
 
-If the installer refuses to deploy ("The deployment was refused (exit N)"), nothing was deleted; see [Troubleshooting](troubleshooting.md) for each exit code.
+`repair` runs against an existing deploy target; if there is none it tells you to use `install`. To move to a newer release, extract the new zip and run its executable:
 
-#### Running the installer from the deploy target
+```powershell
+.\uaip-mcp-bridge.exe repair --project "F:\MyProjects\MyGame\MyGame.uproject"
+```
 
-Which installer you run decides whether the result is an update or a repair:
+Close the AI client first: while a bridge is running from the target, `repair` stops and names the process. Run from the deployed executable itself, `repair` skips replacing the executable and only repairs `config.json` and cleans up. `version` shows the executable's version, its build commit, the embedded `compatibility.json`, and any difference from the deployed copy:
 
-| What you run | Result |
+```powershell
+.\uaip-mcp-bridge.exe version
+```
+
+Exit codes of `install`, `repair` and `version`:
+
+| Code | Meaning |
 |---|---|
-| The installer from a **freshly extracted zip, outside** the deploy target | A deploy or an **update**: the bridge files are replaced with the ones in that zip |
-| The installer already **deployed** at `<bridge-root>/install/` (1.3.0 and later) | A **repair**. It prints "Repair mode: ...", keeps the deployed files, and rebuilds only `.venv/` and `config.json` (existing settings are kept). It does not update the bridge |
-| An installer from a zip extracted **inside** `Plugins`, so that the package and the deploy target contain one another | Refused (exit 15). Extract the zip outside the deploy target and run it from there |
+| `0` | Success (including a `--dry-run` that only showed the plan) |
+| `1` | Unexpected failure |
+| `2` | A missing argument or precondition: no `.uproject`, several, no UAIP plugin, no deploy target to repair, an unsafe target, or a folder that cannot be written |
+| `3` | No confirmation: the input is not a terminal and `--yes` was not given, or you answered N |
+| `4` | A bridge is running, or a process that might be one cannot be ruled out |
+| `5` | Failed midway: the executable could not be placed or did not start (the old one is restored), or the clean-up stopped partway. The report lists what was removed and what remains |
 
-To move to a newer release, always extract the new zip outside the deploy target and run its installer. Do not extract a new zip over the deployed bridge: that leaves files of the old release behind and never rebuilds the venv.
+#### Migrating from the 1.x bridge
 
-> **Warning for the 1.2.0 installer**: it has no such protection. Run from inside the deploy target, it deletes its own files. Always run the 1.2.0 installer from outside.
+`install` / `repair` replace a 1.x deployment in place: the 1.x files are removed after the new executable is in place and has started. Then:
 
-> **Updating an existing install by hand?** Step 6 — adding newly introduced `config.json` keys and migrating values a previous installer left behind — only runs through the installer script. If you update the bridge by manually copying the new files over an existing deployment instead of re-running `install.ps1` / `install.sh`, `config.json` is left exactly as it was: new keys are not added and nothing is migrated. To bring `config.json` up to date, extract the new release zip outside the deploy target and run its installer (see [Step 2](#step-2--run-the-installer) above), or diff it against `config.json.example` by hand. Re-running the installer that is already deployed inside the bridge is a repair, not an update: it keeps the deployed files and your `config.json` settings.
+1. Update your MCP client registration. The 1.x snippet (a Python in `command` and a script path in `args`) no longer works; use the snippet `install` printed (Step 4). `args` is gone. Keep your `UAIP_UE_EDITOR_PATH` in `env`.
+2. The AI usage guides are no longer deployed. They ship inside the plugin and the bridge serves them through the `uaip_read_guide` tool. Existing copies such as `~/.claude/uaip/guides/` are not deleted (you may have edited them), but nothing updates them any more. If your AI instructions (`CLAUDE.md` or similar) point at those files, change them to say: read a guide with `uaip_read_guide`.
+3. `check-guides` is gone, and the shell installers (`install.ps1`, `install.sh`, `install.cmd`) are not shipped.
+4. `allow_reload_bridge_code` is accepted and ignored (the bridge now reports it in `uaip_get_editor_status`); `install` / `repair` remove it from `config.json`.
+
+See [Changes coming in 2.0.0](upcoming-2.0.md) for the full list of differences.
 
 ### Step 3 — Pick an MCP server key
 
-The server key is how this bridge instance is identified in your AI client's config. The installer chooses a sensible default and prints it; the value below is for reference if you need to pick a different one.
+The server key is how this bridge instance is identified in your AI client's config. `install` prints a default; the value below is for reference if you need to pick a different one.
 
 | Plugin location | Key format | Example |
 |---|---|---|
@@ -134,24 +153,22 @@ Any unique name works — the key only affects how the AI client lists the serve
 
 ### Step 4 — Register the MCP server in your AI client
 
-The installer printed a JSON snippet with the venv Python path and auto-detected `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`. Paste it as-is into your client's config file.
+`install` printed a JSON snippet with the executable path and `UAIP_UPROJECT_PATH`. Paste it as-is into your client's config file.
 
 ```json
 {
   "mcpServers": {
     "<key>": {
-      "command": "<bridge-root>/.venv/Scripts/python.exe",
-      "args":    ["<bridge-root>/thin_proxy.py"],
+      "command": "<bridge-root>/uaip-mcp-bridge.exe",
       "env": {
-        "UAIP_UE_EDITOR_PATH": "<absolute path to UnrealEditor.exe>",
-        "UAIP_UPROJECT_PATH":  "<absolute path to your.uproject>"
+        "UAIP_UPROJECT_PATH": "<absolute path to your.uproject>"
       }
     }
   }
 }
 ```
 
-> The installer puts the venv Python in `command` so MCP clients do not need a system-wide Python on `PATH`.
+> `install` does not detect the editor. Unless you use [guest mode](#guest-mode-connections) (`attach_only`), add `"UAIP_UE_EDITOR_PATH": "<absolute path to UnrealEditor.exe>"` to `env`, or set `editor_path` in `config.json`.
 
 Pick your client and follow its dedicated page for the file location and per-client conventions:
 
@@ -164,9 +181,7 @@ Pick your client and follow its dedicated page for the file location and per-cli
 | **Windsurf** | [windsurf.md](clients/windsurf.md) | `~/.codeium/windsurf/mcp_config.json` |
 | **GitHub Copilot (VS Code)** | [copilot.md](clients/copilot.md) | `.vscode/mcp.json` |
 
-Each per-client page has the exact config JSON, the deployment of the AI usage guides under `<bridge-root>/install/guides/`, and the verification step ("ask the AI to run HealthCheck").
-
-Full installer / paths reference: `<bridge-root>/install/SETUP.md` (deployed alongside the bridge).
+Each per-client page has the exact config, how the AI reads the usage guides (the `uaip_read_guide` tool), and the verification step ("ask the AI to run HealthCheck").
 
 ### Enable scenario execution (optional)
 
@@ -355,11 +370,11 @@ Which editor a reload may stop depends on who launched it. The bridge stops only
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `install.ps1` is blocked by execution policy | PowerShell execution policy | Use `install.cmd`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` then re-run |
-| Installer cannot find the UAIP plugin, or finds more than one | Wrong `.uproject` / engine path, the plugin is outside `Plugins`, or several copies exist | Re-run with the correct `-ProjectPath` / `-EnginePath`, or pass `-UAIPPluginDir` with the folder that contains `UnrealAIIntegrationPlatform.uplugin`. Each refusal is listed in [Troubleshooting](troubleshooting.md) |
-| Tool not found in AI client | MCP server not connected | Check the key and the `thin_proxy.py` path in the snippet; restart the client |
+| The executable does not start, or Windows warns about it | The downloaded file carries the Mark of the Web, or Smart App Control blocks the unsigned executable | See [Verify the download](#verify-the-download) and [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it) |
+| `install` cannot find the UAIP plugin, or finds more than one | Wrong `--project`, the plugin is outside `Plugins`, or several copies exist | Re-run with the correct `--project`, or pass `--dest` (exit code 2). Each exit code is listed in [Step 2](#step-2--run-install) and in [Troubleshooting](troubleshooting.md) |
+| Tool not found in AI client | MCP server not connected | Check the key and the `command` path in the snippet; restart the client |
 | Timeout after ~120 s on first command | Editor failed to start | Verify `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH` in the MCP `env` block |
-| Python error on startup | Missing dependencies in venv | Run the installer deployed inside the bridge (`<bridge-root>/install/install.ps1`). This is a repair (1.3.0 and later): it rebuilds the venv and keeps `config.json` settings. It does not update the bridge |
+| `install` / `repair` stops with exit code 4 | A bridge is running from the deploy target | Close the AI client (and any process the message names), then run it again |
 | `PolicyViolation` on a command | Capability not granted, or SafetyPolicy flag off | See [Safety & Capabilities](safety.md) |
 | `CommandNotFound` | Wrong command name | `uaip_list_commands(ProviderPrefix="UAIP.Core")` |
 | Bridge does not start at all (no tools ever become available) | `config.json` exists but cannot be parsed (bad JSON, wrong encoding, over the 1 MiB size limit) — the bridge refuses to start on a config nobody chose rather than silently falling back to defaults, and exits before any MCP tool call is possible | Check your MCP client's **server log**, not the AI's context — the bridge prints the exact path and reason to stderr and exits with code 2 before it can answer any tool call, so there is no `uaip_get_editor_status` response to read this from |

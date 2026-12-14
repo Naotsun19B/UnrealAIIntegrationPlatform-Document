@@ -38,92 +38,111 @@ flowchart LR
 
 ## MCP Bridge
 
-AI クライアントと連携するなら MCP Bridge がおすすめです。`thin_proxy.py` という Python プロキシが AI クライアントと UE Editor の間に立ち、MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換します。AI クライアント ↔ Bridge は MCP の stdio、Bridge ↔ UE Editor はループバック HTTP で通信します。
+AI クライアントと連携するなら MCP Bridge がおすすめです。単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）が AI クライアントと UE Editor の間に立ち、MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換します。AI クライアント ↔ Bridge は MCP の stdio、Bridge ↔ UE Editor はループバック HTTP で通信します。Python などのランタイムは要りません。
 
 5 分で動かす最短ルートは [クイックスタート](quickstart.md) を参照してください。
 
-> MCP Bridge は **プラグイン本体とは別配布** で、ドキュメントリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip` をダウンロードします（Fab のパッケージング規約によりプラグインには同梱しません）。UE バージョン非依存の単一 zip です。
+> MCP Bridge は **プラグイン本体とは別配布** で、Bridge 専用のリリースページから zip をダウンロードします（アドレスは 2.0.0 のリリースと合わせて案内します。Fab のパッケージング規約によりプラグインには同梱しません）。UE バージョン非依存の単一 zip で、中身は実行ファイル・`compatibility.json`・`config.json.example`・`LICENSE`・`THIRD-PARTY-LICENSES.html`・`README.txt` です。
 
 > **UAIP 1.2.0 以降**: Bridge は、ロールトークンの資格情報をリクエストに付ける前に、[instance proof](security.md#instance-proof) 経由でエディタの身元を照合します。新規接続の最初のリクエスト、および再接続・再起動・config reload の後に毎回行われます。これ自体に追加の設定は不要ですが、`config.json` の `uproject_path`（元々どのモードでも無条件で必須。[設定](config.md#mcp-bridge-configjson) 参照）は、Bridge がこの照合用の起動ごとの秘密値ファイルを読む起点でもあります。`role_token` / `role_name` でロールを設定する場合、`uproject_path` は単に存在するだけでなく正しい値である必要があります。
 
 ### 前提条件
 
-- UAIP プラグインがプロジェクトの `Plugins` 配下（またはエンジンの `Engine/Plugins` 配下）に配置されている。インストーラは `UnrealAIIntegrationPlatform.uplugin` というファイルで検出するため、それを含むフォルダの名前は問わない
+- UAIP プラグインがプロジェクトの `Plugins` 配下（またはエンジンの `Engine/Plugins` 配下）に配置されている。`install` は `UnrealAIIntegrationPlatform.uplugin` というファイルで検出するため、それを含むフォルダの名前は問わない
 - UE プロジェクトで **UnrealAIIntegrationPlatform** プラグインが有効になっている
-- Python 3.10 以降がインストールされ `PATH` に通っている
 - 対応 AI クライアントのいずれか（Claude Code・Codex CLI・Claude Desktop・Cursor・Windsurf・GitHub Copilot）
 
-### ステップ 1 — Bridge zip をダウンロードして展開
+### ステップ 1 — Bridge zip をダウンロードして確認
 
-ドキュメントリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip` をダウンロードし、任意の場所（例：`Downloads/UAIPMCPBridge/`）に展開してください。展開先は **インストーラの実行元** であり、最終的なデプロイ先ではありません。
+Bridge のリリースページから zip をダウンロードし、展開する前に確認してください。
 
-> **zip はデプロイ先の外に展開してください。** `Downloads` などのフォルダを使い、プロジェクトやエンジンの `Plugins` フォルダには展開しません。zip のトップフォルダは `UAIPMCPBridge/` なので、`Plugins` に展開するとデプロイ先そのものに置くことになります。詳しくは下の「[デプロイ先の中でインストーラを実行したとき](#デプロイ先の中でインストーラを実行したとき)」を参照してください。
+#### ダウンロードの確認
 
-### ステップ 2 — インストーラを実行
+- **sha256**: リリースページに zip と並べて sha256 を掲載します。`Get-FileHash <archive>.zip -Algorithm SHA256` の結果と比べてください。
+- **Attestations**: zip には、ビルドしたワークフローの実行と結びつける GitHub の artifact attestation が付きます。GitHub CLI で確かめます：
 
-展開したフォルダから `install/install.ps1`（Windows）または `install/install.cmd`（PowerShell 実行ポリシー制限時のラッパー）を実行：
+  ```powershell
+  gh attestation verify <archive>.zip --repo <owner>/<bridge-repository>
+  ```
 
-```powershell
-.\install\install.ps1
-```
+  リポジトリ名はリリースページに書いてあります。
+- **Mark of the Web（MotW）**: ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、zip を展開すると実行ファイルにも引き継がれます。sha256 と attestation を確かめたあと、展開する前に zip のプロパティで **許可する**（Unblock）を選ぶか、実行ファイルに `Unblock-File` を実行してください。
+- **Smart App Control**: 実行ファイルは **コード署名されていない** ため、Windows の Smart App Control が起動を拒否することがあります。Smart App Control は 1 ファイルだけ無効にできず、PC 全体のオン／オフです。止められたときの選択肢は 2 つです。タグ付きのソースから `cargo build --release --locked` で自分でビルドする（自分でビルドしたファイルにはダウンロードの印が付きません）か、Windows セキュリティの「アプリとブラウザー コントロール」→「Smart App Control の設定」でオフにします。オフにすると Windows を再インストールしない限り戻せないので、ご自身で判断してください。`install` / `repair` は、印や Smart App Control を見つけると同じ案内を表示します（印を自動では外しません）。[トラブルシューティング](troubleshooting.md) も参照してください。
 
-引数なしで起動すると **対話形式** になり、プロジェクトプラグインの隣に置くかエンジンプラグインの隣に置くかを尋ね、対応するパスを聞いてきます。
+zip は、プロジェクトやエンジンの `Plugins` フォルダの外（例：`Downloads`）に展開してください。展開先は `install` コマンドの実行元であり、最終的な配置先ではありません。
 
-| 選択 | 入力 | デプロイ先 |
-|---|---|---|
-| `1` プロジェクトインストール | `.uproject` パス | `<Project>/Plugins/UAIPMCPBridge/` |
-| `2` エンジンインストール | エンジンルート | `<Engine>/Engine/Plugins/.../UAIPMCPBridge/` |
+### ステップ 2 — `install` を実行
 
-引数で直接指定すれば対話なしで実行できます：
-
-```powershell
-.\install\install.ps1 -ProjectPath "F:\MyProjects\MyGame\MyGame.uproject"
-.\install\install.ps1 -EnginePath  "F:\Epic Games\UE_5.8"
-```
-
-インストーラは `UnrealAIIntegrationPlatform.uplugin` を `<Project>/Plugins`（プロジェクトインストール）または `<Engine>/Engine/Plugins`（エンジンインストール）から探します。プラグインが別の場所にある場合（例：`AdditionalPluginDirectories` に挙げたディレクトリ配下）や、複数見つかった場合は、そのファイルを直接含むフォルダを指定してください。Bridge はそのフォルダの隣、`<folder>/../UAIPMCPBridge/` にデプロイされます：
+展開したフォルダで：
 
 ```powershell
-.\install\install.ps1 -UAIPPluginDir "F:\MyProjects\MyGame\Plugins\UnrealAIIntegrationPlatform"
+.\uaip-mcp-bridge.exe install --project "F:\MyProjects\MyGame\MyGame.uproject"
 ```
 
-macOS / Linux（および Git Bash）の `install.sh` では代わりに `--uaip-plugin-dir "<folder>"` を使います。
+`install` は `uaip-mcp-bridge.exe` と `compatibility.json` を配置先へ置き、`config.json` を作り（既にあればマージし、既存の値は上書きしません）、MCP クライアント登録用のスニペットを表示します。置き換える・消すものがあるときは、先に計画を表示して `y/N` で確認します。
 
-インストーラの動作：
+| オプション | 意味 |
+|---|---|
+| `--project <.uproject>` | 対象のプロジェクト。省略すると、カレントディレクトリから親へたどって最初に見つかった `.uproject` を使います（同じフォルダに複数あれば決めずに止まります）。どちらも無ければ `--project` を求めて止まります |
+| `--dest <フォルダ>` | 配置先。既定は UAIP プラグインのフォルダの隣の `UAIPMCPBridge/`（プロジェクトの UAIP なら `<Project>/Plugins/UAIPMCPBridge/`、エンジンの UAIP なら `Engine/Plugins/Marketplace/UAIPMCPBridge/`） |
+| `--dry-run` | 計画を表示するだけで、何も変えません |
+| `--yes` | 確認を省きます（スクリプトなど、入力が端末でないときに必要） |
+
+UAIP プラグインが見つからないとき、または同じ階層に複数見つかったときは、止まって `--dest` を求めます。配置先がリンク（ジャンクション・シンボリックリンク）のとき、プラグイン・`Plugins`・プロジェクトのフォルダと重なるとき、Bridge らしく見えないときも、何も消さずに止まります。配置先に書き込めない（`Program Files` の下のエンジンなど）ときは、管理者で実行し直すか、書き込める `--dest` を指定してください（自分で権限を上げることはしません）。
+
+エンジンに入れた UAIP では、配置先と `config.json` を全プロジェクトが共有します。そのため登録のスニペットには必ず `env` の `UAIP_UPROJECT_PATH` が入り、登録ごとにプロジェクトを指定します。
+
+`install` の動作（この順。新しい実行ファイルを先に置き、古いファイルの片付けを最後にするので、どこで失敗しても動く Bridge が残ります）：
 
 | ステップ | アクション |
 |---|---|
-| 1 | UAIP プラグインを探索（`UnrealAIIntegrationPlatform.uplugin` で検出するのでフォルダ名は問わない。`-UAIPPluginDir` を渡したときはそのフォルダ）し、デプロイ先を解決 |
-| 2 | Bridge ファイルを `<UAIP-parent>/UAIPMCPBridge/` にコピー |
-| 3 | Python 3.10+ の存在を確認 |
-| 4 | `<bridge-root>/.venv/` に Python 仮想環境を作成 |
-| 5 | venv 内で `pip install -r requirements.txt` |
-| 6 | デフォルトの `<bridge-root>/config.json` を生成 |
-| 7 | 検出済みパスを埋めた MCP クライアント登録スニペットを表示 |
+| 1 | 配置先の Bridge が起動中なら、何も変えずに止める（PID を表示し、先に AI クライアントを閉じるよう案内）。確かめられないプロセスがあるときも止める |
+| 2 | 新しい実行ファイルを置く（古いものは別名へ退避し、失敗したら戻す） |
+| 3 | 置いた実行ファイルを `version` で起動して自己確認する |
+| 4 | `config.json` を作成またはマージ。壊れている（0 バイト・JSON として解析できない・1 MiB 超）ときは `config.json.broken.<時刻>` へ退避して作り直す |
+| 5 | 1.x の Bridge のファイル（`thin_proxy.py`・`.venv`・旧インストーラなど）を片付ける。消すのは 1.x の配布物に含まれていた既知のファイルだけで、計画を表示してから消す。それ以外のファイルは残す |
+| 6 | 古い `~/.claude/uaip/guides/` などの写しについて案内する（「[1.x の Bridge からの移行](#1x-の-bridge-からの移行)」） |
+| 7 | MotW と Smart App Control に当たるときは、その案内を表示する |
 
-完了後、Bridge は `<UAIP-parent>/UAIPMCPBridge/`（`UnrealAIIntegrationPlatform/` と同階層）に配置され、venv Python は `<bridge-root>/.venv/Scripts/python.exe`（Windows）または `<bridge-root>/.venv/bin/python`（macOS / Linux）に作成されます。
+#### 更新と修復
 
-インストーラが「The deployment was refused (exit N)」と表示してデプロイを拒否した場合、何も削除されていません。終了コードごとの対処は [トラブルシューティング](troubleshooting.md) を参照してください。
+`repair` は既にある配置先に対して実行します（無ければ `install` を案内して止まります）。新しいリリースへ移るときは、新しい zip を展開して、その実行ファイルで実行します：
 
-#### デプロイ先の中でインストーラを実行したとき
+```powershell
+.\uaip-mcp-bridge.exe repair --project "F:\MyProjects\MyGame\MyGame.uproject"
+```
 
-どこのインストーラを実行するかで、結果が更新になるか修復になるかが分かれます：
+先に AI クライアントを閉じてください。配置先の Bridge が動いている間は `repair` が止まり、プロセスを表示します。配置先の実行ファイル自身から `repair` を実行したときは、実行ファイルの入れ替えを飛ばし、`config.json` の修復と片付けだけを行います。`version` は実行ファイルの版・ビルドのコミット・埋め込みの `compatibility.json`・配置先の写しとの食い違いを表示します：
 
-| 実行するもの | 結果 |
+```powershell
+.\uaip-mcp-bridge.exe version
+```
+
+`install` / `repair` / `version` の終了コード：
+
+| コード | 意味 |
 |---|---|
-| **新しく展開した zip の、デプロイ先の外**にあるインストーラ | デプロイ、つまり**更新**。Bridge のファイルがその zip のものに置き換わる |
-| すでに**デプロイ済み**の `<bridge-root>/install/` にあるインストーラ（1.3.0 以降） | **修復**。「Repair mode: ...」と表示し、デプロイ済みのファイルは残して `.venv/` と `config.json` だけを作り直す（既存の設定は残る）。Bridge は更新されない |
-| `Plugins` の中に展開した zip のインストーラで、パッケージとデプロイ先が互いを含んでいる場合 | 拒否される（終了コード 15）。zip をデプロイ先の外に展開し直し、そこから実行する |
+| `0` | 成功（`--dry-run` で計画を表示しただけの場合を含む） |
+| `1` | 予期しない失敗 |
+| `2` | 引数・前提の不足：`.uproject` が決まらない・複数ある、UAIP プラグインが無い、修復する配置先が無い、配置先が安全でない、書き込めない |
+| `3` | 確認が得られない：入力が端末でなく `--yes` も無い、または N と答えた |
+| `4` | Bridge が起動中、または Bridge かもしれないプロセスを除外できない |
+| `5` | 途中で失敗：実行ファイルを置けない・起動しない（古いものを戻す）、または片付けの途中で止まった。報告に消したものと残ったものが出る |
 
-新しいリリースに移るときは、必ず新しい zip をデプロイ先の外に展開し、そのインストーラを実行してください。デプロイ済みの Bridge の上に新しい zip を展開しないでください。古いリリースのファイルが残り、venv も作り直されません。
+#### 1.x の Bridge からの移行
 
-> **1.2.0 のインストーラの注意**：この保護がありません。デプロイ先の中から実行すると自分自身のファイルを削除します。1.2.0 のインストーラは必ず外から実行してください。
+`install` / `repair` は 1.x の配置をその場で置き換えます。新しい実行ファイルを置いて起動を確かめたあとに、1.x のファイルを消します。そのうえで：
 
-> **既存インストールを手動で更新する場合の注意**：ステップ 6（新しく追加された `config.json` キーの補完と、旧インストーラが残した値の新既定値への移行）はインストーラスクリプト経由でのみ実行されます。`install.ps1` / `install.sh` を再実行せず、新しいファイルを既存のデプロイ先へ手動でコピーして更新した場合、`config.json` はそのまま手つかずになります — 新規キーは追加されず、移行も走りません。`config.json` を最新の状態にするには、新しいリリースの zip をデプロイ先の外に展開してそのインストーラを実行する（上の「[ステップ 2](#ステップ-2--インストーラを実行)」を参照）か、`config.json.example` と手動で見比べてください。Bridge の中にデプロイ済みのインストーラを再実行するのは更新ではなく修復です。デプロイ済みのファイルと `config.json` の設定は残ります。
+1. MCP クライアントの登録を直してください。1.x のスニペット（`command` に Python、`args` にスクリプトのパス）は動かなくなります。`install` が表示したスニペット（ステップ 4）を使います。`args` は無くなります。`env` の `UAIP_UE_EDITOR_PATH` は残してください。
+2. AI 利用ガイドは配置されなくなりました。ガイドはプラグインに同梱され、Bridge が `uaip_read_guide` ツールで返します。`~/.claude/uaip/guides/` などの既存の写しは（手を入れている可能性があるので）消しませんが、更新もされません。AI への指示（`CLAUDE.md` など）がそれらのファイルを参照しているなら、「ガイドは `uaip_read_guide` で読む」へ書き換えてください。
+3. `check-guides` は廃止され、シェルのインストーラ（`install.ps1`・`install.sh`・`install.cmd`）は配布しません。
+4. `allow_reload_bridge_code` は受け取って無視します（`uaip_get_editor_status` で知らせます）。`install` / `repair` は `config.json` から取り除きます。
+
+違いの全体は [2.0.0 で変わること](upcoming-2.0.md) を参照してください。
 
 ### ステップ 3 — MCP サーバーキーを決定
 
-サーバーキーは AI クライアント設定内で本 Bridge インスタンスを識別するための名前です。インストーラが既定値を選んで表示するので、別の値が必要な場合のみ参照してください。
+サーバーキーは AI クライアント設定内で本 Bridge インスタンスを識別するための名前です。`install` が既定値を表示するので、別の値が必要な場合のみ参照してください。
 
 | プラグイン配置 | キー形式 | 例 |
 |---|---|---|
@@ -134,24 +153,22 @@ AI クライアント上での表示にしか影響しないので、ユニー�
 
 ### ステップ 4 — AI クライアントに MCP サーバーを登録
 
-インストーラが venv Python のパスと自動検出した `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH` を含む JSON スニペットを表示します。それをそのままクライアントの設定ファイルに貼り付けてください。
+`install` が実行ファイルのパスと `UAIP_UPROJECT_PATH` を含む JSON スニペットを表示します。それをそのままクライアントの設定ファイルに貼り付けてください。
 
 ```json
 {
   "mcpServers": {
     "<key>": {
-      "command": "<bridge-root>/.venv/Scripts/python.exe",
-      "args":    ["<bridge-root>/thin_proxy.py"],
+      "command": "<bridge-root>/uaip-mcp-bridge.exe",
       "env": {
-        "UAIP_UE_EDITOR_PATH": "<UnrealEditor.exe の絶対パス>",
-        "UAIP_UPROJECT_PATH":  "<your.uproject の絶対パス>"
+        "UAIP_UPROJECT_PATH": "<your.uproject の絶対パス>"
       }
     }
   }
 }
 ```
 
-> インストーラは venv の Python を `command` に指定するため、MCP クライアント側に system-wide Python が `PATH` に通っている必要はありません。
+> `install` はエディタを検出しません。ゲストモード（`attach_only`。[ゲストモードの接続](#ゲストモード接続)）を使わないときは、`env` に `"UAIP_UE_EDITOR_PATH": "<UnrealEditor.exe の絶対パス>"` を足すか、`config.json` の `editor_path` を設定してください。
 
 使用するクライアントを選び、対応ページで設定ファイルの場所とクライアント固有の流儀を確認してください：
 
@@ -164,9 +181,7 @@ AI クライアント上での表示にしか影響しないので、ユニー�
 | **Windsurf** | [windsurf.md](clients/windsurf.md) | `~/.codeium/windsurf/mcp_config.json` |
 | **GitHub Copilot（VS Code）** | [copilot.md](clients/copilot.md) | `.vscode/mcp.json` |
 
-各クライアント別ページには、設定 JSON のサンプル、AI 利用ガイド（`<bridge-root>/install/guides/`）の配置方法、動作確認の手順（「AI に HealthCheck を実行させる」）がそろっています。
-
-インストーラとパスの詳細リファレンス：Bridge と一緒にデプロイされる `<bridge-root>/install/SETUP.md`。
+各クライアント別ページには、設定のサンプル、AI が利用ガイドを読む方法（`uaip_read_guide` ツール）、動作確認の手順（「AI に HealthCheck を実行させる」）がそろっています。
 
 ### シナリオ実行を有効化（オプション）
 
@@ -355,11 +370,11 @@ uaip_reload_config(EditorPath="F:\\Epic Games\\UE_5.9\\Engine\\Binaries\\Win64\\
 
 | 症状 | 原因 | 対処 |
 |---|---|---|
-| `install.ps1` が実行ポリシーでブロック | PowerShell 実行ポリシー | `install.cmd` を使うか、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行して再試行 |
-| インストーラが UAIP プラグインを見つけられない、または複数見つける | `.uproject` / エンジンパスが誤り、プラグインが `Plugins` の外にある、コピーが複数ある | 正しい `-ProjectPath` / `-EnginePath` を指定して再実行するか、`UnrealAIIntegrationPlatform.uplugin` を含むフォルダを `-UAIPPluginDir` で指定。拒否ごとの対処は [トラブルシューティング](troubleshooting.md) にあります |
-| AI クライアントでツールが見つからない | MCP サーバ未接続 | スニペット内のキーと `thin_proxy.py` のパスを確認し、クライアントを再起動 |
+| 実行ファイルが起動しない、または Windows が警告する | ダウンロードした印（MotW）が付いている、または Smart App Control が署名のない実行ファイルを止めている | [ダウンロードの確認](#ダウンロードの確認)と[トラブルシューティング](troubleshooting.md)を参照 |
+| `install` が UAIP プラグインを見つけられない、または複数見つける | `--project` が誤り、プラグインが `Plugins` の外にある、コピーが複数ある | 正しい `--project` を指定して再実行するか、`--dest` を指定（終了コード 2）。終了コードは[ステップ 2](#ステップ-2--install-を実行)と[トラブルシューティング](troubleshooting.md)にあります |
+| AI クライアントでツールが見つからない | MCP サーバ未接続 | スニペット内のキーと `command` のパスを確認し、クライアントを再起動 |
 | 初回コマンドで 120 秒タイムアウト | エディタ起動失敗 | MCP `env` の `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH` を確認 |
-| Python 起動エラー | venv 内の依存不足 | Bridge の中にデプロイ済みのインストーラ（`<bridge-root>/install/install.ps1`）を実行する。これは修復（1.3.0 以降）で、venv を作り直し、`config.json` の設定は残す。Bridge は更新されない |
+| `install` / `repair` が終了コード 4 で止まる | 配置先の Bridge が起動している | AI クライアント（とメッセージが挙げたプロセス）を閉じてから、再実行 |
 | `PolicyViolation` が返る | Capability 未付与 / SafetyPolicy フラグ OFF | [Safety & Capabilities](safety.md) を参照 |
 | `CommandNotFound` | コマンド名の間違い | `uaip_list_commands(ProviderPrefix="UAIP.Core")` で確認 |
 | Bridge がそもそも起動しない（ツールが一つも使えるようにならない） | `config.json` は存在するが解析できない（JSON が壊れている・エンコーディングが不正・1 MiB のサイズ上限超過）— 誰も選んでいない既定値へ黙ってフォールバックする代わりに、Bridge は起動そのものを拒否し、どの MCP ツール呼び出しも可能になる前に終了する | AI のコンテキストではなく **MCP クライアントのサーバーログ** を確認する — Bridge は正確なパスと理由を stderr に出力して終了コード 2 で終了する。ツール呼び出しに一度も応答しないため `uaip_get_editor_status` でこれを読み取ることはできない |

@@ -16,17 +16,14 @@
 
 ## Configuration
 
-Adapt the installer's snippet to Copilot's `servers` shape (add `type: "stdio"`, rename `mcpServers` → `servers`):
+Adapt the snippet `install` printed to Copilot's `servers` shape (add `type: "stdio"`, rename `mcpServers` → `servers`):
 
 ```json
 {
   "servers": {
     "uaip-MyGame": {
       "type": "stdio",
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -40,22 +37,15 @@ Adapt the installer's snippet to Copilot's `servers` shape (add `type: "stdio"`,
 
 - Replace `uaip-MyGame` with your own server key
 - Use absolute paths with forward slashes
-- `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 After saving, VS Code prompts to start the MCP server. Approve it, or run **Command Palette → MCP: Restart Server**.
 
 ---
 
-## AI usage guides (`.github/copilot-instructions.md`)
+## AI usage guides
 
-Copilot reads `.github/copilot-instructions.md` for repo-wide custom instructions. Append a summary of the UAIP guides:
-
-```powershell
-mkdir -Force .github
-Get-Content Plugins/UAIPMCPBridge/install/guides/usage.md | Add-Content .github/copilot-instructions.md
-```
-
-Copilot has a smaller context budget than the other clients for custom instructions — paste only `usage.md` plus the most relevant guide for your workflow (e.g., `scenario.md` if you use scenarios heavily). Don't dump all guides at once.
+The usage guides ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool: the AI reads the index (`Name: "index"`) and then only the guide a task needs. The bridge's own instructions already tell the AI to do this, so there is nothing to copy or paste into `.github/copilot-instructions.md`. Copies of the guides made for an earlier bridge (`Plugins/UAIPMCPBridge/install/guides/`, `usage.md`, `.cursor/uaip/guides/` and so on) are no longer updated by anything, and `check-guides` no longer exists; delete them, and remove any instruction that points at them.
 
 ---
 
@@ -73,7 +63,7 @@ Copilot has a smaller context budget than the other clients for custom instructi
 | Symptom | Fix |
 |---|---|
 | MCP commands not in Command Palette | VS Code version too old. Update to 1.99+ |
-| `MCP: List Servers` shows the server as Failed | Click the server name → **View Logs**. Common: `mcp` package not installed in the chosen Python |
+| `MCP: List Servers` shows the server as Failed | Click the server name → **View Logs**. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | Copilot ignores the UAIP context | `.github/copilot-instructions.md` not loaded. Check **GitHub Copilot Chat: Use Instruction Files** is enabled |
 | Tool calls don't get suggested | Phrase requests more concretely: "Use the UAIP HealthCheck tool" rather than "check UAIP" |
 

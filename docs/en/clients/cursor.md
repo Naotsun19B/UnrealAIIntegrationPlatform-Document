@@ -19,16 +19,13 @@ Project-scope is recommended so multiple UE projects don't collide.
 
 ## Configuration
 
-Paste the snippet the installer printed:
+Paste the snippet `install` printed:
 
 ```json
 {
   "mcpServers": {
     "uaip-MyGame": {
-      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/.venv/Scripts/python.exe",
-      "args": [
-        "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/thin_proxy.py"
-      ],
+      "command": "E:/MyProjects/MyGame/Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe",
       "env": {
         "UAIP_UE_EDITOR_PATH": "E:/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe",
         "UAIP_UPROJECT_PATH":  "E:/MyProjects/MyGame/MyGame.uproject"
@@ -40,7 +37,7 @@ Paste the snippet the installer printed:
 
 - Replace `uaip-MyGame` with your own server key
 - Use **absolute paths with forward slashes** in JSON
-- `command` points at the venv Python the installer created, so a system-wide Python on `PATH` is not required
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
 
 After saving, **Cursor → Settings → Cursor Settings → Features → MCP** should list `uaip-MyGame`. Click the refresh icon or restart Cursor if it doesn't appear.
 
@@ -48,38 +45,7 @@ After saving, **Cursor → Settings → Cursor Settings → Features → MCP** s
 
 ## AI usage guides
 
-Copy the guide files, unchanged, to `.cursor/uaip/guides/` — **not** into `.cursor/rules/`:
-
-```powershell
-mkdir -Force .cursor/uaip/guides
-cp Plugins/UAIPMCPBridge/install/guides/*.md .cursor/uaip/guides/
-```
-
-Then create a single rule, `.cursor/rules/uaip.mdc`, that points at them:
-
-```markdown
----
-description: UAIP — driving and observing the Unreal Editor through the uaip_* MCP tools
-alwaysApply: true
----
-The UAIP usage guides are in `.cursor/uaip/guides/` at the project root.
-Before the first uaip_* tool call in a conversation, read `.cursor/uaip/guides/index.md`,
-then open only the guides it points to for the task at hand. Do not read every guide.
-```
-
-Why not `.cursor/rules/`: a rule with `alwaysApply: true` is included in every chat, so turning every guide into a rule puts the whole guide set — over 150k characters — into every conversation. This pointer costs a few lines, and the guides are read only when a task needs them. Write the path as plain text: an `@file` reference inside a rule inlines the referenced file.
-
-After upgrading the bridge, check the copy with `python Plugins/UAIPMCPBridge/install/check_guides.py --deployed .cursor/uaip/guides` (add `--apply` to update it).
-
-### Upgrading from the old layout
-
-Earlier versions of this page had you copy every guide into `.cursor/rules/` as a `.mdc` file. Remove those before adding `uaip.mdc`:
-
-```powershell
-Get-ChildItem Plugins/UAIPMCPBridge/install/guides/*.md | ForEach-Object {
-    Remove-Item -ErrorAction SilentlyContinue ".cursor/rules/$($_.BaseName).mdc"
-}
-```
+The usage guides ship inside the plugin, and the bridge serves them through the `uaip_read_guide` tool: the AI reads the index (`Name: "index"`) and then only the guide a task needs. The bridge's own instructions already tell the AI to do this, so there is nothing to copy or paste into a rule. Copies of the guides made for an earlier bridge (`Plugins/UAIPMCPBridge/install/guides/`, `usage.md`, `.cursor/uaip/guides/` and so on) are no longer updated by anything, and `check-guides` no longer exists; delete them, and remove any instruction that points at them.
 
 ---
 
@@ -97,7 +63,7 @@ Get-ChildItem Plugins/UAIPMCPBridge/install/guides/*.md | ForEach-Object {
 | Symptom | Fix |
 |---|---|
 | Server doesn't appear in Settings → MCP | JSON syntax error or wrong path. Validate JSON, restart Cursor |
-| Server appears but "Failed to start" | Click the server name to see stderr. Common: wrong Python path or missing `mcp` package |
+| Server appears but "Failed to start" | Click the server name to see stderr. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | Tool calls succeed but the AI ignores the guides | `.cursor/rules/uaip.mdc` is missing, lacks the `.mdc` extension, or lacks `alwaysApply: true`. Fix it and restart |
 | Editor doesn't launch on first call | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` in the `env` block |
 
