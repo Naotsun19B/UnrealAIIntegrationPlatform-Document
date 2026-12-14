@@ -727,6 +727,21 @@
 - **2.0.0:** 504 です（「ErrorCode と拒否」を参照）。
 - **移行:** 自分のスクリプトが `Timeout` を HTTP ステータスで判定しているなら、代わりに `ErrorCode` で判定してください。
 
+### ⚠️ 破壊的変更: Bridge は単一の実行ファイルになり、登録のしかたが変わります
+- **現在:** Bridge は Python プログラム（`thin_proxy.py` と `.venv`）です。インストーラは、venv の Python と `thin_proxy.py` を `args` に書いた登録スニペットを表示します。
+- **2.0.0:** Bridge は単一の実行ファイル `uaip-mcp-bridge.exe` になり、Python は不要になります。実行ファイル自身を `command` に登録し、`args` は書きません。シェルのインストーラの代わりに、実行ファイルの `install` と `repair` を使います。
+- **移行:** 2.0.0 へ移ったら `uaip-mcp-bridge.exe install` を実行し、表示されたスニペットを AI クライアントへ登録し直してください。Python のファイルは削除されるので、古い登録は動かなくなります。起動中のエディタへ接続するだけの使い方でなければ、`UAIP_UE_EDITOR_PATH`（または `config.json` の `editor_path`）は `install` の後も自分で足す必要があります。
+
+### 利用ガイドは配置されなくなり、AI は `uaip_read_guide` で読みます
+- **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へ写し、AI クライアントに読み込ませます。
+- **2.0.0:** ガイドはプラグインに同梱され、Bridge が `uaip_read_guide` ツールで返します。`check-guides`・`install.ps1`・`install.sh`・`install.cmd` は無くなり、ガイドを配置するものもありません。
+- **移行:** AI クライアントの指示から、古い写しを読み込む行（例えば `~/.claude/CLAUDE.md` の `@uaip/guides/index.md`）を消し、写しを削除してください。AI には、最初に `uaip_read_guide` を `Name: "index"` で呼ぶよう伝えてください。
+
+### `allow_reload_bridge_code` は無視され、Bridge の入手先が変わります
+- **現在:** `allow_reload_bridge_code` で、Bridge が自分の Python コードを再読み込みできます。Bridge はドキュメントリポジトリの Releases にある zip です。
+- **2.0.0:** この設定は受け付けたうえで無視します（無視したことは起動時と、`uaip_get_editor_status` の `Result.IgnoredSettings` に出ます）。実行ファイルを差し替えたことは `uaip_reload_config` と `uaip_get_editor_status` が知らせ、AI クライアントを再起動すると反映されます。Bridge は sha256 と GitHub の attestation を付けたリリースアーカイブで配布します。署名していない実行ファイルは Windows に止められることがあります（Mark of the Web・Smart App Control）。[トラブルシューティング](troubleshooting.md) を参照してください。ダウンロード先は 2.0.0 のリリースと同時に案内します。
+- **移行:** `config.json` から `allow_reload_bridge_code` を消し（`install` / `repair` に消させてもかまいません）、2.0.0 の Bridge は新しい入手先から取ってください。
+
 ## 1.3.0 の告知からの変更
 
 1.3.0 の changelog には、このページが今は違う形で述べている告知があります。各項目は、1.3.0 の changelog が何と言っていたかと、今は何が正しいかを書きます。changelog の項目には、ここを指す注記が付いています。1.3.0 の告知は [UAIP Plugin 1.3.0](changelog.md#uaip-plugin-130--2026-11-26) にあります。
@@ -754,3 +769,4 @@
 - 2026-11-27: changelog の [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を書き直しました。例外が 2 つになりました。Epic 社がエンジン API を削除したときのコマンドの削除と、前もって告知した `Experimental` のコマンドの削除です。
 - 2026-11-27: `DragGraphNode`・`ConnectGraphPins` と、1 つのファミリーのジョブのコマンドが 2.0.0 でどう残るかを決めました。1.x の形のままで、置き換えのコマンドがそろったときに非推奨になります。`UAIP.Core.WaitForJob` と、シナリオの `ArtifactIds` から `Artifacts` への変更を足しました。
 - 2026-12-14: コマンドの期限切れについて詳しく足しました。期限切れで成功ではなく失敗になるコマンド、断る範囲、置き換わるキー、object になる `Result`、シナリオの再試行、`CompileNiagaraSystem` の実時間です。
+- 2026-12-14: MCP Bridge の単一実行ファイル化、ガイド配置の廃止、Bridge の入手先の変更を追加しました。

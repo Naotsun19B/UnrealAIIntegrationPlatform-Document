@@ -729,6 +729,21 @@ Everything here already works in 1.3.0.
 - **2.0.0:** It is 504 (see "ErrorCode and refusals").
 - **Migrate:** If your own script decides `Timeout` from the HTTP status, decide it from `ErrorCode` instead.
 
+### ⚠️ Breaking: the bridge becomes one executable, and the way you register it changes
+- **Now:** The bridge is a Python program (`thin_proxy.py` with a `.venv`). The installer prints a registration snippet that starts it with the venv's Python and `thin_proxy.py` in `args`.
+- **2.0.0:** The bridge is a single executable, `uaip-mcp-bridge.exe`, and Python is no longer needed. You register the executable itself as `command`, with no `args`. `install` and `repair` of the executable replace the shell installers.
+- **Migrate:** After moving to 2.0.0, run `uaip-mcp-bridge.exe install` and register the snippet it prints in your AI client again. The old registration stops working because the Python files are removed. `install` still needs `UAIP_UE_EDITOR_PATH` (or `editor_path` in `config.json`) unless you attach to a running editor.
+
+### The usage guides are no longer deployed; the AI reads them through `uaip_read_guide`
+- **Now:** The installer and `check-guides` copy the usage guides into `~/.claude/` (or another place) for the AI client to load.
+- **2.0.0:** The guides ship inside the plugin and the bridge serves them through the `uaip_read_guide` tool. `check-guides`, `install.ps1`, `install.sh` and `install.cmd` are gone, and nothing deploys guides.
+- **Migrate:** Remove the lines of your AI client's instructions that load the old copies (for example `@uaip/guides/index.md` in `~/.claude/CLAUDE.md`) and delete the copies. Tell the AI to call `uaip_read_guide` with `Name: "index"` first.
+
+### `allow_reload_bridge_code` is ignored, and the bridge is downloaded from a different place
+- **Now:** `allow_reload_bridge_code` lets the bridge reload its own Python code. The bridge is a zip in the Releases of the documentation repository.
+- **2.0.0:** The setting is accepted and ignored (the ignore is shown at start and in `Result.IgnoredSettings` of `uaip_get_editor_status`). A replaced executable is reported by `uaip_reload_config` and `uaip_get_editor_status`, and takes effect after you restart the AI client. The bridge is distributed as a release archive with a sha256 and a GitHub attestation. Windows may block the unsigned executable (Mark of the Web, Smart App Control); see [Troubleshooting](troubleshooting.md). The download address is announced with the 2.0.0 release.
+- **Migrate:** Remove `allow_reload_bridge_code` from your `config.json` (or let `install` / `repair` remove it), and take the 2.0.0 bridge from the new address.
+
 ## Changed since the 1.3.0 notice
 
 The 1.3.0 changelog gave notices that this page now states differently. Each item says what the 1.3.0 changelog said and what is true now. The changelog entries carry a note that points here. The 1.3.0 notices are under [UAIP Plugin 1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -756,3 +771,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: The [Deprecation policy](changelog.md#deprecation-policy-rarely-removed) of the changelog was rewritten. It now has two exceptions: removing a command when Epic removes an engine API, and removing an `Experimental` command that was announced beforehand.
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
 - 2026-12-14: The deadline of a command was added in more detail: the commands that fail instead of succeeding when they run out of time, the ranges that are refused, the replaced keys, a `Result` that is an object, the scenario retry, and the wall clock of `CompileNiagaraSystem`.
+- 2026-12-14: Added the change of the MCP Bridge to a single executable, the end of guide deployment, and the change of where the bridge is downloaded.
