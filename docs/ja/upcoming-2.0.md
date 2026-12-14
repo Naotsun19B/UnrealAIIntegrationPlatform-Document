@@ -730,7 +730,17 @@
 ### ⚠️ 破壊的変更: Bridge は単一の実行ファイルになり、登録のしかたが変わります
 - **現在:** Bridge は Python プログラム（`thin_proxy.py` と `.venv`）です。インストーラは、venv の Python と `thin_proxy.py` を `args` に書いた登録スニペットを表示します。
 - **2.0.0:** Bridge は単一の実行ファイル `uaip-mcp-bridge.exe` になり、Python は不要になります。実行ファイル自身を `command` に登録し、`args` は書きません。シェルのインストーラの代わりに、実行ファイルの `install` と `repair` を使います。
-- **移行:** 2.0.0 へ移ったら `uaip-mcp-bridge.exe install` を実行し、表示されたスニペットを AI クライアントへ登録し直してください。Python のファイルは削除されるので、古い登録は動かなくなります。起動中のエディタへ接続するだけの使い方でなければ、`UAIP_UE_EDITOR_PATH`（または `config.json` の `editor_path`）は `install` の後も自分で足す必要があります。
+- **移行:** 2.0.0 へ移ったら `uaip-mcp-bridge.exe install` を実行し、表示されたスニペットを AI クライアントへ登録し直してください。Python のファイルは削除されるので、古い登録は動かなくなります。`install` は `.uproject` の `EngineAssociation` を読み、レジストリと既定のインストール先からそのエンジンの `UnrealEditor.exe` を探し、`config.json` の `editor_path` がまだ空のときだけパスを書きます。エンジンが見つからなくても `install` は成功し、`editor_path`（または `UAIP_UE_EDITOR_PATH`）を自分で設定するよう案内します。
+
+### ⚠️ 破壊的変更: 起動引数を理由に拒否された `uaip_reload_config` は `PolicyViolation` を返します
+- **現在:** `uaip_reload_config` が、審査で許されない追加の起動引数（`EditorExtraArgs`）を断るときは `InvalidParams` を返します。
+- **2.0.0:** `PolicyViolation` を返し、`Result.DeclineReason` に拒否の区分を入れます。引数の値は出しません。`.bat` / `.cmd` 経由でエディタを起動するときに、`cmd` のメタ文字で要素が割れる引数も同じ扱いで、`DeclineReason: CmdMetacharacter` になります。`allow_reload_*` が許さない変更を含む reload は、今と同じく `PolicyViolation` です。
+- **移行:** 拒否された reload の `ErrorCode` で分岐しているクライアントは、起動引数の拒否に `PolicyViolation` を受け付けてください。
+
+### エディタの起動中の reload は断られます
+- **現在:** Bridge がエディタを起動中または再起動中に届いた `uaip_reload_config` は、そのことを理由には断られません。
+- **2.0.0:** Bridge は何も変えずに断り、`LastReloadError` にも記録しません。起動や再起動が進行中なら `TooManyRequests` と `Result.DeclineReason: EditorLaunchInProgress` で、終わってからやり直します。起動の待ちが時間切れになってもエディタが未検証のままなら `NotAllowed` と `Result.DeclineReason: EditorLaunchUnverified` で、エディタが応答するのを待つか閉じてからやり直します。
+- **移行:** エディタを起動するツール呼び出しの直後に `uaip_reload_config` を呼ぶクライアントは、`TooManyRequests` でやり直してください。
 
 ### 利用ガイドは配置されなくなり、AI は `uaip_read_guide` で読みます
 - **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へ写し、AI クライアントに読み込ませます。
@@ -770,3 +780,4 @@
 - 2026-11-27: `DragGraphNode`・`ConnectGraphPins` と、1 つのファミリーのジョブのコマンドが 2.0.0 でどう残るかを決めました。1.x の形のままで、置き換えのコマンドがそろったときに非推奨になります。`UAIP.Core.WaitForJob` と、シナリオの `ArtifactIds` から `Artifacts` への変更を足しました。
 - 2026-12-14: コマンドの期限切れについて詳しく足しました。期限切れで成功ではなく失敗になるコマンド、断る範囲、置き換わるキー、object になる `Result`、シナリオの再試行、`CompileNiagaraSystem` の実時間です。
 - 2026-12-14: MCP Bridge の単一実行ファイル化、ガイド配置の廃止、Bridge の入手先の変更を追加しました。
+- 2026-12-14: 起動引数の拒否が返す `PolicyViolation`、エディタの起動中の reload の拒否、`install` による `editor_path` の扱いを追加しました。

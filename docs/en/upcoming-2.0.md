@@ -732,7 +732,17 @@ Everything here already works in 1.3.0.
 ### ⚠️ Breaking: the bridge becomes one executable, and the way you register it changes
 - **Now:** The bridge is a Python program (`thin_proxy.py` with a `.venv`). The installer prints a registration snippet that starts it with the venv's Python and `thin_proxy.py` in `args`.
 - **2.0.0:** The bridge is a single executable, `uaip-mcp-bridge.exe`, and Python is no longer needed. You register the executable itself as `command`, with no `args`. `install` and `repair` of the executable replace the shell installers.
-- **Migrate:** After moving to 2.0.0, run `uaip-mcp-bridge.exe install` and register the snippet it prints in your AI client again. The old registration stops working because the Python files are removed. `install` still needs `UAIP_UE_EDITOR_PATH` (or `editor_path` in `config.json`) unless you attach to a running editor.
+- **Migrate:** After moving to 2.0.0, run `uaip-mcp-bridge.exe install` and register the snippet it prints in your AI client again. The old registration stops working because the Python files are removed. `install` reads `EngineAssociation` from your `.uproject`, looks for that engine's `UnrealEditor.exe` in the registry and the default install folder, and writes the path to `editor_path` in `config.json` only when it is still empty. If it finds no engine, `install` still succeeds and tells you to set `editor_path` (or `UAIP_UE_EDITOR_PATH`) yourself.
+
+### ⚠️ Breaking: a refused `uaip_reload_config` because of the launch arguments returns `PolicyViolation`
+- **Now:** When `uaip_reload_config` refuses the extra launch arguments (`EditorExtraArgs`) that the screening does not allow, it returns `InvalidParams`.
+- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument is never shown. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file is refused the same way, with `DeclineReason: CmdMetacharacter`. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now.
+- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument refusals.
+
+### A reload while the editor is starting is refused
+- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason.
+- **2.0.0:** The bridge refuses it, changing nothing, and records nothing in `LastReloadError`. While the launch or restart is in progress, the answer is `TooManyRequests` with `Result.DeclineReason: EditorLaunchInProgress`; try again after it finishes. When the wait for the launch has run out and the editor is still not verified, the answer is `NotAllowed` with `Result.DeclineReason: EditorLaunchUnverified`; wait for the editor to answer, or close it, then try again.
+- **Migrate:** If your client calls `uaip_reload_config` right after a tool call that starts the editor, retry on `TooManyRequests`.
 
 ### The usage guides are no longer deployed; the AI reads them through `uaip_read_guide`
 - **Now:** The installer and `check-guides` copy the usage guides into `~/.claude/` (or another place) for the AI client to load.
@@ -772,3 +782,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
 - 2026-12-14: The deadline of a command was added in more detail: the commands that fail instead of succeeding when they run out of time, the ranges that are refused, the replaced keys, a `Result` that is an object, the scenario retry, and the wall clock of `CompileNiagaraSystem`.
 - 2026-12-14: Added the change of the MCP Bridge to a single executable, the end of guide deployment, and the change of where the bridge is downloaded.
+- 2026-12-14: Added the `PolicyViolation` code for refused launch arguments, the refusal of a reload while the editor is starting, and what `install` now does about `editor_path`.
