@@ -37,7 +37,7 @@ Claude Desktop はスタンドアロンのデスクトップチャットアプ�
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは **絶対パスを、フォワードスラッシュ区切りで** JSON に書いてください
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 保存できたら、システムトレイから **Claude Desktop を完全に終了** したうえで再起動してください。
 

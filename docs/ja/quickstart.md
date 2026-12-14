@@ -74,7 +74,7 @@ cd <展開したフォルダ>
 
 設定を反映するため、AI クライアントを再起動してください。
 
-> **ヒント**：`install` はプロジェクトのパスを埋めたスニペットを表示します。`UAIP_UE_EDITOR_PATH` は `install` が検出しないので自分で足してください。
+> **ヒント**：`install` はプロジェクトのパスを埋めたスニペットを表示します。`install` はプロジェクトの `EngineAssociation` から探したエディタを `config.json` の `editor_path` に書きます。上の `UAIP_UE_EDITOR_PATH` の行は省けます（`config.json` より優先されます）。`install` がエディタを見つけられなかったと表示したときは、この行を残すか `editor_path` を設定してください。
 
 ---
 

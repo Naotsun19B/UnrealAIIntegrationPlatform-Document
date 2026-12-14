@@ -74,7 +74,7 @@ Paste the snippet `install` printed into your AI client's MCP config file. The e
 
 Restart your AI client so it picks up the new server.
 
-> **Tip**: `install` fills in the project path. Add `UAIP_UE_EDITOR_PATH` yourself; `install` does not detect the editor.
+> **Tip**: `install` fills in the project path in the snippet and writes the editor it finds from the project's `EngineAssociation` to `editor_path` in `config.json`. The `UAIP_UE_EDITOR_PATH` line above is then optional (it overrides `config.json`); keep it, or set `editor_path`, if `install` said it found no editor.
 
 ---
 

@@ -92,6 +92,16 @@ From the extracted folder:
 
 An engine-wide install shares the deploy target and `config.json` across every project. The registration snippet therefore always carries `UAIP_UPROJECT_PATH` in `env` so each registration names its own project.
 
+##### How `install` finds the editor
+
+`install` reads `EngineAssociation` from the `.uproject` and looks for that engine's editor. It does not scan drives.
+
+- A version such as `5.9`: the `InstalledDirectory` under `SOFTWARE\EpicGames\Unreal Engine\<version>` in `HKEY_LOCAL_MACHINE`, then in `HKEY_CURRENT_USER`; if neither exists, `Epic Games\UE_<version>` under Program Files.
+- A source build (a `{GUID}`): the entry under `SOFTWARE\Epic Games\Unreal Engine\Builds`.
+- A candidate is used only when `Engine\Binaries\Win64\UnrealEditor.exe` exists in it.
+
+When it finds the editor, `install` writes the path to `editor_path` in `config.json` only if the key is missing, `null` or an empty string. A value you set is never changed (`repair` also fills an empty `editor_path`). When it finds nothing, `install` still succeeds and prints that you should set `editor_path` in `config.json`, or the `UAIP_UE_EDITOR_PATH` environment variable, to the full path of `UnrealEditor.exe`. `--dry-run` shows the detection in its plan. The environment variable overrides `config.json`. There is no `-EnginePath` option; edit `config.json` to point at another engine.
+
 What `install` does, in order (a new executable is placed before the old files are cleaned up, so a working bridge remains wherever it fails):
 
 | Step | Action |
@@ -99,7 +109,7 @@ What `install` does, in order (a new executable is placed before the old files a
 | 1 | Refuse, changing nothing, if a bridge is running from the deploy target (it prints the PID and asks you to close the AI client first). A process that cannot be inspected also stops it |
 | 2 | Place the new executable (the old one is renamed aside, and restored on failure) |
 | 3 | Start the placed executable with `version` as a self-check |
-| 4 | Create or merge `config.json`; a broken one (0 bytes, not valid JSON, over 1 MiB) is moved to `config.json.broken.<time>` and recreated |
+| 4 | Create or merge `config.json`; a broken one (0 bytes, not valid JSON, over 1 MiB) is moved to `config.json.broken.<time>` and recreated. If `editor_path` is missing, `null` or an empty string, it is filled with the editor that [the detection below](#how-install-finds-the-editor) found (a value you already set is never changed) |
 | 5 | Remove the files of a 1.x bridge (`thin_proxy.py`, `.venv`, the old installer and so on). Only files known from the 1.x packages are removed, after the plan is shown; other files are left |
 | 6 | Print guidance about the old `~/.claude/uaip/guides/` copies (see [Migrating from the 1.x bridge](#migrating-from-the-1x-bridge)) |
 | 7 | Print guidance about the Mark of the Web and Smart App Control, if either applies |
@@ -133,7 +143,7 @@ Exit codes of `install`, `repair` and `version`:
 
 `install` / `repair` replace a 1.x deployment in place: the 1.x files are removed after the new executable is in place and has started. Then:
 
-1. Update your MCP client registration. The 1.x snippet (a Python in `command` and a script path in `args`) no longer works; use the snippet `install` printed (Step 4). `args` is gone. Keep your `UAIP_UE_EDITOR_PATH` in `env`.
+1. Update your MCP client registration. The 1.x snippet (a Python in `command` and a script path in `args`) no longer works; use the snippet `install` printed (Step 4). `args` is gone. `UAIP_UE_EDITOR_PATH` in `env` is no longer needed once `editor_path` is in `config.json` (`install` fills it when it can find the engine); if you keep it, it takes precedence.
 2. The AI usage guides are no longer deployed. They ship inside the plugin and the bridge serves them through the `uaip_read_guide` tool. Existing copies such as `~/.claude/uaip/guides/` are not deleted (you may have edited them), but nothing updates them any more. If your AI instructions (`CLAUDE.md` or similar) point at those files, change them to say: read a guide with `uaip_read_guide`.
 3. `check-guides` is gone, and the shell installers (`install.ps1`, `install.sh`, `install.cmd`) are not shipped.
 4. `allow_reload_bridge_code` is accepted and ignored (the bridge now reports it in `uaip_get_editor_status`); `install` / `repair` remove it from `config.json`.
@@ -168,7 +178,7 @@ Any unique name works — the key only affects how the AI client lists the serve
 }
 ```
 
-> `install` does not detect the editor. Unless you use [guest mode](#guest-mode-connections) (`attach_only`), add `"UAIP_UE_EDITOR_PATH": "<absolute path to UnrealEditor.exe>"` to `env`, or set `editor_path` in `config.json`.
+> `install` looks for the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json` (see [How `install` finds the editor](#how-install-finds-the-editor)). If it printed that it found none, and you do not use [guest mode](#guest-mode-connections) (`attach_only`), set `editor_path` in `config.json`, or add `"UAIP_UE_EDITOR_PATH": "<absolute path to UnrealEditor.exe>"` to `env`.
 
 Pick your client and follow its dedicated page for the file location and per-client conventions:
 
@@ -199,7 +209,7 @@ Each per-client page has the exact config, how the AI reads the usage guides (th
 }
 ```
 
-`editor_path` / `uproject_path` in `config.json` are fallbacks; per-connection paths supplied through the MCP client's `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) take precedence. See [Scenario Execution](scenario.md) for what scenarios enable and [Configuration](config.md#mcp-bridge-configjson) for the full key list.
+`editor_path` / `uproject_path` in `config.json` are fallbacks (`install` fills `editor_path` when it finds the engine); per-connection paths supplied through the MCP client's `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) take precedence. See [Scenario Execution](scenario.md) for what scenarios enable and [Configuration](config.md#mcp-bridge-configjson) for the full key list.
 
 ### Guest-mode connections
 
@@ -248,6 +258,10 @@ uaip_get_editor_status()
 | `RecommendedAction` | The action the caller should actually take |
 | `Lock` | A diagnostic snapshot of the on-disk `mcp_proxy.lock` file for this project — see [Lock diagnostics](#lock-diagnostics) below |
 | `Config` | A diagnostic snapshot of the `config.json` load that produced the bridge's current configuration — see [Config diagnostics](#config-diagnostics) below |
+| `BridgeExecutableReplaced`, `ExecutableNote` | Present only when the bridge's executable was replaced on disk after this process started. The note says the new one takes effect after you restart the AI client |
+| `LaunchedEditorExtraArgs`, `LaunchedEditorExtraArgsDiffer` | Present only when the editor now running was launched with extra arguments (shown redacted), and whether they differ from the current `EditorExtraArgs` |
+| `IgnoredSettings` | Present only when some settings were read and ignored (for example `allow_reload_bridge_code`, or a `UAIP_BRIDGE_SKIP_VERSION_CHECK` value that is not understood) |
+| `VersionCheckSkipped` | `true` only when `UAIP_BRIDGE_SKIP_VERSION_CHECK` turned off the version compatibility check (see [Configuration](config.md#settings-read-only-when-the-bridge-starts)) |
 
 For a guest-mode bridge, or an ordinary bridge that happens to be `ATTACHED` to someone else's editor, `RecommendedAction` never promises an automatic launch. Where an owner-mode bridge would say `RETRY: ... The next tool call launches a fresh one automatically`, these report `CHECK CONFIGURATION: ...` instead once that editor stops answering — because launching a replacement is exactly what they must not do.
 
@@ -261,7 +275,7 @@ No process id is ever returned by this tool — naming a PID invites terminating
 
 #### Lock diagnostics
 
-`Data.Lock` reports what the bridge currently sees in the `mcp_proxy.lock` file for this project, independent of `State` / `Ownership`:
+`Result.Lock` reports what the bridge currently sees in the `mcp_proxy.lock` file for this project, independent of `State` / `Ownership`:
 
 ```json
 "Lock": {
@@ -278,9 +292,9 @@ No process id is ever returned by this tool — naming a PID invites terminating
 |---|---|
 | `Present` | Whether a lock file exists on disk. **Existence alone does not mean it is currently held** — a bridge that exits (cleanly or forcibly) releases the lock, but the file itself can be left behind, and the next bridge to start simply overwrites it. |
 | `HeldByThisBridge` | Whether this bridge process is the one currently holding the lock. |
-| `RecordedPort` | The HTTP port recorded in the lock file, or `null` if the file is missing or could not be parsed. |
-| `RecordedProject` | The `.uproject` path recorded in the lock file, or `null` if unavailable. |
-| `RecordedAt` | The timestamp the lock file was written, or `null` if unavailable. Display-only — do not use it to judge whether the lock is stale. |
+| `RecordedPort` | The HTTP port recorded in the lock file. Left out, together with the other `Recorded*` fields, when there is no lock file or it could not be parsed (only `Present: false` and `HeldByThisBridge: false` are returned then). |
+| `RecordedProject` | The `.uproject` path recorded in the lock file, or `null` if the file does not record one. |
+| `RecordedAt` | The timestamp the lock file was written. Display-only — do not use it to judge whether the lock is stale. |
 | `RecordedPortListening` | Whether `RecordedPort` currently has something listening on it. `null` when this cannot be determined: either `RecordedPort` does not match this bridge's own configured port (a diagnostic probe can only observe its own port, not an arbitrary other one), or `RecordedPort` itself could not be read from the lock file. |
 
 Read this alongside `RecommendedAction`: when another bridge genuinely holds the lock, `RecommendedAction` points at disconnecting or stopping that session — never at deleting the lock file. A lock file that is `Present` but not `HeldByThisBridge`, with `RecordedPortListening: false`, usually means the file was simply left behind and the next launch will take it over without issue.
@@ -292,7 +306,7 @@ Typical uses:
 
 #### Config diagnostics
 
-`Data.Config` reports what the bridge actually read from `config.json` at the load that produced its current configuration — either the load at process startup, or the most recent `uaip_reload_config` call, whichever is more recent:
+`Result.Config` reports what the bridge actually read from `config.json` at the load that produced its current configuration — either the load at process startup, or the most recent `uaip_reload_config` call, whichever is more recent:
 
 ```json
 "Config": {
@@ -302,6 +316,7 @@ Typical uses:
   "Keys": ["editor_path", "uproject_path", "http_port", "command_timeout_seconds", "log_level", "enable_scenario", "inline_artifacts"],
   "LastReloadError": "",
   "LastReloadApplyFailure": "",
+  "LogFile": null,
   "EditorExtraArgs": []
 }
 ```
@@ -309,14 +324,16 @@ Typical uses:
 | Field | Meaning |
 |---|---|
 | `Path` | The `config.json` path the bridge attempted to read. |
-| `Status` | `"Loaded"` when the file existed and was parsed, `"Absent"` when it did not exist at that path (the bridge runs on defaults and environment variables only). There is no `"Unreadable"` value here — a file that exists but cannot be parsed makes the bridge refuse to start in the first place (see [MCP setup troubleshooting](#mcp-setup-troubleshooting) below), so that state never reaches a running session to report. |
+| `Status` | `"Loaded"` when the file existed and was parsed, `"Absent"` when it did not exist at that path (the bridge runs on defaults and environment variables only). There is no `"Unreadable"` value here. A file that exists but cannot be read or is not valid (bad JSON, wrong encoding, over 1 MiB, a bad value) does not stop the bridge from starting; it runs on defaults and **fail-closed**: every tool except `uaip_get_editor_status` and `uaip_reload_config` answers `ConfigValidationError`, and `Config.Error` (below) carries the reason (see [MCP setup troubleshooting](#mcp-setup-troubleshooting) below). |
 | `KeyCount` | How many top-level keys `config.json` actually contained. |
 | `Keys` | The **names** of those keys only — never their values. This block is a diagnostic surface, not a way to read secrets like `role_token` back out of the running bridge. |
 | `LastReloadError` | Empty when the most recent `uaip_reload_config` call (if any) succeeded, or when none has been made yet. Non-empty when the last reload attempt failed to parse its `config.json` — the message names the file and the reason, and the bridge kept running on the configuration it already had (a failed reload never tears down the current session). See [Reload config without restarting the MCP client](#reload-config-without-restarting-the-mcp-client) above. |
 | `LastReloadApplyFailure` | Empty unless a `uaip_reload_config` call failed partway while applying the new configuration (for example a file the bridge is made of was being edited and could not be read again). Then the message names the cause, and the bridge cannot tell whether it runs on the old settings, the new settings or a mix: fix the cause and reconnect the MCP server (`/mcp`). Cleared by the next reload that succeeds. Separate from `LastReloadError`, which means the configuration was not applied at all. A failed apply clears `LastReloadError`, since that reload got past the configuration checks; both are non-empty only when a later reload was refused after the failed apply. |
+| `LogFile` | The path of the bridge's diagnostic log file when `log_to_file` is on, otherwise `null` |
+| `Error` | Present only when the configuration in effect cannot be used (the fail-closed state above). The message says what is wrong; for a damaged file it says to close the AI client and run `repair`, otherwise to fix `config.json` and call `uaip_reload_config`. `RecommendedAction` leads with the same problem |
 | `EditorExtraArgs` | The extra command-line arguments the bridge will add the next time it launches the editor — empty when there are none. Unlike `Keys`, this is a value: it never comes from `config.json`, only from the `UAIP_EDITOR_EXTRA_ARGS` environment variable or a `uaip_reload_config(EditorExtraArgs=[...])` call. They stay in effect until replaced, including for a relaunch after a crash, so check here before assuming the editor runs with its usual command line. See [Configuration → Reloading config at runtime](config.md#reloading-config-at-runtime-uaip_reload_config). |
 
-`RecommendedAction` (above) also gets an extra sentence appended when `Config` has something worth flagging — a `Status` of `"Absent"`, a non-empty `LastReloadError`, or a non-empty `LastReloadApplyFailure` — so a caller that only ever parses `RecommendedAction` still learns about it without having to read `Data.Config` on every call. When both `LastReloadApplyFailure` and `LastReloadError` are non-empty, both notes are appended, the apply failure first: fix `config.json` before reconnecting, because a bridge restarted on a broken `config.json` does not start.
+`RecommendedAction` (above) also gets an extra sentence appended when `Config` has something worth flagging — a `Status` of `"Absent"`, a non-empty `LastReloadError`, or a non-empty `LastReloadApplyFailure` — so a caller that only ever parses `RecommendedAction` still learns about it without having to read `Result.Config` on every call. When both `LastReloadApplyFailure` and `LastReloadError` are non-empty, both notes are appended, the apply failure first: fix `config.json` before reconnecting, because a bridge restarted on a broken `config.json` runs fail-closed and launches no editor.
 
 ### Long-running commands and the 120 s async timeout
 
@@ -373,11 +390,11 @@ Which editor a reload may stop depends on who launched it. The bridge stops only
 | The executable does not start, or Windows warns about it | The downloaded file carries the Mark of the Web, or Smart App Control blocks the unsigned executable | See [Verify the download](#verify-the-download) and [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it) |
 | `install` cannot find the UAIP plugin, or finds more than one | Wrong `--project`, the plugin is outside `Plugins`, or several copies exist | Re-run with the correct `--project`, or pass `--dest` (exit code 2). Each exit code is listed in [Step 2](#step-2--run-install) and in [Troubleshooting](troubleshooting.md) |
 | Tool not found in AI client | MCP server not connected | Check the key and the `command` path in the snippet; restart the client |
-| Timeout after ~120 s on first command | Editor failed to start | Verify `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH` in the MCP `env` block |
+| Timeout after ~120 s on first command | Editor failed to start | Verify `editor_path` in `config.json` (or `UAIP_UE_EDITOR_PATH`, which overrides it) and `UAIP_UPROJECT_PATH` in the MCP `env` block. If `install` printed that it found no editor, set `editor_path` yourself |
 | `install` / `repair` stops with exit code 4 | A bridge is running from the deploy target | Close the AI client (and any process the message names), then run it again |
 | `PolicyViolation` on a command | Capability not granted, or SafetyPolicy flag off | See [Safety & Capabilities](safety.md) |
 | `CommandNotFound` | Wrong command name | `uaip_list_commands(ProviderPrefix="UAIP.Core")` |
-| Bridge does not start at all (no tools ever become available) | `config.json` exists but cannot be parsed (bad JSON, wrong encoding, over the 1 MiB size limit) — the bridge refuses to start on a config nobody chose rather than silently falling back to defaults, and exits before any MCP tool call is possible | Check your MCP client's **server log**, not the AI's context — the bridge prints the exact path and reason to stderr and exits with code 2 before it can answer any tool call, so there is no `uaip_get_editor_status` response to read this from |
+| Every tool answers `ConfigValidationError` except `uaip_get_editor_status` and `uaip_reload_config` | `config.json` exists but cannot be used (bad JSON, wrong encoding, over the 1 MiB size limit, an invalid value). The bridge does not fall back to defaults silently: it runs fail-closed, launches no editor and forwards no command | Call `uaip_get_editor_status` and read `Config.Error` (the bridge also prints the path and reason to stderr, which your MCP client's **server log** shows). Fix `config.json` and call `uaip_reload_config`; if the file is damaged, close the AI client and run `repair` |
 
 For broader diagnostics, see [Troubleshooting](troubleshooting.md).
 

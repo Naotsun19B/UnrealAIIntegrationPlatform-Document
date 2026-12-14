@@ -94,7 +94,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぎます。単一の
 
 1. Bridge のアーカイブをダウンロードして確認（sha256 と attestation。[接続方法](connections.md#ダウンロードの確認) を参照）し、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開
 2. `.\uaip-mcp-bridge.exe install --project "<YourProject>.uproject"` を実行。計画を表示して確認を取り、Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）に配置して、MCP クライアント登録用スニペットを表示します。後で更新や修復をするときは `install` をもう一度、または `repair` を実行
-3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け、`env` に `UAIP_UE_EDITOR_PATH` を足す
+3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け、`install` がエディタを見つけられなかったと表示したときだけ、`config.json` の `editor_path`（または `env` の `UAIP_UE_EDITOR_PATH`）を設定する
 4. AI に「UAIP の HealthCheck を実行して」と聞いて動作確認
 
 5 分で動かす最短ルートは [クイックスタート](quickstart.md) を、クライアント別の詳細な設定は [接続方法](connections.md) を参照してください。インストーラの詳細は Bridge zip 同梱の `install/SETUP.md` を参照。

@@ -37,7 +37,7 @@ Paste the snippet `install` printed:
 
 - Replace `uaip-MyGame` with your own server key
 - Use **absolute paths with forward slashes** in JSON
-- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` finds the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json`, so `UAIP_UE_EDITOR_PATH` in the snippet is optional (it overrides `config.json`); add it, or set `editor_path`, if `install` said it found no editor (not needed in guest mode)
 
 After saving, **Cursor → Settings → Cursor Settings → Features → MCP** should list `uaip-MyGame`. Click the refresh icon or restart Cursor if it doesn't appear.
 
@@ -65,6 +65,6 @@ The usage guides ship inside the plugin, and the bridge serves them through the 
 | Server doesn't appear in Settings → MCP | JSON syntax error or wrong path. Validate JSON, restart Cursor |
 | Server appears but "Failed to start" | Click the server name to see stderr. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | Tool calls succeed but the AI ignores the guides | `.cursor/rules/uaip.mdc` is missing, lacks the `.mdc` extension, or lacks `alwaysApply: true`. Fix it and restart |
-| Editor doesn't launch on first call | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` in the `env` block |
+| Editor doesn't launch on first call | Verify `editor_path` in `config.json` (or `UAIP_UE_EDITOR_PATH`, which overrides it) and `UAIP_UPROJECT_PATH` in the `env` block |
 
 See [Troubleshooting](../troubleshooting.md) for the full error code reference.

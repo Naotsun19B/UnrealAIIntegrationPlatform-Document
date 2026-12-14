@@ -32,7 +32,7 @@ UAIP のコマンドが失敗すると、レスポンスに `ErrorCode` と `Err
 
 MCP Bridge は最初の呼び出しでエディタを立ち上げます。立ち上がらない場合は以下を確認してください：
 
-1. Bridge の設定を確認する：`Plugins/UAIPMCPBridge/config.json` の `editor_path` と `uproject_path` が絶対パスで正しく設定されているか。一般的には MCP クライアントの `env` ブロック（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されるのでそちらも確認
+1. Bridge の設定を確認する：`Plugins/UAIPMCPBridge/config.json` の `editor_path` と `uproject_path` が絶対パスで正しく設定されているか。一般的には MCP クライアントの `env` ブロック（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されるのでそちらも確認。`install` が `.uproject` の `EngineAssociation` からエディタを見つけたときは `editor_path` を自動で書きます。見つけられなかったと表示されたときは自分で設定してください
 2. 同じ `uproject` を手動でエディタから開けるか確認する：開けない場合は UE 側の問題で、UAIP の問題ではありません
 3. 配置先で `uaip-mcp-bridge.exe version` を実行する。起動しないときは、下の「Bridge の実行ファイルが起動しない」を参照する
 4. `"Editor restart limit exceeded"` と出る場合は、60 秒に 3 回までの再起動ガードに引っかかっています。60 秒待ってから再試行してください

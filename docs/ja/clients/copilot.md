@@ -37,7 +37,7 @@ VS Code の [GitHub Copilot Chat](https://docs.github.com/ja/copilot) は VS Cod
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは絶対パスを、フォワードスラッシュ区切りで記述してください
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 保存すると、VS Code から MCP サーバの起動を確認するプロンプトが出ます。承認するか、**コマンドパレット → MCP: Restart Server** を実行してください。
 

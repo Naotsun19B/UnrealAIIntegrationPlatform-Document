@@ -37,7 +37,7 @@
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは **絶対パスを、フォワードスラッシュ区切りで** JSON に書いてください
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 保存できたら、**Cursor → Settings → Cursor Settings → Features → MCP** に `uaip-MyGame` が表示されているはずです。表示されない場合は、更新アイコンをクリックするか Cursor を再起動してみてください。
 
@@ -65,6 +65,6 @@
 | サーバが Settings → MCP に表示されない | JSON の構文エラーかパスの誤りが原因です。JSON を検証してから Cursor を再起動してください |
 | サーバは表示されるが "Failed to start" になる | サーバ名をクリックすると stderr を確認できます。`<パス>/uaip-mcp-bridge.exe version` を直接実行し、起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)）。起動するなら `command` のパスを確認してください |
 | ツール呼び出しは成功するが、AI がガイドに従わない | `.cursor/rules/uaip.mdc` が無い、拡張子が `.mdc` でない、または `alwaysApply: true` が無い可能性があります。修正してから再起動してください |
-| 初回呼び出しでエディタが起動しない | `env` ブロックの `UAIP_UE_EDITOR_PATH` と `UAIP_UPROJECT_PATH` を再確認してください |
+| 初回呼び出しでエディタが起動しない | `env` ブロックの `config.json` の `editor_path`（またはそれより優先される `UAIP_UE_EDITOR_PATH`）と `UAIP_UPROJECT_PATH` を再確認してください |
 
 完全なエラーコードリファレンスは [トラブルシューティング](../troubleshooting.md) を参照。

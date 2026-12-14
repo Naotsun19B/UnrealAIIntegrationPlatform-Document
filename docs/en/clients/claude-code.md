@@ -36,7 +36,7 @@ Paste the snippet `install` printed into `.mcp.json` next to your `.uproject`. T
 
 - Replace `uaip-MyGame` with your own server key (see [Connection Methods → MCP Bridge Step 3](../connections.md#step-3--pick-an-mcp-server-key))
 - Use **absolute paths with forward slashes** (Windows accepts forward slashes in JSON)
-- The `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
+- The `command` is the bridge executable itself; no Python or other runtime is needed. `install` finds the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json`, so `UAIP_UE_EDITOR_PATH` in the snippet is optional (it overrides `config.json`); add it, or set `editor_path`, if `install` said it found no editor (not needed in guest mode)
 
 Claude Code picks this up the next time you start it from the project directory.
 

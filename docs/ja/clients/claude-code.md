@@ -36,7 +36,7 @@ Plugins/UAIPMCPBridge/config.json
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください（[接続方法 → MCP Bridge ステップ 3](../connections.md#ステップ-3--mcp-サーバーキーを決定) を参照）
 - パスは **絶対パスを、フォワードスラッシュ区切りで** 書いてください（Windows でも JSON ではフォワードスラッシュをそのまま受け付けます）
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 Claude Code は次回プロジェクトディレクトリから起動したときに、この設定を読み込みます。
 

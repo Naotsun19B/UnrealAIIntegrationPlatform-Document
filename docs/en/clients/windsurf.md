@@ -36,7 +36,7 @@ Paste the snippet `install` printed:
 
 - Replace `uaip-MyGame` with your own server key
 - Use **absolute paths with forward slashes** in JSON
-- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` finds the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json`, so `UAIP_UE_EDITOR_PATH` in the snippet is optional (it overrides `config.json`); add it, or set `editor_path`, if `install` said it found no editor (not needed in guest mode)
 
 For multiple projects, add an entry per project under `mcpServers` with distinct keys (`uaip-GameA`, `uaip-GameB`, …).
 
@@ -64,6 +64,6 @@ The usage guides ship inside the plugin, and the bridge serves them through the 
 | Server doesn't appear in Cascade | JSON syntax error or wrong path. Validate JSON, restart Windsurf |
 | Server appears in red | Check the Windsurf logs (`~/.codeium/windsurf/logs/`) for the bridge's stderr. Run `<path-to>/uaip-mcp-bridge.exe version` directly: if it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)) |
 | Tool calls succeed but the AI ignores UAIP context | `.windsurfrules` not in the workspace root, or content not appended. Re-run the `Add-Content` command |
-| Editor doesn't launch | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` |
+| Editor doesn't launch | Verify `editor_path` in `config.json` (or `UAIP_UE_EDITOR_PATH`, which overrides it) and `UAIP_UPROJECT_PATH` |
 
 See [Troubleshooting](../troubleshooting.md) for the full error code reference.

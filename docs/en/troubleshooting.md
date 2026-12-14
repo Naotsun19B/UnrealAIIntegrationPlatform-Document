@@ -32,7 +32,7 @@ When something fails, the response includes an `ErrorCode` and `ErrorMessage`. T
 
 The MCP Bridge launches the editor on the first call. If it doesn't come up:
 
-1. Check the bridge config: `Plugins/UAIPMCPBridge/config.json` — `editor_path` and `uproject_path` must be absolute and correct. Or, more commonly, the MCP client `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) which takes precedence.
+1. Check the bridge config: `Plugins/UAIPMCPBridge/config.json` — `editor_path` and `uproject_path` must be absolute and correct (`install` fills `editor_path` from the project's `EngineAssociation` when it finds the engine; if it printed that it found none, set it yourself). Or, more commonly, the MCP client `env` block (`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`) which takes precedence.
 2. Try launching the editor manually with the same `uproject` to confirm UE itself opens. If it doesn't, that's an engine issue, not UAIP.
 3. Run `uaip-mcp-bridge.exe version` from the deploy target. If it does not start, see [The bridge executable does not start](#the-bridge-executable-does-not-start-windows-blocked-it) below.
 4. If you see "Editor restart limit exceeded", you hit the 3-restarts-per-60-s guard. Wait 60 s and retry.

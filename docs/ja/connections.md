@@ -92,6 +92,16 @@ UAIP プラグインが見つからないとき、または同じ階層に複数
 
 エンジンに入れた UAIP では、配置先と `config.json` を全プロジェクトが共有します。そのため登録のスニペットには必ず `env` の `UAIP_UPROJECT_PATH` が入り、登録ごとにプロジェクトを指定します。
 
+##### `install` はエディタをどう見つけるか
+
+`install` は `.uproject` の `EngineAssociation` を読み、そのエンジンのエディタを探します。ドライブ全体は走査しません。
+
+- `5.9` のようなバージョン: `HKEY_LOCAL_MACHINE`、なければ `HKEY_CURRENT_USER` の `SOFTWARE\EpicGames\Unreal Engine\<バージョン>` にある `InstalledDirectory`。どちらも無ければ Program Files の `Epic Games\UE_<バージョン>`。
+- ソースビルド（`{GUID}`）: `SOFTWARE\Epic Games\Unreal Engine\Builds` のエントリ。
+- 候補は `Engine\Binaries\Win64\UnrealEditor.exe` が存在するときだけ採用します。
+
+見つかったら、`config.json` の `editor_path` が無い・`null`・空文字列のときだけ、そのパスを書きます。設定済みの値は変えません（`repair` も空の `editor_path` を埋めます）。見つからなくても `install` は成功し、`config.json` の `editor_path` か環境変数 `UAIP_UE_EDITOR_PATH` に `UnrealEditor.exe` のフルパスを設定するよう表示します。`--dry-run` は計画の中に検出の結果を示します。環境変数は `config.json` より優先されます。1.x の `-EnginePath` に当たるオプションはありません。別のエンジンにしたいときは `config.json` を直接編集してください。
+
 `install` の動作（この順。新しい実行ファイルを先に置き、古いファイルの片付けを最後にするので、どこで失敗しても動く Bridge が残ります）：
 
 | ステップ | アクション |
@@ -99,7 +109,7 @@ UAIP プラグインが見つからないとき、または同じ階層に複数
 | 1 | 配置先の Bridge が起動中なら、何も変えずに止める（PID を表示し、先に AI クライアントを閉じるよう案内）。確かめられないプロセスがあるときも止める |
 | 2 | 新しい実行ファイルを置く（古いものは別名へ退避し、失敗したら戻す） |
 | 3 | 置いた実行ファイルを `version` で起動して自己確認する |
-| 4 | `config.json` を作成またはマージ。壊れている（0 バイト・JSON として解析できない・1 MiB 超）ときは `config.json.broken.<時刻>` へ退避して作り直す |
+| 4 | `config.json` を作成またはマージ。壊れている（0 バイト・JSON として解析できない・1 MiB 超）ときは `config.json.broken.<時刻>` へ退避して作り直す。`editor_path` が無い・`null`・空文字列のときは、[下記の検出](#install-はエディタをどう見つけるか)で見つけたエディタのパスを書く（設定済みの値は変えない） |
 | 5 | 1.x の Bridge のファイル（`thin_proxy.py`・`.venv`・旧インストーラなど）を片付ける。消すのは 1.x の配布物に含まれていた既知のファイルだけで、計画を表示してから消す。それ以外のファイルは残す |
 | 6 | 古い `~/.claude/uaip/guides/` などの写しについて案内する（「[1.x の Bridge からの移行](#1x-の-bridge-からの移行)」） |
 | 7 | MotW と Smart App Control に当たるときは、その案内を表示する |
@@ -133,7 +143,7 @@ UAIP プラグインが見つからないとき、または同じ階層に複数
 
 `install` / `repair` は 1.x の配置をその場で置き換えます。新しい実行ファイルを置いて起動を確かめたあとに、1.x のファイルを消します。そのうえで：
 
-1. MCP クライアントの登録を直してください。1.x のスニペット（`command` に Python、`args` にスクリプトのパス）は動かなくなります。`install` が表示したスニペット（ステップ 4）を使います。`args` は無くなります。`env` の `UAIP_UE_EDITOR_PATH` は残してください。
+1. MCP クライアントの登録を直してください。1.x のスニペット（`command` に Python、`args` にスクリプトのパス）は動かなくなります。`install` が表示したスニペット（ステップ 4）を使います。`args` は無くなります。`config.json` に `editor_path` があれば `env` の `UAIP_UE_EDITOR_PATH` は要りません（`install` はエンジンを見つけられたときに書きます）。残した場合は、そちらが優先されます。
 2. AI 利用ガイドは配置されなくなりました。ガイドはプラグインに同梱され、Bridge が `uaip_read_guide` ツールで返します。`~/.claude/uaip/guides/` などの既存の写しは（手を入れている可能性があるので）消しませんが、更新もされません。AI への指示（`CLAUDE.md` など）がそれらのファイルを参照しているなら、「ガイドは `uaip_read_guide` で読む」へ書き換えてください。
 3. `check-guides` は廃止され、シェルのインストーラ（`install.ps1`・`install.sh`・`install.cmd`）は配布しません。
 4. `allow_reload_bridge_code` は受け取って無視します（`uaip_get_editor_status` で知らせます）。`install` / `repair` は `config.json` から取り除きます。
@@ -168,7 +178,7 @@ AI クライアント上での表示にしか影響しないので、ユニー�
 }
 ```
 
-> `install` はエディタを検出しません。ゲストモード（`attach_only`。[ゲストモードの接続](#ゲストモード接続)）を使わないときは、`env` に `"UAIP_UE_EDITOR_PATH": "<UnrealEditor.exe の絶対パス>"` を足すか、`config.json` の `editor_path` を設定してください。
+> `install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書きます（[`install` はエディタをどう見つけるか](#install-はエディタをどう見つけるか)）。見つけられなかったと表示され、かつゲストモード（`attach_only`。[ゲストモードの接続](#ゲストモード接続)）を使わないときは、`env` に `"UAIP_UE_EDITOR_PATH": "<UnrealEditor.exe の絶対パス>"` を足すか、`config.json` の `editor_path` を設定してください。
 
 使用するクライアントを選び、対応ページで設定ファイルの場所とクライアント固有の流儀を確認してください：
 
@@ -199,7 +209,7 @@ AI クライアント上での表示にしか影響しないので、ユニー�
 }
 ```
 
-`config.json` の `editor_path` / `uproject_path` はフォールバック値で、MCP クライアントの `env`（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されます。シナリオで何ができるかは [シナリオ実行](scenario.md)、`config.json` の全キーは [設定リファレンス](config.md#mcp-bridge-configjson) を参照。
+`config.json` の `editor_path` / `uproject_path` はフォールバック値で（`install` はエンジンを見つけられたとき `editor_path` を書きます）、MCP クライアントの `env`（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されます。シナリオで何ができるかは [シナリオ実行](scenario.md)、`config.json` の全キーは [設定リファレンス](config.md#mcp-bridge-configjson) を参照。
 
 ### ゲストモード接続
 
@@ -248,6 +258,10 @@ uaip_get_editor_status()
 | `RecommendedAction` | 呼び出し側が実際に取るべき行動 |
 | `Lock` | このプロジェクトのディスク上の `mcp_proxy.lock` ファイルの診断スナップショット。詳細は下記「[ロック診断](#ロック診断)」を参照 |
 | `Config` | Bridge の現在の設定を生み出した `config.json` 読み込みの診断スナップショット。詳細は下記「[Config 診断](#config-診断)」を参照 |
+| `BridgeExecutableReplaced`, `ExecutableNote` | このプロセスの起動後に Bridge の実行ファイルがディスク上で置き換えられたときだけ付く。注記には、新しいほうは AI クライアントを再起動すると有効になると書かれる |
+| `LaunchedEditorExtraArgs`, `LaunchedEditorExtraArgsDiffer` | いま動いているエディタが追加の引数つきで起動されたときだけ付く（引数は伏せ字）。現在の `EditorExtraArgs` と違うかどうかも示す |
+| `IgnoredSettings` | 読んだうえで無視した設定があるときだけ付く（例: `allow_reload_bridge_code`、解釈できない `UAIP_BRIDGE_SKIP_VERSION_CHECK` の値） |
+| `VersionCheckSkipped` | `UAIP_BRIDGE_SKIP_VERSION_CHECK` でバージョン互換性の確認を止めているときだけ `true`（[設定リファレンス](config.md#ブリッジの起動時にだけ読まれる設定)を参照） |
 
 ゲストモードの Bridge、および他人のエディタへたまたま `ATTACHED` になっている通常の Bridge では、`RecommendedAction` が自動起動を約束することは決してありません。オーナーモードの Bridge なら `RETRY: ... The next tool call launches a fresh one automatically` と返す場面でも、これらはそのエディタが応答しなくなった時点で代わりに `CHECK CONFIGURATION: ...` を返します — 代わりのエディタを起動することこそが、してはならない動作だからです。
 
@@ -261,7 +275,7 @@ uaip_get_editor_status()
 
 #### ロック診断
 
-`Data.Lock` は、このプロジェクトの `mcp_proxy.lock` ファイルについて Bridge が現在把握している内容を報告します。`State` / `Ownership` とは独立した情報です：
+`Result.Lock` は、このプロジェクトの `mcp_proxy.lock` ファイルについて Bridge が現在把握している内容を報告します。`State` / `Ownership` とは独立した情報です：
 
 ```json
 "Lock": {
@@ -278,9 +292,9 @@ uaip_get_editor_status()
 |---|---|
 | `Present` | ロックファイルがディスク上に存在するか。**存在すること自体は、現在誰かが保持していることを意味しません** — Bridge が終了する（正常終了・強制終了のどちらでも）とロックは解放されますが、ファイル自体が残ることはあり、次に起動する Bridge がそのまま上書きして取得します。 |
 | `HeldByThisBridge` | 現在このロックを保持しているのが、このブリッジプロセス自身かどうか。 |
-| `RecordedPort` | ロックファイルに記録されている HTTP ポート。ファイルが存在しない、または解釈できない場合は `null`。 |
-| `RecordedProject` | ロックファイルに記録されている `.uproject` パス。取得できない場合は `null`。 |
-| `RecordedAt` | ロックファイルが書き込まれた時刻。取得できない場合は `null`。表示専用であり、ロックが古いかどうかの判定には使わないでください。 |
+| `RecordedPort` | ロックファイルに記録されている HTTP ポート。ロックファイルが無い、または解釈できないときは、他の `Recorded*` 項目と一緒に返らない（`Present: false` と `HeldByThisBridge: false` だけが返る）。 |
+| `RecordedProject` | ロックファイルに記録されている `.uproject` パス。ファイルに記録が無いときは `null`。 |
+| `RecordedAt` | ロックファイルが書き込まれた時刻。表示専用であり、ロックが古いかどうかの判定には使わないでください。 |
 | `RecordedPortListening` | `RecordedPort` に現在何かが listening しているか。判定できない場合は `null` になります： `RecordedPort` がこのブリッジ自身の設定ポートと一致しない場合（診断プローブは自分自身のポートしか観測できず、任意の別ポートは観測できません）、または `RecordedPort` 自体をロックファイルから読み取れなかった場合のいずれかです。 |
 
 `RecommendedAction` と併せて読んでください。別の Bridge が本当にロックを保持している場合、`RecommendedAction` はそのセッションの切断・停止を指します — ロックファイルの削除を指すことは決してありません。`Present` が `true` で `HeldByThisBridge` が `false`、かつ `RecordedPortListening` が `false` の組み合わせは、多くの場合ファイルが単に残っているだけで、次の起動がそのまま問題なく引き継ぐことを意味します。
@@ -292,7 +306,7 @@ uaip_get_editor_status()
 
 #### Config 診断
 
-`Data.Config` は、Bridge の現在の設定を生み出した読み込み — プロセス起動時の読み込み、または直近の `uaip_reload_config` 呼び出しのどちらか新しい方 — で `config.json` から実際に読み取った内容を報告します：
+`Result.Config` は、Bridge の現在の設定を生み出した読み込み — プロセス起動時の読み込み、または直近の `uaip_reload_config` 呼び出しのどちらか新しい方 — で `config.json` から実際に読み取った内容を報告します：
 
 ```json
 "Config": {
@@ -302,6 +316,7 @@ uaip_get_editor_status()
   "Keys": ["editor_path", "uproject_path", "http_port", "command_timeout_seconds", "log_level", "enable_scenario", "inline_artifacts"],
   "LastReloadError": "",
   "LastReloadApplyFailure": "",
+  "LogFile": null,
   "EditorExtraArgs": []
 }
 ```
@@ -309,14 +324,16 @@ uaip_get_editor_status()
 | フィールド | 意味 |
 |---|---|
 | `Path` | Bridge が読み取りを試みた `config.json` のパス。 |
-| `Status` | ファイルが存在し解析できた場合は `"Loaded"`、そのパスに存在しなかった場合は `"Absent"`（この場合 Bridge は既定値と環境変数のみで動作する）。ここに `"Unreadable"` は存在しない — ファイルが存在するが解析できない場合、Bridge はそもそも起動を拒否する（下記「[MCP セットアップのトラブルシューティング](#mcp-セットアップのトラブルシューティング)」を参照）ため、その状態が稼働中のセッションに報告として届くことはない。 |
+| `Status` | ファイルが存在し解析できた場合は `"Loaded"`、そのパスに存在しなかった場合は `"Absent"`（この場合 Bridge は既定値と環境変数のみで動作する）。ここに `"Unreadable"` は存在しない。ファイルが存在しても読めない・不正（JSON が壊れている、エンコーディングが不正、1 MiB 超、不正な値）なときは、Bridge は起動を止めず、既定値で **fail-closed** に動く: `uaip_get_editor_status` と `uaip_reload_config` 以外のツールはすべて `ConfigValidationError` を返し、理由は下記の `Config.Error` に出る（下記「[MCP セットアップのトラブルシューティング](#mcp-セットアップのトラブルシューティング)」を参照）。 |
 | `KeyCount` | `config.json` に実際に含まれていたトップレベルキーの数。 |
 | `Keys` | それらキーの**名前のみ** — 値は一切含まれない。この項目は診断用のサーフェスであり、稼働中の Bridge から `role_token` のようなシークレットを読み出す手段ではない。 |
 | `LastReloadError` | 直近の `uaip_reload_config` 呼び出し（あれば）が成功した場合、またはまだ一度も呼ばれていない場合は空文字列。直近のリロード試行が `config.json` の解析に失敗した場合は非空になり、メッセージにファイルと理由が記される — このとき Bridge は既に持っていた設定のまま動作を続ける（リロード失敗が現在のセッションを止めることはない）。上記「[MCP クライアントを再起動せずに config をリロード](#mcp-クライアントを再起動せずに-config-をリロード)」を参照。 |
 | `LastReloadApplyFailure` | 新しい設定を反映する途中で `uaip_reload_config` が失敗した場合（例：ブリッジを構成するファイルの編集中で、読み直せなかった）だけ非空になります。メッセージに原因が記され、ブリッジは古い設定・新しい設定・混ざったもののどれで動いているか分かりません。原因を直してから MCP を再接続（`/mcp`）してください。次にリロードが成功すると空に戻ります。設定がまったく適用されなかったことを表す `LastReloadError` とは別の項目です。反映の途中で失敗したリロードは設定の検証を通っているので、`LastReloadError` を空にします。両方が非空になるのは、その後のリロードが拒否された場合だけです。 |
+| `LogFile` | `log_to_file` が有効なときの Bridge の診断ログのファイルのパス。無効なら `null` |
+| `Error` | 有効な設定が使えないとき（上記の fail-closed の状態）だけ付く。何が問題かを示すメッセージで、ファイルが壊れているときは AI クライアントを閉じて `repair` を実行するよう、それ以外は `config.json` を直して `uaip_reload_config` を呼ぶよう書かれる。`RecommendedAction` も同じ問題から始まる |
 | `EditorExtraArgs` | Bridge が次にエディタを起動するときに追加するコマンドライン引数。無ければ空配列。`Keys` と違いこれは値そのもので、`config.json` からは読まれず、環境変数 `UAIP_EDITOR_EXTRA_ARGS` か `uaip_reload_config(EditorExtraArgs=[...])` の呼び出しだけが設定する。置き換えるまで有効なまま残り、クラッシュ後の再起動にも引き継がれるため、エディタが普段どおりのコマンドラインで動いていると決めつける前にここを確認する。「[設定 → 実行時の config リロード](config.md#実行時の-config-リロードuaip_reload_config)」を参照。 |
 
-上記の `RecommendedAction` にも、`Config` に報告すべき事項がある場合 — `Status` が `"Absent"` か、`LastReloadError` が非空、または `LastReloadApplyFailure` が非空 — は追加の一文が付与されます。`RecommendedAction` しか読まない呼び出し側でも、毎回 `Data.Config` を読まなくてもこの事実に気づける仕組みです。`LastReloadApplyFailure` と `LastReloadError` が両方とも非空のときは、反映の失敗を先にして両方の一文が付きます。設定ファイルが壊れたまま再接続すると Bridge が起動できないので、再接続の前に `config.json` を直してください。
+上記の `RecommendedAction` にも、`Config` に報告すべき事項がある場合 — `Status` が `"Absent"` か、`LastReloadError` が非空、または `LastReloadApplyFailure` が非空 — は追加の一文が付与されます。`RecommendedAction` しか読まない呼び出し側でも、毎回 `Result.Config` を読まなくてもこの事実に気づける仕組みです。`LastReloadApplyFailure` と `LastReloadError` が両方とも非空のときは、反映の失敗を先にして両方の一文が付きます。設定ファイルが壊れたまま再接続すると Bridge は fail-closed で動き、エディタを起動しないので、再接続の前に `config.json` を直してください。
 
 ### 長時間コマンドと 120 秒の非同期タイムアウト
 
@@ -373,11 +390,11 @@ uaip_reload_config(EditorPath="F:\\Epic Games\\UE_5.9\\Engine\\Binaries\\Win64\\
 | 実行ファイルが起動しない、または Windows が警告する | ダウンロードした印（MotW）が付いている、または Smart App Control が署名のない実行ファイルを止めている | [ダウンロードの確認](#ダウンロードの確認)と[トラブルシューティング](troubleshooting.md)を参照 |
 | `install` が UAIP プラグインを見つけられない、または複数見つける | `--project` が誤り、プラグインが `Plugins` の外にある、コピーが複数ある | 正しい `--project` を指定して再実行するか、`--dest` を指定（終了コード 2）。終了コードは[ステップ 2](#ステップ-2--install-を実行)と[トラブルシューティング](troubleshooting.md)にあります |
 | AI クライアントでツールが見つからない | MCP サーバ未接続 | スニペット内のキーと `command` のパスを確認し、クライアントを再起動 |
-| 初回コマンドで 120 秒タイムアウト | エディタ起動失敗 | MCP `env` の `UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH` を確認 |
+| 初回コマンドで 120 秒タイムアウト | エディタ起動失敗 | `config.json` の `editor_path`（またはそれより優先される `UAIP_UE_EDITOR_PATH`）と、MCP `env` の `UAIP_UPROJECT_PATH` を確認。`install` がエディタを見つけられなかったと表示したときは `editor_path` を自分で設定 |
 | `install` / `repair` が終了コード 4 で止まる | 配置先の Bridge が起動している | AI クライアント（とメッセージが挙げたプロセス）を閉じてから、再実行 |
 | `PolicyViolation` が返る | Capability 未付与 / SafetyPolicy フラグ OFF | [Safety & Capabilities](safety.md) を参照 |
 | `CommandNotFound` | コマンド名の間違い | `uaip_list_commands(ProviderPrefix="UAIP.Core")` で確認 |
-| Bridge がそもそも起動しない（ツールが一つも使えるようにならない） | `config.json` は存在するが解析できない（JSON が壊れている・エンコーディングが不正・1 MiB のサイズ上限超過）— 誰も選んでいない既定値へ黙ってフォールバックする代わりに、Bridge は起動そのものを拒否し、どの MCP ツール呼び出しも可能になる前に終了する | AI のコンテキストではなく **MCP クライアントのサーバーログ** を確認する — Bridge は正確なパスと理由を stderr に出力して終了コード 2 で終了する。ツール呼び出しに一度も応答しないため `uaip_get_editor_status` でこれを読み取ることはできない |
+| `uaip_get_editor_status` と `uaip_reload_config` 以外のツールがすべて `ConfigValidationError` を返す | `config.json` は存在するが使えない（JSON が壊れている・エンコーディングが不正・1 MiB のサイズ上限超過・不正な値）。誰も選んでいない既定値へ黙ってフォールバックせず、Bridge は fail-closed で動き、エディタを起動せずコマンドも転送しない | `uaip_get_editor_status` を呼んで `Config.Error` を読む（Bridge は正確なパスと理由を stderr にも出すので、MCP クライアントの **サーバーログ** にも出る）。`config.json` を直して `uaip_reload_config` を呼ぶ。ファイルが壊れているときは AI クライアントを閉じて `repair` を実行する |
 
 より広範な診断は [トラブルシューティング](troubleshooting.md) を参照してください。
 

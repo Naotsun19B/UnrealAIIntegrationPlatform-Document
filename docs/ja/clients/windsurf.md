@@ -36,7 +36,7 @@ Windsurf は現状ユーザー全体の設定 1 つしかサポートしてい�
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは **絶対パスを、フォワードスラッシュ区切りで** JSON に書いてください
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 複数のプロジェクトを扱う場合は、`mcpServers` 配下にプロジェクトごとに別のキー（`uaip-GameA`・`uaip-GameB` など）でエントリを追加してください。
 
@@ -64,6 +64,6 @@ Windsurf は現状ユーザー全体の設定 1 つしかサポートしてい�
 | Cascade にサーバが表示されない | JSON の構文エラーかパスの誤りが原因です。JSON を検証してから Windsurf を再起動してください |
 | サーバが赤く表示される | Windsurf のログ（`~/.codeium/windsurf/logs/`）で Bridge の stderr を確認してください。`<パス>/uaip-mcp-bridge.exe version` を直接実行し、起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)） |
 | ツール呼び出しは成功するが、AI が UAIP コンテキストを無視している | `.windsurfrules` がワークスペースルートにないか、内容が追記されていない可能性があります。`Add-Content` を再実行してください |
-| エディタが起動しない | `UAIP_UE_EDITOR_PATH` と `UAIP_UPROJECT_PATH` を再確認してください |
+| エディタが起動しない | `config.json` の `editor_path`（またはそれより優先される `UAIP_UE_EDITOR_PATH`）と `UAIP_UPROJECT_PATH` を再確認してください |
 
 完全なエラーコードリファレンスは [トラブルシューティング](../troubleshooting.md) を参照。

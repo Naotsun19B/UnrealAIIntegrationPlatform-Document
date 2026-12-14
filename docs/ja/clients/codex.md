@@ -33,7 +33,7 @@ UAIP_UPROJECT_PATH  = "E:/MyProjects/MyGame/MyGame.uproject"
 
 - `uaip-MyGame` は自分のサーバキーに置き換えてください
 - パスは絶対パスを、フォワードスラッシュ区切りで書いてください（Windows でも TOML 文字列ではフォワードスラッシュを受け付けます）
-- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はエディタを検出しないので、`UAIP_UE_EDITOR_PATH` は自分で足してください（ゲストモードを使う場合を除く）
+- `command` は Bridge の実行ファイルそのものです。Python などのランタイムは要りません。`install` はプロジェクトの `EngineAssociation` からエディタを探して `config.json` の `editor_path` に書くので、スニペットの `UAIP_UE_EDITOR_PATH`（`config.json` より優先されます）は省けます。`install` がエディタを見つけられなかったと表示したときは、これを足すか `editor_path` を設定してください（ゲストモードでは不要）
 
 保存できたら、Codex CLI を再起動してください。
 
@@ -74,7 +74,7 @@ UAIP_UPROJECT_PATH  = "E:/MyProjects/MyGame/MyGame.uproject"
 | Codex でサーバが Failed と表示される | `<パス>/uaip-mcp-bridge.exe version` を直接実行してみてください。起動しないなら Windows に止められている可能性があります（[トラブルシューティング](../troubleshooting.md)）。起動するなら `command` のパスを確認してください |
 | Codex に MCP 関連の機能が出てこない | Codex CLI のバージョンが MCP サーバに対応しているか確認してください（`codex --version`）。古い場合はアップデート |
 | Codex 起動時に TOML パースエラー | セクション見出しは `[mcp_servers.<キー>]` と `[mcp_servers.<キー>.env]` の形式が必要です。文字列はダブルクォートで囲んでください |
-| エディタが起動しない | `[mcp_servers.<キー>.env]` ブロックの `UAIP_UE_EDITOR_PATH` と `UAIP_UPROJECT_PATH` を再確認してください |
+| エディタが起動しない | `[mcp_servers.<キー>.env]` ブロックの `config.json` の `editor_path`（またはそれより優先される `UAIP_UE_EDITOR_PATH`）と `UAIP_UPROJECT_PATH` を再確認してください |
 | Codex が UAIP のガイダンスを無視する | `AGENTS.md` が作業ディレクトリまたは `~/.codex/` に置かれていない可能性があります。Codex が読み取っている場所にあるか確認してください |
 
 完全なエラーコードリファレンスは [トラブルシューティング](../troubleshooting.md) を参照してください。

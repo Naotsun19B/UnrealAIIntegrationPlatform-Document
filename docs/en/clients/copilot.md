@@ -37,7 +37,7 @@ Adapt the snippet `install` printed to Copilot's `servers` shape (add `type: "st
 
 - Replace `uaip-MyGame` with your own server key
 - Use absolute paths with forward slashes
-- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` finds the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json`, so `UAIP_UE_EDITOR_PATH` in the snippet is optional (it overrides `config.json`); add it, or set `editor_path`, if `install` said it found no editor (not needed in guest mode)
 
 After saving, VS Code prompts to start the MCP server. Approve it, or run **Command Palette → MCP: Restart Server**.
 

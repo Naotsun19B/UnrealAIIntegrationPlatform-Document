@@ -33,7 +33,7 @@ UAIP_UPROJECT_PATH  = "E:/MyProjects/MyGame/MyGame.uproject"
 
 - Replace `uaip-MyGame` with your own server key
 - Use absolute paths with forward slashes (Windows accepts forward slashes in TOML strings)
-- `command` is the bridge executable itself; no Python or other runtime is needed. `install` does not detect the editor, so add `UAIP_UE_EDITOR_PATH` yourself (unless you use guest mode)
+- `command` is the bridge executable itself; no Python or other runtime is needed. `install` finds the editor from the project's `EngineAssociation` and writes it to `editor_path` in `config.json`, so `UAIP_UE_EDITOR_PATH` in the snippet is optional (it overrides `config.json`); add it, or set `editor_path`, if `install` said it found no editor (not needed in guest mode)
 
 Restart Codex CLI after saving so it picks up the new server.
 
@@ -74,7 +74,7 @@ Expected response shape:
 | Codex shows the server as failed | Run `<path-to>/uaip-mcp-bridge.exe version` directly. If it does not start, Windows may have blocked it (see [Troubleshooting](../troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it)); otherwise check the `command` path |
 | Codex doesn't surface MCP at all | Confirm your Codex CLI version supports MCP servers (`codex --version`); upgrade if needed |
 | TOML parse error on Codex startup | Section headers must be exactly `[mcp_servers.<key>]` and `[mcp_servers.<key>.env]`. Strings need double quotes |
-| Editor doesn't launch | Verify `UAIP_UE_EDITOR_PATH` and `UAIP_UPROJECT_PATH` in the `[mcp_servers.<key>.env]` block |
+| Editor doesn't launch | Verify `editor_path` in `config.json` (or `UAIP_UE_EDITOR_PATH`, which overrides it) and `UAIP_UPROJECT_PATH` in the `[mcp_servers.<key>.env]` block |
 | Codex ignores the UAIP guidance | `AGENTS.md` isn't in the working directory or `~/.codex/`; confirm Codex is reading from where you wrote it |
 
 See [Troubleshooting](../troubleshooting.md) for the full error code reference.
