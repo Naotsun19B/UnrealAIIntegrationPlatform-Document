@@ -267,7 +267,7 @@ uaip_get_editor_status()
 
 このツールは**呼び出しごとに**トランスポートをプローブするため、`IsConnected` と `IsPortListening` はどちらも都度の実測値であり、陳腐化しうるバックグラウンドポーリングの値を読んでいるわけではありません。
 
-> **重要 — 判定には `State` ではなく `RecommendedAction` を使ってください。** `State` はログを読む人間向けの診断用文字列であり、将来のリリースで値が追加される可能性があります（それは破壊的変更として扱いません）。安定した機械可読の契約は `RecommendedAction` の方です。先頭は必ず `WAIT:` / `PROCEED:` / `RETRY:` / `CHECK CONFIGURATION:` / `CHECK TRANSPORT SETTINGS:` のいずれかで始まり、呼び出し側は `State` の値集合で分岐するのではなくこの先頭の動詞で分岐してください。
+> **重要 — 判定には `State` ではなく `RecommendedAction` を使ってください。** `State` はログを読む人間向けの診断用文字列であり、将来のリリースで値が追加される可能性があります（それは破壊的変更として扱いません）。安定した機械可読の契約は `RecommendedAction` の方です。先頭は必ず `WAIT:` / `PROCEED:` / `RETRY:` / `CHECK CONFIGURATION:` / `CHECK TRANSPORT SETTINGS:` / `WAIT OR CHECK CONFIGURATION:` / `CLOSE THE EDITOR:` / `CHECK OTHER SESSIONS:` / `CHECK BRIDGE LOG:` のいずれかで始まり、呼び出し側は `State` の値集合で分岐するのではなくこの先頭の動詞で分岐してください。
 
 `State` が `UNRESPONSIVE` で `RecommendedAction` が `WAIT:` から始まっている場合は、**エディタを再起動したりプロセスを終了したりしないでください。** ポートは開いていますがゲームスレッドがビジー状態にあるだけで、多くの場合は長時間コマンド（下記「[長時間コマンドと 120 秒の非同期タイムアウト](#長時間コマンドと-120-秒の非同期タイムアウト)」を参照）がまだ実行中です。待ってから再度 `uaip_get_editor_status` で確認してください。
 
@@ -324,7 +324,7 @@ uaip_get_editor_status()
 | フィールド | 意味 |
 |---|---|
 | `Path` | Bridge が読み取りを試みた `config.json` のパス。 |
-| `Status` | ファイルが存在し解析できた場合は `"Loaded"`、そのパスに存在しなかった場合は `"Absent"`（この場合 Bridge は既定値と環境変数のみで動作する）。ここに `"Unreadable"` は存在しない。ファイルが存在しても読めない・不正（JSON が壊れている、エンコーディングが不正、1 MiB 超、不正な値）なときは、Bridge は起動を止めず、既定値で **fail-closed** に動く: `uaip_get_editor_status` と `uaip_reload_config` 以外のツールはすべて `ConfigValidationError` を返し、理由は下記の `Config.Error` に出る（下記「[MCP セットアップのトラブルシューティング](#mcp-セットアップのトラブルシューティング)」を参照）。 |
+| `Status` | ファイルが存在し解析できた場合は `"Loaded"`、そのパスに存在しなかった場合は `"Absent"`（この場合 Bridge は既定値と環境変数のみで動作する）。ファイルが存在しても読めない・不正（JSON が壊れている、エンコーディングが不正、1 MiB 超、不正な値）で設定を使えないときは `"Invalid"`。このとき Bridge は起動を止めず、既定値で **fail-closed** に動く: `uaip_get_editor_status` と `uaip_reload_config` 以外のツールはすべて `ConfigValidationError` を返し、理由は下記の `Config.Error` に出る（下記「[MCP セットアップのトラブルシューティング](#mcp-セットアップのトラブルシューティング)」を参照）。 |
 | `KeyCount` | `config.json` に実際に含まれていたトップレベルキーの数。 |
 | `Keys` | それらキーの**名前のみ** — 値は一切含まれない。この項目は診断用のサーフェスであり、稼働中の Bridge から `role_token` のようなシークレットを読み出す手段ではない。 |
 | `LastReloadError` | 直近の `uaip_reload_config` 呼び出し（あれば）が成功した場合、またはまだ一度も呼ばれていない場合は空文字列。直近のリロード試行が `config.json` の解析に失敗した場合は非空になり、メッセージにファイルと理由が記される — このとき Bridge は既に持っていた設定のまま動作を続ける（リロード失敗が現在のセッションを止めることはない）。上記「[MCP クライアントを再起動せずに config をリロード](#mcp-クライアントを再起動せずに-config-をリロード)」を参照。 |
