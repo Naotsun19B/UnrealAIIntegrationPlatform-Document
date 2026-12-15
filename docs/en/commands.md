@@ -526,6 +526,46 @@ A response that returns a list carries two booleans that say whether everything 
 
 ---
 
+## Timeouts — `Timeout`, `WorkAfterTimeout` and parameter ranges
+
+Every command that has a deadline answers an expired deadline the same way: `Success: false`, `ErrorCode: Timeout` (never `ExecutionFailed`, never a success) and a `Result.WorkAfterTimeout` that says what became of the work.
+
+- **`WorkAfterTimeout`** — `NotStarted` (the command never ran; wait for the previous command to finish, then resend it), `Stopped` (the command stopped waiting or stopped the work, and what it had already done may be kept — check the state before resending) or `StillRunning` (the work continues in the editor; do not resend it, check its state). Decide whether to resend from this value, **not** from the HTTP status. A `Timeout` that carries no `WorkAfterTimeout` (a deprecated command whose response shape is frozen, or a transport that stopped waiting) is handled like `StillRunning`: do not resend.
+- **`SuggestedCommands`** — an array of full command names (`UAIP.…`) that read the state, when such a command exists. A Capability can still refuse a suggested command.
+- **Native and Toolset values can differ.** A Toolset bridge reports `StillRunning` with no `SuggestedCommands` when the delegated call expires (and when the inner response carries no value). Its native counterpart may report another value, because it knows what it started.
+- **Observed values** are kept in `Result`. The elapsed time is always `ElapsedSeconds`, a number of seconds (fractions allowed); `ElapsedMs`, `ElapsedSec`, `ExecutionTimeSec`, `WaitedSeconds` and a string `ElapsedSeconds` no longer exist. The extra expiry markers `TimedOut` (as a command's own marker), `Aborted` and `NotExecuted` no longer exist either: a command that expired in the queue is `NotStarted`.
+- **A deadline outside its range is refused with `InvalidParams`** — it is not rounded to the nearest valid value any more. A range written `(a, b]` excludes `a`.
+
+| Command | Deadline parameter and range | `WorkAfterTimeout` | `SuggestedCommands` |
+|---|---|---|---|
+| `StartPIE` | `TimeoutSeconds` (0, 120] | `StillRunning` | `UAIP.Runtime.PIE.GetPIEState` |
+| `LoadMap` | `TimeoutSeconds` (0, 120] | PIE: `StillRunning`; Editor: `Stopped` | PIE: `UAIP.Runtime.PIE.GetPIEState` |
+| `RunFunctionalTest` | `TimeoutSec` [1, 300] | `StillRunning` | `UAIP.Runtime.PIE.GetPIEState` |
+| `RunGauntletTest` | `TimeoutSec` [1, 1800] | `Stopped` | — |
+| `WaitForCondition` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `RunEditorPythonScript` | `AbortAfterSeconds` integer [0, 1800] (`0` = never) | `Stopped` | — |
+| `WaitForWidget` | `WaitTimeoutSeconds` [0.05, 30]; `PollIntervalSeconds` [0.05, 5] | `Stopped` | `UAIP.Editor.UIAutomation.SnapshotUI` |
+| `CompileNiagaraSystem` | `TimeoutSeconds` [5, 110] | `StillRunning` | `UAIP.Editor.Niagara.GetSystemCompileState` |
+| `WaitForShaderCompilation` | `TimeoutSeconds` [5, 300] | `Stopped` | — (`RemainingJobs` tells what is left) |
+| `RecompileGlobalShaders` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.WaitForShaderCompilation` |
+| `CompileLiveCoding` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.GetLiveCodingStatus` |
+| `LoadPrimaryAsset` | `MaxWaitSeconds` [1, 20] | `Stopped` | — |
+| `AcquireItems` | `TimeoutSeconds` (0, 600] | `StillRunning` | `UAIP.Editor.DataRegistry.GetItems`, `UAIP.Editor.DataRegistry.GetAllCachedItems` |
+| `CaptureGeometryCollectionStrain` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `WaitForNavigationBuild` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `WaitForDataLayerStreaming` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `DiscoverLiveLinkMessageBusProviders` | `DurationSeconds` [1, 30] (a listening window, not a deadline: out of range is `InvalidParams`, no longer clamped) | — | — |
+| `ApplyLiveLinkPreset` | none (fixed deadline) | `Stopped` | `UAIP.Runtime.LiveLink.ListLiveLinkSources` |
+| `SetEditorWindowState`, `FillForm`, `SetComboSelection`, `DismissMenus` | none (fixed deadline) | `Stopped` | `UAIP.Editor.Observation.DumpEditorState` (`SetEditorWindowState`), otherwise `UAIP.Editor.UIAutomation.SnapshotUI` (`SetComboSelection` also lists `DismissMenus`) |
+| `AcceptDialog`, `CancelDialog` | none (fixed deadline) | `StillRunning` | `UAIP.Editor.UIAutomation.GetActiveDialog` |
+| GameFeatures Create / Delete | none (fixed deadline) | `StillRunning` | `UAIP.Editor.GameFeatures.GetGameFeatureInfo` |
+| `FindGameplayTagReferencers` | none | `Stopped` | — |
+| A command that expired in the queue before it ran | — | `NotStarted` | — |
+
+`WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding` and `FindGameplayTagReferencers` used to succeed when their wait ran out; they now answer `Timeout` with the values observed so far. `FillForm` answers `Timeout` when the total deadline passed while a field was still untouched; the per-field outcome stays in `FieldResults`. A scenario does not retry a `Timeout` step, whatever the value.
+
+---
+
 ## UAIP.Core
 
 System-level commands for discovery, health, and session management.
@@ -1140,7 +1180,7 @@ Run tests, Python scripts, and Editor Utility Blueprints.
 >
 > **This is best effort.** The exception arrives only between Python bytecode instructions, so a script blocked inside a native call (`time.sleep`, a long engine call) is interrupted only when that call returns. Edits made before the interruption **remain**. A script that catches the exception is not stopped — it is sent again every second — and the repeated exception can also interrupt the script's own cleanup. After the deadline the exception can reach other Python running on the same thread. Threads the script started are not stopped. The abort works only on Python 3.11 builds; on another version a call that asks for one is refused with `AbilityUnavailable`.
 >
-> **An interrupted call** answers `Timeout` with `Data.Aborted: true` and `Data.NotExecuted: false` (the script ran partially — check the editor state before running it again). `Data` carries `AbortAfterSeconds`, `AbortSource` (`Argument` or `Config`), `DeadlineExceeded`, `Aborted`, `AbortSignalsSent` and `ElapsedSeconds`, plus `NotExecuted`, `AbortDrainFailed` and `AbortInjectionFailed` when they apply. An explicit `0` in the argument answers with only `AbortAfterSeconds` and `AbortSource`; a `0` that came from the ini adds no `Data` at all.
+> **An interrupted call** answers `Timeout` with `WorkAfterTimeout: Stopped` (the script ran partially and its edits are kept — check the editor state before running it again). `Data` carries `AbortAfterSeconds`, `AbortSource` (`Argument` or `Config`), `DeadlineExceeded`, `AbortSignalsSent` and `ElapsedSeconds`, plus `AbortDrainFailed` and `AbortInjectionFailed` when they apply. An explicit `0` in the argument answers with only `AbortAfterSeconds` and `AbortSource`; a `0` that came from the ini adds no `Data` at all.
 >
 > **Writes to a material's parent from a script.** A script can write the parent of a Material Instance or a Material Function Instance, or the function of a function call node, in ways that `SetAssetProperty` refuses. `set_editor_property` is turned back (the value is restored and the reason goes to the editor log, not to `LogOutput`), and `unreal.MaterialEditingLibrary.set_material_instance_parent` raises `RuntimeError`; a Python attribute assignment and `notify_mode=NEVER` are not prevented. See [Writing the `Parent` of a Material Instance or a Material Function Instance](#material-parent-refusals).
 >
@@ -4609,7 +4649,7 @@ Only one LiveLink-configuration operation runs at a time. While a preset apply i
 
 | Command | Description |
 |---|---|
-| `DiscoverLiveLinkMessageBusProviders` | Broadcast a discovery ping and report every provider that replies within `DurationSeconds` (clamped to [1, 30]; the applied value comes back as `EffectiveDurationSeconds`). Each reply is returned as an opaque `Token` plus `ProviderName` — **never the underlying network address**. A token resolves only for the session that ran the discovery and only within a short TTL; it is invisible to and unusable by any other session. `IncludeSensitiveDetails: true` adds each provider's `MachineName` and requires `LiveLinkSourceInspectSensitive` **in addition** to `LiveLinkNetworkDiscovery`; the name is echoed under `SensitiveDetailsRequiredCapability` whether or not it was asked for. At most one discovery runs at a time (`TooManyRequests`). Asynchronous. Requires `LiveLinkNetworkDiscovery` |
+| `DiscoverLiveLinkMessageBusProviders` | Broadcast a discovery ping and report every provider that replies within `DurationSeconds` (range [1, 30]; a value outside it is `InvalidParams`, not clamped; the applied value comes back as `EffectiveDurationSeconds`). Each reply is returned as an opaque `Token` plus `ProviderName` — **never the underlying network address**. A token resolves only for the session that ran the discovery and only within a short TTL; it is invisible to and unusable by any other session. `IncludeSensitiveDetails: true` adds each provider's `MachineName` and requires `LiveLinkSourceInspectSensitive` **in addition** to `LiveLinkNetworkDiscovery`; the name is echoed under `SensitiveDetailsRequiredCapability` whether or not it was asked for. At most one discovery runs at a time (`TooManyRequests`). Asynchronous. Requires `LiveLinkNetworkDiscovery` |
 | `ConnectLiveLinkMessageBusSource` | Connect a discovered provider to the client as a new Source, addressed by the `Token` discovery returned. The token's ownership, TTL and provider validity are re-verified before anything is built; a failed verification is `InvalidParams` whichever of the three it was. Returns the new `SourceGuid` and `ProviderName` only — it does **not** wait for or report on any Subject appearing, since a healthy connection can legitimately show none for a while. Watch `ListLiveLinkSources` / `ListLiveLinkSubjects` for that. Requires `LiveLinkSourceConnect` |
 
 ### Recording (4)
@@ -5099,7 +5139,7 @@ Scenario primitives — wait and assert.
 | 🆓 `AssertActorProperty` | Assert that an actor property equals an expected value Takes `IncludeSecretValues`: a secret property is compared only when all three layers allow it; otherwise the call fails the way it does for an unreadable property. A comparison never writes the expected or actual secret value to the log — see [Reading secret values](#reading-secret-values). |
 | 🆓 `AssertWorldState` | Batch-assert multiple properties in one call Takes `IncludeSecretValues`: a secret property is compared only when all three layers allow it; otherwise the call fails the way it does for an unreadable property. A comparison never writes the expected or actual secret value to the log — see [Reading secret values](#reading-secret-values). |
 
-> **`WaitSeconds` — `Result` on success.** Returns `WaitedSeconds` (number). The value is the number of seconds that was requested, not a measurement of the time that actually elapsed.
+> **`WaitSeconds` — `Result` on success.** Returns `ElapsedSeconds` (number; formerly `WaitedSeconds`). The value is the number of seconds that was requested, not a measurement of the time that actually elapsed.
 
 ---
 

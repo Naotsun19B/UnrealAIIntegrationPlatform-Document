@@ -526,6 +526,46 @@ Niagara と StateTree には整列コマンドがありません。
 
 ---
 
+## タイムアウト — `Timeout`・`WorkAfterTimeout`・パラメーターの範囲
+
+期限を持つコマンドは、期限が切れたときの応答をどれも同じ形で返します。`Success: false`・`ErrorCode: Timeout`（`ExecutionFailed` にも成功にもなりません）と、処理がどうなったかを示す `Result.WorkAfterTimeout` です。
+
+- **`WorkAfterTimeout`** — `NotStarted`（コマンドは実行されていない。前のコマンドの完了を待ってから送り直す）、`Stopped`（待つのをやめた、または処理を止めた。止めるまでにしたことは残りうるので、送り直す前に状態を確かめる）、`StillRunning`（処理はエディタの中で続いている。送り直さず、状態を確かめる）。送り直すかどうかは、HTTP の状態ではなくこの値で決めます。`WorkAfterTimeout` の無い `Timeout`（形を凍結した非推奨のコマンド、transport の応答待ちの切れ）は `StillRunning` と同じに扱い、送り直しません。
+- **`SuggestedCommands`** — 状態を読むコマンドがあれば、その完全名（`UAIP.…`）の配列。案内されたコマンドが Capability で断られることもあります。
+- **native と Toolset で値が違うことがあります。** Toolset ブリッジは、委譲した呼び出しの期限が切れたとき（内側の応答が値を持たないときも）`StillRunning` を返し、`SuggestedCommands` は付けません。対応する native は、自分が始めた処理を知っているので別の値を返すことがあります。
+- **観測した値**は `Result` に残ります。経過時間は常に `ElapsedSeconds`（秒の数値。小数もあります）で、`ElapsedMs`・`ElapsedSec`・`ExecutionTimeSec`・`WaitedSeconds` と文字列の `ElapsedSeconds` はもうありません。期限切れの別の印（コマンド自身の印としての `TimedOut`・`Aborted`・`NotExecuted`）もなくなりました。待ち行列の中で期限が切れたコマンドは `NotStarted` です。
+- **範囲外の期限は `InvalidParams` で断ります。** 最も近い値へ丸めることはもうありません。`(a, b]` と書いた範囲は `a` を含みません。
+
+| コマンド | 期限のパラメーターと範囲 | `WorkAfterTimeout` | `SuggestedCommands` |
+|---|---|---|---|
+| `StartPIE` | `TimeoutSeconds` (0, 120] | `StillRunning` | `UAIP.Runtime.PIE.GetPIEState` |
+| `LoadMap` | `TimeoutSeconds` (0, 120] | PIE: `StillRunning`、Editor: `Stopped` | PIE: `UAIP.Runtime.PIE.GetPIEState` |
+| `RunFunctionalTest` | `TimeoutSec` [1, 300] | `StillRunning` | `UAIP.Runtime.PIE.GetPIEState` |
+| `RunGauntletTest` | `TimeoutSec` [1, 1800] | `Stopped` | — |
+| `WaitForCondition` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `RunEditorPythonScript` | `AbortAfterSeconds` 整数 [0, 1800]（`0` は打ち切らない） | `Stopped` | — |
+| `WaitForWidget` | `WaitTimeoutSeconds` [0.05, 30]、`PollIntervalSeconds` [0.05, 5] | `Stopped` | `UAIP.Editor.UIAutomation.SnapshotUI` |
+| `CompileNiagaraSystem` | `TimeoutSeconds` [5, 110] | `StillRunning` | `UAIP.Editor.Niagara.GetSystemCompileState` |
+| `WaitForShaderCompilation` | `TimeoutSeconds` [5, 300] | `Stopped` | —（残りは `RemainingJobs` で分かる） |
+| `RecompileGlobalShaders` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.WaitForShaderCompilation` |
+| `CompileLiveCoding` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.GetLiveCodingStatus` |
+| `LoadPrimaryAsset` | `MaxWaitSeconds` [1, 20] | `Stopped` | — |
+| `AcquireItems` | `TimeoutSeconds` (0, 600] | `StillRunning` | `UAIP.Editor.DataRegistry.GetItems`、`UAIP.Editor.DataRegistry.GetAllCachedItems` |
+| `CaptureGeometryCollectionStrain` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `WaitForNavigationBuild` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `WaitForDataLayerStreaming` | `TimeoutSeconds` (0, 60] | `Stopped` | — |
+| `DiscoverLiveLinkMessageBusProviders` | `DurationSeconds` [1, 30]（待ち受ける時間で期限ではない。範囲外は `InvalidParams` で、丸めなくなった） | — | — |
+| `ApplyLiveLinkPreset` | なし（固定の期限） | `Stopped` | `UAIP.Runtime.LiveLink.ListLiveLinkSources` |
+| `SetEditorWindowState`・`FillForm`・`SetComboSelection`・`DismissMenus` | なし（固定の期限） | `Stopped` | `SetEditorWindowState` は `UAIP.Editor.Observation.DumpEditorState`、ほかは `UAIP.Editor.UIAutomation.SnapshotUI`（`SetComboSelection` は `DismissMenus` も案内） |
+| `AcceptDialog`・`CancelDialog` | なし（固定の期限） | `StillRunning` | `UAIP.Editor.UIAutomation.GetActiveDialog` |
+| GameFeatures の Create / Delete | なし（固定の期限） | `StillRunning` | `UAIP.Editor.GameFeatures.GetGameFeatureInfo` |
+| `FindGameplayTagReferencers` | なし | `Stopped` | — |
+| 待ち行列の中で実行される前に期限が切れたコマンド | — | `NotStarted` | — |
+
+`WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、待ち切れなかったときに成功を返していましたが、これからは観測した値つきの `Timeout` を返します。`FillForm` は、全体の期限が過ぎた時点で手を付けていない欄があれば `Timeout` を返し、欄ごとの結果は `FieldResults` に残ります。シナリオは、値によらず `Timeout` のステップを再試行しません。
+
+---
+
 ## UAIP.Core
 
 検索・ヘルスチェック・セッション管理などのシステムレベルコマンド。
@@ -1140,7 +1180,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 >
 > **これは best effort です。** 例外が届くのは Python のバイトコードの合間だけなので、ネイティブ呼び出し（`time.sleep` や長いエンジン呼び出しなど）の途中にいるスクリプトは、その呼び出しが戻った時点で初めて止まります。打ち切り前に行われた編集は**残ります**。例外を握りつぶすスクリプトは止まらず（1 秒ごとに送り直されます）、繰り返し送られる例外がスクリプト自身の後始末を中断することもあります。期限後は、同じスレッドで動く他の Python に例外が届くこともあります。スクリプトが起動したスレッドは止まりません。打ち切りは Python 3.11 のビルドでだけ使え、他の版では打ち切りを求めた呼び出しが `AbilityUnavailable` で拒否されます。
 >
-> **打ち切られた呼び出し**は `Timeout` を返し、`Data.Aborted: true`・`Data.NotExecuted: false`（スクリプトは部分的に実行済み。再実行の前にエディタの状態を確認してください）が付きます。`Data` には `AbortAfterSeconds`、`AbortSource`（`Argument` または `Config`）、`DeadlineExceeded`、`Aborted`、`AbortSignalsSent`、`ElapsedSeconds` が載り、該当する場合に限り `NotExecuted`、`AbortDrainFailed`、`AbortInjectionFailed` も載ります。引数で `0` を明示した場合は `AbortAfterSeconds` と `AbortSource` の 2 キーだけ、ini 由来の `0` では `Data` は付きません。
+> **打ち切られた呼び出し**は `Timeout` を `WorkAfterTimeout: Stopped` で返します（スクリプトは部分的に実行済みで、その編集は残ります。再実行の前にエディタの状態を確認してください）。`Data` には `AbortAfterSeconds`、`AbortSource`（`Argument` または `Config`）、`DeadlineExceeded`、`AbortSignalsSent`、`ElapsedSeconds` が載り、該当する場合に限り `AbortDrainFailed`、`AbortInjectionFailed` も載ります。引数で `0` を明示した場合は `AbortAfterSeconds` と `AbortSource` の 2 キーだけ、ini 由来の `0` では `Data` は付きません。
 >
 > **スクリプトからマテリアルの親を書く場合。** スクリプトは、マテリアルインスタンス・マテリアル関数インスタンスの親や、関数呼び出しのノードの関数を、`SetAssetProperty` なら断られる値に書けてしまいます。`set_editor_property` は戻され（値は元に戻り、理由はエディタのログに出て `LogOutput` には載りません）、`unreal.MaterialEditingLibrary.set_material_instance_parent` は `RuntimeError` になります。Python の属性代入と `notify_mode=NEVER` は防げません。詳しくは[マテリアルインスタンス・マテリアル関数インスタンスの `Parent` の書き込み](#material-parent-refusals)を参照してください。
 >
@@ -4609,7 +4649,7 @@ LiveLink の構成変更は同時に 1 つしか走りません。プリセッ�
 
 | コマンド | 説明 |
 |---|---|
-| `DiscoverLiveLinkMessageBusProviders` | 探索 ping をブロードキャストし、`DurationSeconds`（[1, 30] に切り詰め。適用値は `EffectiveDurationSeconds` として返る）以内に応答した提供元を返す。各応答は不透明な `Token` と `ProviderName` として返り、**ネットワークアドレスそのものは返さない**。Token はその探索を行ったセッションでのみ、かつ短い TTL の間だけ解決でき、他のセッションからは見えも使えもしない。`IncludeSensitiveDetails: true` は各提供元の `MachineName` を追加し、`LiveLinkNetworkDiscovery` に**加えて** `LiveLinkSourceInspectSensitive` が必要（要求の有無にかかわらず Capability 名は `SensitiveDetailsRequiredCapability` として返る）。探索は同時に 1 つまで（`TooManyRequests`）。非同期。`LiveLinkNetworkDiscovery` が必要 |
+| `DiscoverLiveLinkMessageBusProviders` | 探索 ping をブロードキャストし、`DurationSeconds`（範囲は [1, 30]。範囲外は切り詰めずに `InvalidParams`。適用値は `EffectiveDurationSeconds` として返る）以内に応答した提供元を返す。各応答は不透明な `Token` と `ProviderName` として返り、**ネットワークアドレスそのものは返さない**。Token はその探索を行ったセッションでのみ、かつ短い TTL の間だけ解決でき、他のセッションからは見えも使えもしない。`IncludeSensitiveDetails: true` は各提供元の `MachineName` を追加し、`LiveLinkNetworkDiscovery` に**加えて** `LiveLinkSourceInspectSensitive` が必要（要求の有無にかかわらず Capability 名は `SensitiveDetailsRequiredCapability` として返る）。探索は同時に 1 つまで（`TooManyRequests`）。非同期。`LiveLinkNetworkDiscovery` が必要 |
 | `ConnectLiveLinkMessageBusSource` | 探索で見つかった提供元を、探索が返した `Token` で指定してクライアントへ新しい Source として接続する。Token の所有者・TTL・提供元の有効性は構築前に再検証され、どれで失敗しても `InvalidParams` として返る。返すのは新しい `SourceGuid` と `ProviderName` のみで、**Subject が現れたかどうかは待たないし報告もしない** — 正常な接続でもしばらく Subject が 0 件のことがあるため。それは `ListLiveLinkSources` / `ListLiveLinkSubjects` で確認する。`LiveLinkSourceConnect` が必要 |
 
 ### 録画（4）
@@ -5005,7 +5045,7 @@ PIE / Standalone でのテスト実行。
 | 🆓 `AssertActorProperty` | アクタープロパティが期待値と一致することをアサート `IncludeSecretValues` を受け付けます。秘密のプロパティは、3 つの許可がそろわなければ比べず、読めないプロパティと同じ形で失敗します。比べたときも、期待値・実際の値をログに書きません — [シークレット値の読み取り](#reading-secret-values) を参照。 |
 | 🆓 `AssertWorldState` | 複数プロパティを 1 回でバッチアサート `IncludeSecretValues` を受け付けます。秘密のプロパティは、3 つの許可がそろわなければ比べず、読めないプロパティと同じ形で失敗します。比べたときも、期待値・実際の値をログに書きません — [シークレット値の読み取り](#reading-secret-values) を参照。 |
 
-> **`WaitSeconds` — 成功時の `Result`。** `WaitedSeconds`（数値）を返します。値は要求した秒数で、実際に経過した時間の実測値ではありません。
+> **`WaitSeconds` — 成功時の `Result`。** `ElapsedSeconds`（数値。旧 `WaitedSeconds`）を返します。値は要求した秒数で、実際に経過した時間の実測値ではありません。
 
 ---
 
