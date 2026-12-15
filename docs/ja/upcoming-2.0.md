@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-11-27（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-14（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -231,9 +231,9 @@
 
 ### ⚠️ 破壊的変更: 自分の期限で止まるコマンドは `Timeout` を返します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
-- **現在:** `WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding` は、成果物に `Status: "Timeout"` を入れて成功します。`WaitForCondition` と `RunFunctionalTest` は、`Data.TimedOut: true` を伴う `ExecutionFailed` を返します。例: `StartPIE`・`LoadMap`・`WaitForWidget`・`CompileNiagaraSystem`・`FillForm` も違います。
-- **2.0.0:** これらは `Timeout` を返します。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
-- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。
+- **現在:** `WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、期限に達しても成功します。前の 3 つは成果物に `Status: "Timeout"`（または `CompileState: "Timeout"`）を入れ、`FindGameplayTagReferencers` は成果物に `TimedOut: true` を入れます。`FillForm` も、手を付けていない欄が残ったまま全体の期限に達しても成功します。`WaitForCondition` と `RunFunctionalTest` は、`Data.TimedOut: true` を伴う `ExecutionFailed` を返します。例: `StartPIE`・`LoadMap`・`WaitForWidget`・`CompileNiagaraSystem`・`FillForm` も違います。
+- **2.0.0:** これらは `Success: false` の `Timeout` を返します。成功から失敗に変わるのは、`WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers`・`FillForm` の 5 つです（`FillForm` は、全体の期限で手を付けていない欄が残るときだけです。処理した欄に失敗があっても `Timeout` を返し、各欄の結果は `FieldResults` に残ります）。成果物の `Status: "Timeout"` と `CompileState: "Timeout"` は残ります。`FindGameplayTagReferencers` は、それまでに見つけた参照元を `Result` に載せるので、見落としがあっても成功と読み違えません。`RecompileGlobalShaders` は、期限のあとにコンパイルの完了を待ち続けなくなります。期限で返り、コンパイルはエディタで続きます（`WaitForShaderCompilation` で確かめます）。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
+- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。5 つのコマンドの成功の応答を「終わった」と扱っていたスクリプトは、`ErrorCode: Timeout` も確かめてください。
 
 ### ⚠️ 破壊的変更: `Timeout` の HTTP ステータスは 504 です
 - **現在:** `Timeout` は、`api.md` に書いたとおり HTTP 408 です。
@@ -277,8 +277,13 @@
 
 ### ⚠️ 破壊的変更: 許される範囲の外にある上限は、拒否します
 - **現在:** コマンドは、時間の上限を範囲に丸めたり（例: `CompileNiagaraSystem`・LiveLink の検出・`WaitForWidget` の下限）、効かない値を受け付けたり（`RunEditorPythonScript` の `TimeoutSec`）します。
-- **2.0.0:** 許される範囲の外の値は `InvalidParams` を返します。
+- **2.0.0:** 許される範囲の外の値は `InvalidParams` を返し、コマンドは実行されません。範囲はスキーマ（`Minimum`・`Maximum`・`ExclusiveMinimum`）で宣言し、`DescribeCommand` で読めます。特別な意味を持つ値は範囲の中に残します（`RunEditorPythonScript` の `AbortAfterSeconds` の 0 は「打ち切らない」）。例: 範囲は、`CompileNiagaraSystem` が 5〜110 秒、`WaitForWidget` が期限 0.05〜30 秒とポーリングの間隔 0.05〜5 秒、`LoadMap` と `StartPIE` が 0 より大きく 120 秒まで、シェーダーと Live Coding のコマンドが 5〜300 秒、`DiscoverLiveLinkMessageBusProviders` の `DurationSeconds` が 1〜30 秒です。
 - **移行:** `DescribeCommand` が宣言する範囲の中の値を送ってください。
+
+### `CompileNiagaraSystem` は期限を実時間で測ります
+- **現在:** 期限はエディタのフレーム時間の合計なので、フレームが詰まると、渡した秒数より長く待ちます。
+- **2.0.0:** 期限は実際に経過した時間で測るので、渡した秒数で終わります。エディタのフレームが遅いときは、1.x より早く終わることがあります。
+- **移行:** コンパイルに足りる長さの期限を渡してください。余分な待ちに頼らないでください。
 
 ### ⚠️ 破壊的変更: 編集できない AnimNotify のフィールドは `PolicyViolation` です
 - **現在:** 汎用のプロパティのコマンドは、編集できない AnimNotify のフィールドに `NotAllowed` を返します。
@@ -522,6 +527,21 @@
 - **2.0.0:** 3 つのキーを削除します。期限は、`ErrorCode: Timeout` と `Result.WorkAfterTimeout` から読みます。値は、`NotStarted`（何も始めなかった）・`Stopped`（作業を止めた、またはコマンドが待っただけ）・`StillRunning`（エディタが続けている）のいずれかです。`StillRunning` で、あとから結果を確かめられるコマンドがあるときは、`Result.SuggestedCommands` がそれを示します。期限の前に観測した値は、`Result` に入ることがあります。`WaitForPendingInteraction` は非推奨で、1.x の応答のままです。`WorkAfterTimeout` は `UAIP.Core.WaitForJob`（2.0.0 で追加）が返します（「1 つのファミリーのジョブを問い合わせ・取り消し・待機するコマンドは非推奨です」を参照）。
 - **移行:** `ErrorCode` で分岐してから、`WorkAfterTimeout` を読んでください。「ErrorCode と拒否」も参照してください。
 
+### ⚠️ 破壊的変更: 期限を表すキーと、これらのコマンドの経過時間のキーは置き換わります
+- **現在:** `RunFunctionalTest` は、期限が切れたレポートの `Result` に `"TimedOut"` を書きます。`WaitForCondition` と `FindGameplayTagReferencers` の成果物は `TimedOut` を持ち、`WaitForWidget` の成果物は `TerminationReason: "TimedOut"` を持ちます。`RunEditorPythonScript` は `Aborted` と `NotExecuted: false` を返し、キューでの待ちが尽きたコマンドは `NotExecuted: true` を返します。`FillForm` と `WaitForWidget` の `ElapsedSeconds` は文字列で、この種のほかのコマンドは `ElapsedMs`・`ElapsedSec`・`ExecutionTimeSec`・`WaitedSeconds` を使います（例: `WaitSeconds`・`CompileLiveCoding`・シェーダーの待機・`RunGauntletTest`）。
+- **2.0.0:** `RunFunctionalTest` のレポートの `Result` は `"Timeout"` です。`TimedOut` のキー、`TerminationReason: "TimedOut"`、`Aborted`、`NotExecuted` は削除します（一致したときの `TerminationReason: "Matched"` は残ります）。キューでの待ちが尽きたコマンドは `WorkAfterTimeout: NotStarted` を返します。経過時間はすべて `ElapsedSeconds` で、小数を持てる秒の数値です。`RunAutomationTest`・`RunAutomationSpec`・`RunRuntimeAutomationTest` のレポートの中の、1 テストの時間は変わりません。
+- **移行:** これらのキーの代わりに `ErrorCode: Timeout` と `WorkAfterTimeout` を読み、`ElapsedSeconds` は数値として読んでください。
+
+### ⚠️ 破壊的変更: Toolset のコマンドと `LoadPrimaryAsset` の期限切れの `Result` は object です
+- **現在:** `Toolset.*` コマンドや `LoadPrimaryAsset` が期限切れになると、`Result` は `null` です。
+- **2.0.0:** `Result` は `WorkAfterTimeout` を持つ object です。`Toolset.*` コマンドの期限切れは常に `StillRunning` で、`SuggestedCommands` は付きません。
+- **移行:** `null` の `Result` を、期限切れの印として扱わないでください。
+
+### ⚠️ 破壊的変更: シナリオは、期限切れになったステップを再試行しなくなります
+- **現在:** 期限切れになって `ExecutionFailed` を返したステップ（例: `LoadMap`・`CompileNiagaraSystem`・GameFeature プラグインの作成・`WaitForCondition`）は、ステップに再試行が設定されていれば再試行されます。
+- **2.0.0:** これらのステップは `Timeout` を返し、シナリオは `WorkAfterTimeout` の値によらず `Timeout` を再試行しません。ステップは失敗し、シナリオは止まります。今まで成功を返していたステップが `Timeout` を返すようになったもの（例: `WaitForShaderCompilation`）も、同じようにステップが失敗します。何かを始めたステップを二重に実行せず、再試行でステップに宣言した期限を超えて待たないためです。
+- **移行:** ステップの期限を延ばすか、あとのステップに状態を確かめるコマンド（`Result.SuggestedCommands` が示すもの）を置いてください。
+
 ### ⚠️ 破壊的変更: 応答の待ちが尽きたことは、どの経路でも同じ形で報告します
 - **現在:** 形は経路によって違います。HTTP は `ErrorCode: ExecutionFailed` の 408 を返し、MCP は HTTP 200 の JSON-RPC エラー -32000（「rate limit exceeded」の番号）を返し、WebSocket は `{"event":"CommandTimeout","requestId": …}` を送って、あとから届く完了を捨てます。
 - **2.0.0:** どの経路も、`Timeout` と `WorkAfterTimeout: StillRunning` を持つコマンドのエンベロープを返します。コマンドはエディタの中で動き続けます。
@@ -733,3 +753,4 @@
 - 2026-11-27: changelog の [バージョニング方針](changelog.md#バージョニング方針) にある ⚠️ の印の基準を変えました。1.3.0 の次のリリース以降は、1.3.0 で成功していた呼び出しが基準です。
 - 2026-11-27: changelog の [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を書き直しました。例外が 2 つになりました。Epic 社がエンジン API を削除したときのコマンドの削除と、前もって告知した `Experimental` のコマンドの削除です。
 - 2026-11-27: `DragGraphNode`・`ConnectGraphPins` と、1 つのファミリーのジョブのコマンドが 2.0.0 でどう残るかを決めました。1.x の形のままで、置き換えのコマンドがそろったときに非推奨になります。`UAIP.Core.WaitForJob` と、シナリオの `ArtifactIds` から `Artifacts` への変更を足しました。
+- 2026-12-14: コマンドの期限切れについて詳しく足しました。期限切れで成功ではなく失敗になるコマンド、断る範囲、置き換わるキー、object になる `Result`、シナリオの再試行、`CompileNiagaraSystem` の実時間です。

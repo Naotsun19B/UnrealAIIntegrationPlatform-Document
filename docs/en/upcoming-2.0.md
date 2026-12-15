@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-11-27 (see "Update history" at the end)
+> Last updated: 2026-12-14 (see "Update history" at the end)
 
 ## About this page
 
@@ -233,9 +233,9 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a command that stops at its own deadline returns `Timeout`
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
-- **Now:** `WaitForShaderCompilation`, `RecompileGlobalShaders` and `CompileLiveCoding` succeed with `Status: "Timeout"` in their artifact. `WaitForCondition` and `RunFunctionalTest` return `ExecutionFailed` with `Data.TimedOut: true`. For example, `StartPIE`, `LoadMap`, `WaitForWidget`, `CompileNiagaraSystem` and `FillForm` also differ.
-- **2.0.0:** They return `Timeout`. The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
-- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move.
+- **Now:** `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding` and `FindGameplayTagReferencers` succeed when they run out of time: the first three with `Status: "Timeout"` (or `CompileState: "Timeout"`) in their artifact, and `FindGameplayTagReferencers` with `TimedOut: true` in its artifact. `FillForm` succeeds as well when the overall deadline is reached with fields it has not touched. `WaitForCondition` and `RunFunctionalTest` return `ExecutionFailed` with `Data.TimedOut: true`. For example, `StartPIE`, `LoadMap`, `WaitForWidget`, `CompileNiagaraSystem` and `FillForm` also differ.
+- **2.0.0:** They return `Timeout`, with `Success: false`. The five commands that succeeded now fail: `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding`, `FindGameplayTagReferencers` and `FillForm` (the last only when fields remain untouched at the overall deadline; it returns `Timeout` even if some of the fields it did process failed, and the result of each field stays in `FieldResults`). The artifact keeps `Status: "Timeout"` and `CompileState: "Timeout"`. `FindGameplayTagReferencers` returns the referencers it found so far in `Result`, so a call that missed some is not read as a success. `RecompileGlobalShaders` no longer keeps waiting for the compile after the deadline: it returns at the deadline and the compile goes on in the editor (read it with `WaitForShaderCompilation`). The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
+- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move. A script that treated a successful response of the five commands as "finished" has to check `ErrorCode: Timeout` as well.
 
 ### ⚠️ Breaking: the HTTP status of `Timeout` is 504
 - **Now:** `Timeout` is HTTP 408, as `api.md` documents.
@@ -279,8 +279,13 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a limit outside the allowed range is refused
 - **Now:** A command rounds a time limit into its range (for example `CompileNiagaraSystem`, the LiveLink discovery and the lower limit of `WaitForWidget`), or accepts a value that has no effect (the `TimeoutSec` of `RunEditorPythonScript`).
-- **2.0.0:** A value outside the allowed range returns `InvalidParams`.
+- **2.0.0:** A value outside the allowed range returns `InvalidParams`, and the command does not run. The range is declared in the schema (`Minimum`, `Maximum` and `ExclusiveMinimum`) and is read with `DescribeCommand`. A value that has a special meaning stays inside the range (the `AbortAfterSeconds` of `RunEditorPythonScript`: 0 means "do not abort"). For example, the ranges are `CompileNiagaraSystem` 5 to 110 seconds, `WaitForWidget` 0.05 to 30 seconds for the timeout and 0.05 to 5 seconds for the polling interval, `LoadMap` and `StartPIE` above 0 up to 120 seconds, the shader and Live Coding commands 5 to 300 seconds, and `DiscoverLiveLinkMessageBusProviders` 1 to 30 seconds for `DurationSeconds`.
 - **Migrate:** Send a value inside the range that `DescribeCommand` declares.
+
+### `CompileNiagaraSystem` measures its deadline by the clock on the wall
+- **Now:** The deadline is the sum of the editor's frame times, so a slow frame makes the call wait longer than the number of seconds you passed.
+- **2.0.0:** The deadline is measured by real elapsed time, so it ends at the number of seconds you passed, and a call can end sooner than in 1.x when the editor's frames are slow.
+- **Migrate:** Pass a deadline that is long enough for the compile, and do not rely on the extra wait.
 
 ### ⚠️ Breaking: a field of an AnimNotify that cannot be edited is `PolicyViolation`
 - **Now:** The generic property commands return `NotAllowed` for a field of an AnimNotify that cannot be edited.
@@ -524,6 +529,21 @@ Everything here already works in 1.3.0.
 - **2.0.0:** The three keys are removed. A deadline is read from `ErrorCode: Timeout` and `Result.WorkAfterTimeout`, which is `NotStarted` (nothing was started), `Stopped` (the work was stopped, or the command only waited) or `StillRunning` (the editor goes on). When it is `StillRunning` and a command can check the result later, `Result.SuggestedCommands` names it. Values observed before the deadline may be in `Result`. `WaitForPendingInteraction` is Deprecated and keeps its 1.x response; `UAIP.Core.WaitForJob` (added in 2.0.0) returns `WorkAfterTimeout` (see "The commands that ask about, cancel or wait for the jobs of one family are Deprecated").
 - **Migrate:** Branch on `ErrorCode`, then read `WorkAfterTimeout`. See also "ErrorCode and refusals".
 
+### ⚠️ Breaking: the keys that mark a deadline, and the elapsed-time keys of these commands, are replaced
+- **Now:** `RunFunctionalTest` writes `"TimedOut"` as the `Result` of a report that ran out of time. The artifacts of `WaitForCondition` and `FindGameplayTagReferencers` carry `TimedOut`, and the artifact of `WaitForWidget` carries `TerminationReason: "TimedOut"`. `RunEditorPythonScript` returns `Aborted` and `NotExecuted: false`, and a command whose wait in the queue ran out returns `NotExecuted: true`. The `ElapsedSeconds` of `FillForm` and `WaitForWidget` is a string, and other commands of this kind use `ElapsedMs`, `ElapsedSec`, `ExecutionTimeSec` or `WaitedSeconds` (for example `WaitSeconds`, `CompileLiveCoding`, the shader waits and `RunGauntletTest`).
+- **2.0.0:** The `Result` of the `RunFunctionalTest` report is `"Timeout"`. The `TimedOut` keys, `TerminationReason: "TimedOut"`, `Aborted` and `NotExecuted` are removed (the `TerminationReason: "Matched"` of a match stays). A command whose wait in the queue ran out returns `WorkAfterTimeout: NotStarted`. Every elapsed time is `ElapsedSeconds`, a number of seconds that can have a fraction. The time of a single test inside the report of `RunAutomationTest`, `RunAutomationSpec` and `RunRuntimeAutomationTest` does not change.
+- **Migrate:** Read `ErrorCode: Timeout` and `WorkAfterTimeout` instead of these keys, and read `ElapsedSeconds` as a number.
+
+### ⚠️ Breaking: the `Result` of a deadline of a Toolset command and of `LoadPrimaryAsset` is an object
+- **Now:** When a `Toolset.*` command or `LoadPrimaryAsset` runs out of time, `Result` is `null`.
+- **2.0.0:** `Result` is an object that carries `WorkAfterTimeout`. A deadline of a `Toolset.*` command is always `StillRunning`, and carries no `SuggestedCommands`.
+- **Migrate:** Do not treat a `null` `Result` as the sign of a deadline.
+
+### ⚠️ Breaking: a scenario no longer retries a step that ran out of time
+- **Now:** A step that ran out of time and returned `ExecutionFailed` (for example `LoadMap`, `CompileNiagaraSystem`, creating a GameFeature plugin and `WaitForCondition`) is retried when the step has a retry set.
+- **2.0.0:** These steps return `Timeout`, and a scenario does not retry a `Timeout`, whatever `WorkAfterTimeout` says. The step fails and the scenario stops. A step that succeeded before and now returns `Timeout` (for example `WaitForShaderCompilation`) fails the step in the same way. The reason is that a step that started something would run twice, and a retry would wait beyond the deadline the step declared.
+- **Migrate:** Give the step a longer deadline, or put a command that checks the state (the one named in `Result.SuggestedCommands`) in a later step.
+
 ### ⚠️ Breaking: a wait for a response that runs out is reported in the same form on every route
 - **Now:** The form depends on the route. HTTP returns 408 with `ErrorCode: ExecutionFailed`, MCP returns an HTTP 200 with a JSON-RPC error -32000 (the number of "rate limit exceeded"), and WebSocket sends `{"event":"CommandTimeout","requestId": …}` and drops the completion that arrives later.
 - **2.0.0:** Every route returns the command envelope with `Timeout` and `WorkAfterTimeout: StillRunning`. The command goes on running in the editor.
@@ -735,3 +755,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: The basis of the ⚠️ mark in the [Versioning Policy](changelog.md#versioning-policy) of the changelog was changed. From the release after 1.3.0, it is the calls that succeeded in 1.3.0.
 - 2026-11-27: The [Deprecation policy](changelog.md#deprecation-policy-rarely-removed) of the changelog was rewritten. It now has two exceptions: removing a command when Epic removes an engine API, and removing an `Experimental` command that was announced beforehand.
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
+- 2026-12-14: The deadline of a command was added in more detail: the commands that fail instead of succeeding when they run out of time, the ranges that are refused, the replaced keys, a `Result` that is an object, the scenario retry, and the wall clock of `CompileNiagaraSystem`.
