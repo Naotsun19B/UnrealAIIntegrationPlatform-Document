@@ -138,6 +138,34 @@ What this feature does provide:
 
 ---
 
+## Unreal Engine’s official MCP server
+
+Unreal Engine’s `ModelContextProtocol` plugin runs a separate server from the UAIP MCP Bridge. **UAIP Safety Policy does not apply to requests sent to the official server.** If you do not use it, stop it and check its startup settings, launch arguments and any external process that starts it.
+
+### Startup warnings on Win64
+
+Builds with this integration check the official server in the same process once during startup. This covers games (including `-game`), dedicated servers, commandlets and processes that cannot render (such as `-nullrhi`). Server and Client targets can include the plugin through engine defaults. Whether the server starts automatically, explicitly or under external management, a positive check produces at most one `LogUAIPCore` warning per process, including during automated tests.
+
+**UE 5.9** reports a listener. The official server has no authentication.
+
+```text
+Unreal Engine's official MCP server reports that it is listening. This server has no authentication. UAIP Safety Policy does not apply. If unused, stop the server and disable its launch mechanism.
+```
+
+**UE 5.8** reports a valid HTTP router even if the listener failed to start. Verify the listener separately.
+
+```text
+Unreal Engine's official MCP server has a valid HTTP router. Listening is unverified. UAIP Safety Policy does not apply. If unused, stop the server and disable its launch mechanism.
+```
+
+The regular graphical editor keeps its existing notification and fallback log. Suppressing the notification, temporarily losing the UI or using `-RenderOffScreen` alone does not trigger this warning.
+
+**No warning does not guarantee safety.** The check can miss a server that starts later. It also stays silent if the integration is absent or the official plugin is unavailable, disabled or unloaded. Logging settings can hide warnings. Check the build configuration, the official server’s startup log and its current listening state.
+
+### Relinking precompiled Game objects
+
+On UE 5.8 and 5.9, the build stops before linking if the official MCP plugin’s inclusion differs from the precompiled Game build or if UAIP cannot verify `Config/OfficialMcpBuild.json`. The build error identifies the target and reason. Place the UAIP plugin source under your project’s `Plugins` directory and rebuild with the project’s settings. This check does not apply when loading editor DLLs.
+
 ## Capability reference
 
 Each command declares the capabilities it requires. A command runs only when the process holds every required capability (Layer 1) and, if the session is bound to a role, that role doesn't deny any of them (Layer 1.5). Capabilities are either **DefaultAllow** (granted automatically) or **DefaultDenied** (must be explicitly enabled in `Config/DefaultUAIP.ini`).

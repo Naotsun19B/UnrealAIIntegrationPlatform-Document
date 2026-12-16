@@ -138,6 +138,34 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 
 ---
 
+## Unreal Engine 公式の MCP サーバー
+
+Unreal Engine の `ModelContextProtocol` プラグインは、UAIP の MCP Bridge とは別にサーバーを起動します。**公式サーバーに送った要求には UAIP の Safety Policy が適用されません。** 使わない場合は停止し、次回起動しないように設定、起動引数、外部の起動元を見直してください。
+
+### Win64 の起動時警告
+
+この機能を組み込んだビルドでは、起動中に一度だけ同じプロセスの公式サーバーの状態を確認します。対象はゲーム（`-game` を含む）、専用サーバー、コマンドレット、描画できないプロセス（`-nullrhi` など）です。Server / Client でもエンジンの既定設定で公式プラグインが組み込まれることがあります。自動起動、明示的な起動、外部管理のいずれでも、次の条件に該当すると、自動テスト中も含めてプロセスごとに最大 1 件の Warning が `LogUAIPCore` に出ます。
+
+**UE 5.9** では公式サーバーが待受中と報告したときに出ます。このサーバーには認証がありません。
+
+```text
+Unreal Engine's official MCP server reports that it is listening. This server has no authentication. UAIP Safety Policy does not apply. If unused, stop the server and disable its launch mechanism.
+```
+
+**UE 5.8** では HTTP ルーターが有効なら、待受に失敗していても出ます。待受の成否は別途確認してください。
+
+```text
+Unreal Engine's official MCP server has a valid HTTP router. Listening is unverified. UAIP Safety Policy does not apply. If unused, stop the server and disable its launch mechanism.
+```
+
+描画できる通常のエディタでは、従来の通知と表示できないときのログを維持します。通知の抑止、一時的な表示不能、`-RenderOffScreen` の指定だけではこの警告は出ません。
+
+**警告がなくても安全とは限りません。** 確認後にサーバーが起動しても再確認しません。警告機能を組み込んでいない場合や、公式プラグインが未導入、無効、未ロードの場合も警告は出ません。ログ設定によっては警告が見えないため、ビルド構成、公式サーバーの起動ログ、現在の待受状態を確認してください。
+
+### ビルド済み Game 部品の再リンク
+
+UE 5.8 / 5.9 では、公式 MCP の組み込み条件が Game 部品の生成時と異なる場合や、`Config/OfficialMcpBuild.json` の記録を確認できない場合、リンク前にビルドが停止します。エラーに表示される対象と理由を確認し、UAIP のソースをプロジェクトの `Plugins` フォルダーに置いて、利用先の設定で再ビルドしてください。エディタの DLL を読み込むだけの場合、この照合は行いません。
+
 ## Capability リファレンス
 
 各コマンドは必要な Capability を宣言しています。プロセスが必要な Capability をすべて持っており（Layer 1）、かつセッションが役割に束縛されている場合はその役割がいずれも拒否していないとき（Layer 1.5）だけコマンドを実行できます。Capability には **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）の 2 種類があります。
