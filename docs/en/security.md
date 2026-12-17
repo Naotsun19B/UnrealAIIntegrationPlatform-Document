@@ -106,7 +106,7 @@ MCP runs as a stdio child of the AI client, so authentication is whatever the AI
 
 ### Instance proof
 
-A Bearer token or role token only proves the request carries *a* credential — it does not prove the program on the target port is genuinely *this project's* editor. Nothing stops the port from being answered by a different project's UAIP editor that restarted onto the same port, an unrelated program, or a forwarded/relayed connection; sending a credential to any of those hands it to whoever is actually listening. Since **UAIP 1.2.0**, both the MCP Bridge and the [Claude Code Plugin](claude-code-plugin.md) verify the editor's identity before attaching a credential to a request, using a new unauthenticated route:
+A Bearer token or role token only proves the request carries *a* credential — it does not prove the program on the target port is genuinely *this project's* editor. Nothing stops the port from being answered by a different project's UAIP editor that restarted onto the same port, an unrelated program, or a forwarded/relayed connection; sending a credential to any of those hands it to whoever is actually listening. Since **UAIP 1.2.0**, both the MCP Bridge and the [Claude Code Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/claude-code-plugin.md) verify the editor's identity before attaching a credential to a request, using a new unauthenticated route:
 
 ```
 GET /uaip/instance-proof?challenge=<64-char lowercase hex>
