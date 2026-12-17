@@ -2,7 +2,7 @@
 
 # クイックスタート — 5 分で AI から最初のコマンドを実行する
 
-このページは、まっさらな状態から AI クライアント経由で UAIP コマンドを実行できるようになるまでの最短ルートをまとめたものです。所要時間はおよそ 5 分です。詳細なインストール手順・トラブルシューティング・クライアント別の設定は [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
+このページは、まっさらな状態から AI クライアント経由で UAIP コマンドを実行できるようになるまでの最短ルートをまとめたものです。所要時間はおよそ 5 分です。詳細なインストール手順・トラブルシューティング・クライアント別の設定は [MCP Bridge のドキュメント](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/README.md) を参照してください。
 
 ---
 
@@ -40,7 +40,7 @@
 
 ## 3. MCP Bridge をインストールする（1 分）
 
-Bridge は AI クライアントと UE Editor をつなぐ薄い Python プロキシです。エディタが起動していなければ自動で立ち上げる役割も担います。**Bridge はプラグイン本体とは別配布** — このリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip`（UE バージョン非依存の単一 zip）をダウンロードしてプロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開し、インストーラを実行してください：
+Bridge は AI クライアントと UE Editor をつなぐ薄い Python プロキシです。エディタが起動していなければ自動で立ち上げる役割も担います。**Bridge はプラグイン本体とは別配布** — 専用のリポジトリから [MCP Bridge (Python) 1.3.1](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases/tag/MCPBridge-v1.3.1)（`UAIP-MCPBridge-1.3.1.zip`。UE バージョン非依存の単一 zip）をダウンロードしてプロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開し、インストーラを実行してください：
 
 ```powershell
 cd <展開先>/UAIPMCPBridge
@@ -57,7 +57,7 @@ cd <展開先>/UAIPMCPBridge
 
 ## 4. AI クライアントに MCP サーバを登録する（1 分）
 
-インストーラが表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。形式は次の通り：
+インストーラが表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[クライアント別の手順](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/README.md) を参照してください。形式は次の通り：
 
 ```json
 {

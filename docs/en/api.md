@@ -117,7 +117,7 @@ uaip_execute(
 
 The bridge sets `SessionId` automatically if omitted (`MCP-Anonymous-<guid>`).
 
-**Since UAIP 1.2.0**, `TimeoutSeconds` is accepted here too — same field, same rules as §2.1 (1–1800, default 120, top level rather than inside `Params`, refused before the command runs when it is out of range or the wrong type). The refusal is a JSON-RPC invalid-params error rather than HTTP 400. The bridge extends its own wait, and the window during which it suppresses health polling, to match — see [Connection Methods → Long-running commands](connections.md#long-running-commands-and-the-120-s-async-timeout).
+**Since UAIP 1.2.0**, `TimeoutSeconds` is accepted here too — same field, same rules as §2.1 (1–1800, default 120, top level rather than inside `Params`, refused before the command runs when it is out of range or the wrong type). The refusal is a JSON-RPC invalid-params error rather than HTTP 400. The bridge extends its own wait, and the window during which it suppresses health polling, to match — see [MCP Bridge → Long-running commands](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/python/usage.md#long-running-commands-and-the-120-s-async-timeout).
 
 ---
 

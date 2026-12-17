@@ -201,20 +201,7 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 #### MCP Bridge 1.3.1 — 2026-12-17 リリース済み
 
-ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
-
-**変更**
-
-- ⚠️ **`uaip_reload_config` は、既定ではプロジェクト（`uproject_path`）を切り替えなくなりました。切り替える reload は `PolicyViolation` で拒否され、何も変わりません。** プロジェクトは、エディタが読む `Config/DefaultUAIP.ini`（`[UAIP.SafetyPolicy]` を含む）を決めるので、reload でプロジェクトを切り替えられると、エージェントが同じ PC の別のプロジェクトの許可設定を借りられてしまいました。今と違う `UProjectPath` を渡す、または `config.json` の `uproject_path` を書き換えてから reload すると、ゲストモード（`attach_only`）でも拒否されます。応答には `config.json` が今と違う項目も挙げられ、MCP クライアントを再接続するとその値でブリッジが起動する旨が添えられます。同じパスの再指定は、別の表記（大文字小文字・区切り文字・`.` / `..`）を含めて、従来どおり通り、今の表記が保たれます。**対処**: プロジェクトを切り替えるには、`config.json` の `uproject_path`（または `UAIP_UPROJECT_PATH`）を書き換えて MCP クライアントを再接続します。reload で切り替え続けたいときは、ブリッジを起動する前に、新しいキー `allow_reload_project_switch` を `config.json`（または `UAIP_ALLOW_RELOAD_PROJECT_SWITCH`）で `true` にします。このキーはブリッジの起動時にだけ読まれ、`allow_reload_launch_command` とは独立です。`true` のときは、プロジェクトを切り替えた reload のメッセージの末尾に、次のエディタが新しいプロジェクトの ini を読む旨の注記が付き、認証トークン・接続先の記録・ロールのトークンを読む場所も新しいプロジェクトの下に変わります。ブリッジが起動したエディタが動いている間は、切り替えは引き続き拒否されます。`allow_reload_launch_command` を `true` にした環境では、エージェントは任意の実行ファイルと起動引数を選べるので、プロジェクトのパスの固定は単独では保証になりません。詳細は [設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照。
-- ⚠️ **`UProjectPath` にエンジン標準の `-ini:UAIP:` 上書きを埋め込む経路は、`allow_reload_uaip_ini_override` に加えて `allow_reload_project_switch` も要るようになりました。** これまでは `allow_reload_uaip_ini_override` だけで通っていましたが、そのパスは今の値と違うので、プロジェクトの切り替えとして扱われます。`allow_reload_uaip_ini_override` だけが `true` の場合は `PolicyViolation`、`allow_reload_project_switch` だけが `true` の場合は従来どおり `InvalidParams` で拒否されます。受け付けるには、ブリッジを起動する前に両方を `true` にします。
-- **インストーラは、`allow_reload_project_switch` が `true` のときに警告するようになりました。** 安全を緩めるほかの `config.json` のキーと同じ扱いです（`install.ps1` / `install.sh`）。
-- ⚠️ **`uaip_reload_config` は、`allow_reload_engine_command_arguments` が `true` でない限り、`EditorExtraArgs` の中のエンジンに処理をさせる引数を断るようになりました。** 今の引数に無いこの種の要素（コンソールコマンド、Python、commandlet、コンソール変数、プラグインの読み込みなど）は、キー名を示すメッセージとともに `PolicyViolation` で断ります。このキーの既定は `false` で、ブリッジの起動時に 1 回だけ読み、環境変数が `config.json` に優先します。判定は `allow_reload_launch_command` の関門の後にあるので、それを有効にしていない環境では今までと同じ拒否が返ります。
-- ⚠️ **`uaip_reload_config` は、ファイルを読み込ませる形とプロジェクトを切り替える形のうち、新たに断るものを `PolicyViolation` で断ります。どのキーでも通せません。** 設定ファイルを付け替える要素（名前のどこかにある `DEF<ini 名>INI=`、`<ini 名>INI=`、`-cvarsini=`）と、空白の直後に `-` か `/` が来る `UProjectPath` が対象です。`"` を含む `UProjectPath` は `InvalidParams` で断ります。今の値と同じ要素・パスは判定しません。**対処**: 設定はプロジェクトの `Config` に書くか、`config.json` の `uproject_path` でプロジェクトを切り替えてください。
-- ⚠️ **`-uaip-` を含む起動引数と、エンジンに別のファイルを読ませる起動引数を断るようになりました。** `uaip_reload_config` の `EditorExtraArgs` と `UProjectPath`、環境変数 `UAIP_EDITOR_EXTRA_ARGS` は、位置に関わらず `-uaip-` を含むと断ります（エディタはパスなど別の引数に埋め込まれた `-uaip-` も読むためです）。環境変数のときは、ブリッジが起動しません。含んでいるパスは名前を変えてください。reload の `EditorExtraArgs` や `UProjectPath` の `-CmdLineFile=`・`-iniFile=`・`-CustomConfig=`・`IniBootstrap=`・`DEFUAIPINI=`・`UAIPINI=` は、ブリッジがファイルの中身を見られないので、`allow_reload_uaip_ini_override` でも断ります。人が書く環境変数では受け付けます。`Config/CommandLineAliases.ini` は運用者の責任です。ブリッジは別名が展開する中身を読みません。
-
-**修正**
-
-- **`uaip_reload_config` が断られた後の `uaip_get_editor_status` の `RecommendedAction` が、理由を問わず「`config.json` を直す」と案内する誤りを直しました。** これまでは、どの拒否にも、`config.json` を直さないと次の起動でブリッジが起動しないと案内していました。今は、断られた時点の `config.json` の状態に合わせて案内します。ブリッジが起動できないときだけ直すよう案内し、`config.json` が次の起動について何も変えないときは原因ではなかったと案内し、起動コマンド・プロジェクト・起動時にだけ読む設定が今と違う値になっているときは、再接続の前に確かめるよう案内します。拒否文の末尾にはその状態の説明が付き、文言は 2 か所変わります。比べる相手が「今の値」（以前は、ブリッジの起動時の値）になり、空の値は「(not set)」と表示されます。通った reload も、`config.json` のままではブリッジが起動できないときは、同じ注記を返します。`Data.Config.LastReloadError` は文字列のままです。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 ---
 
@@ -672,45 +659,7 @@ MINOR リリースです。以下の変更はすべてプラグインリポジ�
 
 #### MCP Bridge 1.3.0 — 2026-11-26 リリース済み
 
-ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
-
-**追加**
-
-- **エディタを止めたダイアログからの回復。** `ShutdownEditor` か `RestartEditor` が `ModalDialogBlocking: true` で断られたとき（プラグインの `[UAIP.ModalDialog] HandleDialogsOpenedByWrites` が `true` のときだけ起きます）、そのブリッジ自身がエディタを起動していれば、ブリッジがエディタのプロセスを止めます（`RestartEditor` なら起動し直します）。`uaip_reload_config` がエディタを止めるときも同じです。プロセスが止まったことを確かめるまで成功とは報告しません。止まっていた書き込みの結果と未保存の作業は失われます。動いているエディタへ接続しただけのブリッジ、再起動したブリッジ、REST の呼び出しは、この方法では回復しません。プラグインはブリッジ 1.2.0 も受け入れます（`HealthCheck` は 1.2.0 と同じく、ブリッジの最低バージョンとして **1.1.0** を報告します）。ただし、この方法で回復するのはブリッジ 1.3.0 だけなので、更新を勧めます。新しいブリッジの zip をデプロイ先の外に展開し、そのインストーラを実行してください（[デプロイ先の中でインストーラを実行したとき](connections.md#デプロイ先の中でインストーラを実行したとき)を参照）。
-
-- **修復モード：ブリッジの中にデプロイ済みのインストーラを実行すると、壊れている部分だけを作り直します。** インストーラは自分がデプロイ先そのものから実行されていると判断すると「Repair mode: ...」と表示し、デプロイ済みのファイルは残して `.venv/`、`config.json`（既存の設定は残ります）、登録用スニペットだけを作り直します。修復は更新ではありません。新しいリリースに移るには、新しい zip をデプロイ先の外に展開し、そのインストーラを実行してください。
-- **`-UAIPPluginDir`（`install.ps1` / `install.cmd`）と `--uaip-plugin-dir`（`install.sh`）で、`UnrealAIIntegrationPlatform.uplugin` を直接含むフォルダを指定できます。** プラグインが `Plugins` の外にある場合（例：`AdditionalPluginDirectories` の配下）や、コピーが複数見つかった場合に使います。ブリッジはそのフォルダの隣にデプロイされます。
-- **インストーラは、安全でないデプロイを理由と終了コード（13〜19）付きで拒否するようになり、拒否したときは何も削除しません。** 拒否ごとの対処は [トラブルシューティング](troubleshooting.md) にあります。
-- **エディタへの追加コマンドライン引数：環境変数 `UAIP_EDITOR_EXTRA_ARGS` と `uaip_reload_config(EditorExtraArgs=[...])`。** ブリッジがエディタを起動するときに末尾へ付け足します（例：メモリ破壊の調査に `-stomp2malloc`）。次の起動から効き、起動中のエディタには効きません。置き換えるまで有効なまま残り（クラッシュ後の再起動も含む）、`[]` で消せます。既定では reload が `EditorExtraArgs` を拒否するため、`uaip_reload_config(EditorExtraArgs=[...])` が効くのは、`allow_reload_launch_command` を `true` にしてブリッジを起動したときだけです。環境変数はブリッジの起動時に読まれるので、今までどおり使えます（[設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照）。現在の値は `uaip_get_editor_status` の `Data.Config.EditorExtraArgs` で確認できます。ブリッジ自身が管理するフラグ（`-uaip-...`・`-unattended`・`-nopause`）は拒否されます。クライアントが自分の制限を外せないように、SafetyPolicy のフラグ（`-uaip-policy-...`）も拒否されます。これらは `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` で設定してください。[設定 → 実行時の config リロード](config.md#実行時の-config-リロードuaip_reload_config) を参照してください。
-- **エディタが自分の起動したものだと確かめ、その確認をログに残すための設定。** Bridge は、ポートで応答しているのが自分の起動したエディタで、このプロジェクトのものであることを、エディタを確かめ直すどの経路でも、コマンドを送る前に確かめます。確かめられなければ、コマンドを送らず、理由と対処を返して止まります。起動したばかりのエディタがポートを別のプロセスに取られたときは、そのエディタを閉じ、もう一方を閉じるか、プロジェクトごとに `http_port` を分けるよう案内します。`config.json` に新しいキーが加わりました。いずれも Bridge の起動時にだけ読まれます（reload では変わりません）：`log_to_file`（身元確認ごとの記録を含む診断ログを `<project>/Saved/UAIP/BridgeLogs/` にも書く）、`allow_unverified_port_owner`（Windows でポートの持ち主を確かめられないとき、プロジェクトの確認だけで進む）、`allow_reload_launch_command` と `allow_reload_bridge_code`（変更の項を参照）。`allow_unverified_attach` も起動時にだけ読まれます。詳細は [設定リファレンス → ブリッジの起動時にだけ読まれる設定](config.md#ブリッジの起動時にだけ読まれる設定) と [プロジェクトごとに `http_port` を分ける](config.md#プロジェクトごとに-http_port-を分ける) を参照してください。
-- **`editor_path` に指定した `.bat` を検査するようになりました。** 引数に `cmd.exe` が解釈し直す文字が含まれていればエディタを起動せず、エラーが問題の引数を示します。全ての引数は二重引用符で囲んで渡されます。Bridge は起動時に `.bat` の中身を控え、動いている間はファイルを開いたままにして編集できないようにし、中身が変わっていれば実行を拒否します。詳細は [設定リファレンス → `editor_path` に `.bat` を指定するとき](config.md#editor_path-に-bat-を指定するとき) を参照してください。
-- **まだ動いているエディタの隣に 2 本目のエディタを起動しなくなりました。** Bridge が起動したエディタがポートで応答しなくなっても動き続けている場合（固まった、`.bat` ラッパーだけが残った、など）、Bridge は `<project>/Saved/UAIP/` の記録ファイルに覚え、終了するまで同じプロジェクトの別のエディタを起動しません。MCP の再接続・Bridge の強制終了・別セッションをまたいで効きます。エディタを閉じれば足ります。OS に動いているかを確かめられないときは、エディタが既に無いことを確かめたうえで、拒否に載ったファイルを削除してください。詳細は [設定リファレンス → ポートを手放した後も動き続けるエディタ](config.md#ポートを手放した後も動き続けるエディタ) を参照してください。
-
-**修正**
-
-- **デプロイ先の中から実行したインストーラが、自分自身のファイルを削除しなくなりました。** 1.2.0 のインストーラは、自分がデプロイしたブリッジの中から実行すると（例：zip を `Plugins` に展開した場合）、実行元のファイルそのものを削除していました。1.2.0 のインストーラを使い続ける場合は、デプロイ先の外から実行してください。
-- **インストーラは UAIP プラグインを固定のフォルダ名ではなく `UnrealAIIntegrationPlatform.uplugin` というファイルで検出するようになりました。** 別の名前のプラグインフォルダが見つからない問題を直しました。
-- **新しいエディタが要る設定を変えるリロードが、`RestartEditor` や MCP 再接続の後で Bridge を使えなくしなくなりました。** エディタのパス・uproject のパス・HTTP ポート・`enable_scenario`・`launch_attended` のどれかを変えて `uaip_reload_config` を呼んだとき、動いているエディタが Bridge のつないだものだった場合（`RestartEditor` の後のエディタや、MCP 再接続でつないだエディタ）、リロードは成功と返したうえで、以後のコマンドが `ShutdownEditor` も含めてすべて `PORT_OCCUPIED` で拒否されていました。復旧には MCP の再接続が必要でした。今は、リロードは何も変えずに拒否され、応答に手順が書かれます（AI 側の操作でエディタを起動したと分かっている場合だけ `ShutdownEditor` を送る。そうでなければ持ち主に閉じてもらうか、変更を見送る）。Bridge が自分で起動したエディタは、これまでどおりリロードで終了します。`ShutdownEditor` を断ったエディタは、無視されずに、その拒否がリロードの応答として返ります。HTTP ポートを変えるリロードも同じ扱いで拒否され、古いエディタの隣の新しいポートに 2 つ目のエディタを起動することがある問題もなくなりました。ほかのツール呼び出しの実行中もリロードは拒否され、リロードの実行中はほかのツール呼び出しがすぐ断られます（それが 1 分半ほど続くと、メッセージが MCP の再接続を案内します）。ゲストモード（`attach_only`）は拒否されません。[設定 → 実行時の config リロード](config.md#リロードがエディタを止めることになる場合) を参照してください。
-- **ゲストモード（`attach_only`）のリロードが、エディタが起動し直されると答えなくなりました。** 以前は、ゲストの Bridge がエディタを起動も停止もしないにもかかわらず、「Editor will relaunch on the next tool call.」と `EditorRestartScheduled: true` を返していました。今は `EditorRestartScheduled: false` を返します。接続していた場合はエディタを止めずに接続を切り、次のツール呼び出しは 1 回だけ断られ、その次からそのエディタのポートでつながります。接続していなかった場合は、新しい設定が次につなぐエディタに使われます。同じリロードで `attach_only` も切り替えた場合は、切り替えた後のモードで次のツール呼び出しがどう動くかを答え、ゲストモードで `EditorExtraArgs` だけを変えた場合は、引数が使われないことを答えます。
-- **ゲストモード（`attach_only`）まわりのリロードの応答がより正確になりました。** `attach_only` だけを切り替えたリロードは、エディタを止めず、次のツール呼び出しも断られません。応答は、Bridge がこれからエディタを起動するのか、もう起動しないのかを答えます。ゲストモードで 1 回だけ断るときの文言は、末尾が「The editor was not stopped. The next call checks the editor answering on the port and connects to it again; retry as is.」になりました。ゲストモードをやめた後に、ポートで応答しているエディタを閉じないまま次のツール呼び出しをすると、ポートが空くのを待ったうえで「The config reload did not ask any editor to exit ... Close the editor holding the port, then retry.」と断られます（以前は、エディタに終了を頼んだと答えていました）。ゲストの Bridge が接続を切っていて、ポートで応答しているものがあるとき、`uaip_get_editor_status` の `RecommendedAction` は `CHECK CONFIGURATION:` ではなく `PROCEED:` で始まります（次の呼び出しが確かめてつなぎます。起動はしません）。
-- **新しい設定を反映する途中で失敗したリロードを、`uaip_get_editor_status` が `Data.Config.LastReloadApplyFailure` で報告するようになりました。** リロードが途中で失敗すると（例：ブリッジを構成するファイルの編集中で、読み直せなかった）、ブリッジは古い設定・新しい設定・混ざったもののどれで動いているか分かりません。`RecommendedAction` が、原因を直して MCP を再接続するよう案内します。次にリロードが成功すると消えます。解析できず適用されなかった `config.json` を表す `LastReloadError` とは別の項目です。その後のリロードが `config.json` の誤りで拒否されると、`RecommendedAction` に両方の一文が付き、再接続の前に `config.json` を直すよう案内します。
-- **ゲストモード（`attach_only`）の Bridge が、終了するときに自分が起動したエディタを止めなくなりました。** 今はエディタのプロセスを手放すだけです。config のリロードが Bridge の起動したエディタを止めるのは、そのリロードがエディタの終了を求めたときだけになりました。`uaip_reload_config` の説明も、ゲストのリロードは接続しているときだけ接続を切る、と直しました。
-- **忙しいだけのエディタを、Bridge が `PORT_OCCUPIED` と報告しなくなりました。** ポートがふさがっていると判断する前にエディタの身元を確かめ、結果に `PortOccupiedReason` が付きます。意図した起動の拒否（ゲストモード、確かめられないエディタや別のプロジェクトのエディタがポートにいる、別の Bridge が起動のロックを持っている）は「Failed to start editor:」で始まらなくなり、最初の接続の前に表示する状態は、ポートがこのプロジェクトのエディタのものだと言い切らず、次のツール呼び出しで確かめると伝えます。
-
-**変更**
-
-- **`uaip_reload_config` は、既定では起動コマンドを変えず、Bridge 自身のコードも読み直さなくなりました。** `editor_path`・追加の起動引数・`enable_scenario`・`launch_attended` は Bridge を起動したときの値のままです。これらを reload の引数で渡す、または `config.json` を書き換えて reload すると、reload 全体が `PolicyViolation` で拒否され、何も変わりません。Bridge が読み込んだファイルのどれかが書き換わっていた場合も reload は拒否され、新しいコードを使うには MCP クライアントの再接続が要ります。従来の挙動に戻すには、Bridge を起動する前に `allow_reload_launch_command` / `allow_reload_bridge_code` を `true` にします（reload でエンジンのバージョンを切り替える運用は前者が必要です）。詳細は [設定リファレンス → reload が既定では変えないもの](config.md#reload-が既定では変えないもの) を参照してください。
-- **`RestartEditor` を `uaip_execute` で呼ぶと、再起動を受け付けた時点ではなく、結果が分かった時点で応答を返すようになりました**。エディタが `AttemptId` を返したとき、ブリッジは待つ間も進捗をクライアントへ送り続け、`GetRestartStatus` を照会します。新しいエディタにつながったとき、再起動が見送られたとき（エディタが返した理由と対処をそのままエラーとして返す）、または上限時間内に結果を確認できなかったとき（エディタが閉じるまでは、エディタの `CloseDeadlineSeconds` に約 30 秒を足した時間で、終了処理が始まったらさらに最大 60 秒。閉じてからは `http_startup_timeout_seconds`）に応答します。成功を報告する前に、新しいエディタの本人確認をします。`AttemptId` を返さない古いエディタや、照会コマンドが使えない・拒否される場合は、今までどおり受付の時点で応答を返します。ブリッジが新しいエディタを待っている間に `RestartEditor` を呼ぶと、今のエディタを起動し直さずにエラーを返します。要求するプラグインの最低バージョンは変わりません。
-- **エンジンインストールの経路で UAIP プラグインのコピーが複数あると、インストーラは 1 つを選ばず拒否するようになりました。** `install.sh` は以前、警告もなく 1 つを選んでいました。使うコピーを `--uaip-plugin-dir` / `-UAIPPluginDir` で指定するか、他のコピーを `Engine/Plugins` から移してください。
-- **UAIP の失敗応答で、ツール結果の `isError` が `true` になるようになりました。** 以前は、エディタが `Success: false` を返しても `isError` が `false` のままで、成否を `Result` や `ErrorCode` まで読まないと判断できないクライアントがありました。エディタの応答に `Success` が無い場合は、従来どおり `isError: false` です。
-- **ブリッジが自前で返す応答 6 種類に `Result` が加わりました。** `uaip_execute` 経由の `ShutdownEditor` の no-op、`RestartEditor` のセッションなし起動・アタッチ、シャットダウン転送の 2 種、応答しないエディタの復旧の 2 種です。互換のため、同じ値の `Data` も残します。**この 6 種類の応答の `Data` は非推奨で、UAIP 2.0.0 と同じ機会に出すブリッジの次の MAJOR で消します。`Result` を読んでください。**
-- **`RestartEditor` を拒否した応答の形が変わりました。** 受付時のエディタの応答は、拒否応答の後ろに別の text として続くのをやめ、`Result.AcceptedResponse` に入ります。その artifact は、他の応答と同じ位置の最上位の `_inlined_artifacts` に載ります。応答本文は 1 つの text 部分だけです。受付時の応答が JSON として読めなかったときは、`AcceptedResponse` に `{"RawText": ...}` が入ります。
-- **ブリッジは、自分が起動したエディタのクラッシュダイアログだけを閉じるようになりました。** 以前は、エディタの起動・再起動の前と起動待ちの間に、同じ利用者の `WerFault.exe`・`CrashReportClient.exe`・`CrashReportClientEditor.exe` を名前で一括して終了させており、別プロジェクトのエディタや他のアプリケーションのものも含まれていました。今は、ブリッジが起動して今も持っているエディタの子孫として起動されたものだけを閉じます。親子関係を確かめられないダイアログ（例：Windows エラー報告のサービスから起動された `WerFault.exe`）は、自分のエディタのものでも閉じません。それが次の起動を止めているときは、手で閉じてください。ブリッジが起動していないエディタ（既に起動しているエディタにつないだ場合）のダイアログは、以前から閉じず、今も閉じません。
-- ⚠️ **`uaip_reload_config(EditorExtraArgs=[...])` が `-ini:UAIP:...` も拒否するようになりました。** エンジンの `-ini:` で UAIP の ini を対象にする引数（大文字小文字を問わず、引用符で包んだ形も含む）を、SafetyPolicy のフラグ `-uaip-policy-...` と同じく拒否します。クライアントが、自分を縛る設定をこの経路で変えられないようにするためです。ほかの ini への `-ini:`（例：`-ini:Engine:...`）は今までどおり通ります。環境変数 `UAIP_EDITOR_EXTRA_ARGS` と、人が手で起動するコマンドラインは変わりません。[設定 → 実行時の config リロード](config.md#実行時の-config-リロードuaip_reload_config) を参照してください。
-- **`config.json` の新しいキー `allow_reload_uaip_ini_override` で、この `-ini:UAIP:` の拒否を解けるようになりました。** 既定は拒否のままです。Bridge を起動する前にこのキーを `true`（または `UAIP_ALLOW_RELOAD_UAIP_INI_OVERRIDE=1`）にすると、reload の `EditorExtraArgs` に `-ini:UAIP:` を含められ、次のエディタ起動がその ini の値（`[UAIP.SafetyPolicy]` を含む）を読みます。安全性が下がる設定です。追加の起動引数を変えること自体には引き続き `allow_reload_launch_command` が要り、`-uaip-policy-*` などほかの拒否は変わりません。この経路で通った reload は、応答メッセージの末尾に注記が付きます。[設定リファレンス → ブリッジの起動時にだけ読まれる設定](config.md#ブリッジの起動時にだけ読まれる設定) を参照してください。
-- ⚠️ **`config.json` のオン・オフのキーは `true` と `false` だけを受け付けるようになり、それ以外の値では Bridge が起動しなくなりました。** 対象は `enable_scenario`・`launch_attended`・`attach_only`・`log_to_file`・`allow_*` のキーと、`inline_artifacts` の下のキーです。これまでは引用符で囲んだ `"false"` がオンと読まれ、オフのつもりで書いた設定がオンになっていました（そのいくつかは安全性を下げる設定です）。文字列・数値・`null` が書かれていると、Bridge は起動時に終了コード 2 で終わり、`uaip_reload_config` は `InvalidParams` で断って今の設定のまま動き続けます。メッセージにはキーの名前（例: `inline_artifacts.json`）と値の型が入り、値そのものは入りません。引用符を付けずに `true` か `false` を書くか、キーを消して既定値に戻してください。環境変数がそのキーを上書きしているときもファイルは検査されます。インストーラーはこうしたキーを名指しし、Bridge が起動しないことを伝えます。[設定リファレンス → 真偽値のキーは `true` と `false` だけを受け付ける](config.md#真偽値のキーは-true-と-false-だけを受け付ける) を参照してください。
-- **要求の途中で接続エラーになった後、Bridge はポートを確かめてから、エディタの再起動と要求の再送を決めるようになりました。** これまでは記録した状態だけで決めていたため、要求の間にエディタが落ちても再起動されませんでした。今は、ポートで何も待ち受けていないときだけ再起動し、再送の前にエディタを確かめ、ポートが開いているのに応答しないとき（要求の間にポートが接続を拒んだとき、期限の切れた起動の待ちが残っているときも）は、再起動も再送もせずに断ります。再試行のエラーは、再起動したかどうかを伝えます。
-- **インストーラ（`install.ps1` / `install.sh`）が、`config.json` で Bridge の安全を緩める設定ごとに警告するようになりました。** 実行のたびに、オンになっているそうした設定（`allow_unverified_attach`・`allow_reload_launch_command`・`allow_reload_uaip_ini_override`・`allow_reload_bridge_code`・`allow_unverified_port_owner`）を名前で挙げます。値は表示しません。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 #### Claude Code Plugin 1.1.0 — 2026-11-26 リリース済み
 
@@ -983,36 +932,7 @@ MINOR リリースです。以下の変更はすべてプラグインリポジ�
 
 #### MCP Bridge 1.2.0 — 2026-09-29 リリース済み
 
-ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
-
-**追加**
-
-- **`uaip_execute` が任意の引数 `TimeoutSeconds` を受け付けるようになり、正当に 120 秒より長くかかる呼び出しが打ち切られなくなりました。** `CommandName` や `Params` と同じ階層（`Params` の中ではない）に置く 1〜1800 の JSON 数値で、この呼び出しに限りエディタの 120 秒の非同期コマンドタイムアウトを上書きします。HTTP の `POST /uaip/commands` が既に受け付けていたのと同じフィールドです（上記プラグインの **追加** 参照）。省略すれば既定の 120 秒のままです。範囲外の値・型違いはコマンドの実行前に拒否され、その JSON-RPC の invalid-params エラーのメッセージには「execution timeout」という文言が含まれません — そのため、この拒否をコマンドがまだ実行中かもしれないケースと取り違えることはありません。Bridge は自分自身の読み取りタイムアウトと、健全性ポーリングを抑止する時間の両方を、要求された待ち時間に合わせて延長します。これにより、`scenario_timeout_seconds` がある呼び出し自身の待ち時間より低く設定されている場合でも、まだその呼び出しに応答しているだけのビジーなエディタを途中で無応答と誤判定することはありません。詳細は [接続方法 → 長時間コマンド](connections.md#長時間コマンドと-120-秒の非同期タイムアウト) と [API リファレンス → リクエスト形式](api.md#2-リクエスト形式)（§2.4）を参照してください。
-- **`uaip_execute` の応答待ち中に進捗通知を送るようになりました。** クライアントが呼び出しに MCP の進捗トークンを添えた場合、その呼び出しが返るまでおよそ 5 秒おきに `notifications/progress` を送出します。内容は経過秒数とエディタの状態（`STARTING` / `RUNNING` / `UNRESPONSIVE`）です。エディタ内部の情報は一切載せず（ジョブ自身の進捗は `GetAssetAuditStatus` のようにそれを知るコマンドで取得します）、`uaip_run_scenario` は対象外です。トークンが無ければ何も送りません。⚠️ **その通知を表示するかどうかはクライアント側の判断**であり、`notifications/progress` を扱わないクライアントでは応答待ちの間に何も表示されません（本ドキュメント執筆時点の Claude Code がその一例です）。詳細は [接続方法 → 応答待ちの間に送られる進捗通知](connections.md#応答待ちの間に送られる進捗通知) を参照してください。
-- **`uaip_get_editor_status` がロックファイルの状況を報告するようになりました。** 応答に `Data.Lock` オブジェクトが追加されました — ロックファイルが存在するか、このブリッジが保持しているか、記録されているポート / プロジェクト / 時刻、そしてその記録ポートに現在何かが listening しているか、が含まれます。別のブリッジのロックで起動がブロックされた場合も、何も削除せずに原因を切り分けられます。詳細は [接続方法 → ロック診断](connections.md#ロック診断) を参照してください。
-- **`uaip_get_editor_status` が Bridge 自身の `config.json` 読み込み結果を報告するようになりました。** 応答に `Data.Config` オブジェクトが追加されました — Bridge が読み取ったパス、ファイルが存在し解析できたか（`Loaded` / `Absent`）、実際に含まれていたトップレベルキーの数と名前（値は含まない）、そして直近の `uaip_reload_config` 試行が失敗したかどうかとその理由です。どちらかが報告に値する場合は `RecommendedAction` にも一文追加されるため、`RecommendedAction` しか読まない呼び出し側でも気づけます。詳細は [接続方法 → Config 診断](connections.md#config-診断) を参照してください。
-- **Bridge は、新規接続の最初のリクエスト、および再接続・再起動の後に毎回、資格情報を送る前にこのプロジェクトのエディタと話していることを確認するようになりました。** ロールトークンの `Authorization` ヘッダーを付ける前に、エディタの新設 `GET /uaip/instance-proof`（上記プラグインの **追加** 参照）を新しい challenge で呼び出し、署名された応答をエディタ自身の起動ごとの秘密値ファイルと突き合わせます。照合は接続ごとにキャッシュされ、接続エラー・401・明示的な再起動（`RestartEditor` / `restart_editor_and_wait()`）・config reload、その他ポートの背後のプロセスが入れ替わりうるあらゆる地点の後にやり直されます — 既に照合済みで応答し続けているエディタへのホットパスでは行いません。ロールが設定されていないセッションは照合を一切行わず、資格情報も送りません（守るべきものが無いため）。**UAIP 1.2.0 以降**が必要です。`config.json` の `uproject_path` は元々どのモードでも無条件で必須でしたが、Bridge がこの照合の比較対象となる起動ごとの秘密値を読む起点にもなりました。[接続方法 → MCP Bridge](connections.md#mcp-bridge) と [セキュリティ → Instance proof](security.md#instance-proof) を参照してください。
-- **Bridge が `role_name` / `role_token` でエディタの役割として認証できるようになりました**（上記プラグインの **追加** にある役割の項目を参照）。`config.json` に `role_name` — Bridge は対応するトークンを `Saved/UAIP/Roles/<role_name>.token` から、リクエストが `401` で返ってきたときに限って読み込みます — と、`role_token` — トークンを別の方法で配布する場合にその値を直接指定するもので、こちらが優先されます — が加わりました。環境変数 `UAIP_ROLE_NAME` / `UAIP_ROLE_TOKEN` で上書きできます。両方とも空なら、リクエストは従来とまったく同じに送られます。**UAIP 1.2.0 以降**が必要です。[設定 → MCP Bridge config.json](config.md#mcp-bridge-configjson) を参照してください。
-
-**修正**
-
-- **UTF-8 の byte order mark（BOM）付きで保存された `config.json` が黙って捨てられ、Bridge は誰も選んでいない既定値のまま動いていました。** `json.load()` は BOM 付きファイルを拒否し、その失敗はこれまで警告 1 行として握りつぶされていました — ファイル内のすべての設定（タイムアウト・`enable_scenario`・インライン artifact の方針・role など全て）が一斉に既定値へ戻っていたにもかかわらず、誰も見ていないログ行以外に手がかりはありませんでした。この BOM 自体はインストーラが書いていたものです。Windows PowerShell 5.1 の `Set-Content -Encoding UTF8` は既定で BOM を書き出すため、Windows で同梱インストーラが書き出した `config.json` は最初から BOM 付きだったことになります — 唯一のサポート対象プラットフォームの、同梱インストーラ自身が、その Bridge では読めないファイルを生成していました。両側を同時に直しました。Bridge 側は `config.json` を `utf-8-sig` で開くようになり、BOM の有無を問わず同じように読めます。インストーラ側の設定書き出しは BOM なしの UTF-8 で書くようになり、新しく書かれる（あるいは更新される）ファイルがこの問題を再発させることはなくなりました。
-- **読めない `config.json` が黙って既定値へフォールバックすることはなくなり、Bridge は起動そのものを拒否するようになりました。** 読み込み失敗のまま既定値で動き続けることは、誰も選んでいない設定で動作することを意味し、症状（何らかのツールが意図通り動かない）が原因（このファイル）から遠く離れてしまいます。起動時、読めない・壊れた `config.json`（不正な JSON・非 UTF-8・1 MiB 超過・JSON オブジェクトでない値）に遭遇すると、正確なパスと理由を stderr に出力して終了コード 2 で終了するようになりました — どの MCP ツール呼び出しも可能になる前の話です。Bridge が一向に使えるようにならない場合は、AI のコンテキストではなく **MCP クライアントのサーバーログ** を確認してください。`uaip_reload_config` が同じ問題に遭遇した場合は意図的に異なる挙動を取ります：実行中のセッションを**止めません**。失敗を報告し（`ErrorCode: InvalidParams`）、既に有効になっている設定はそのまま維持し、理由を `Data.Config.LastReloadError` に記録します（次に成功したリロードでクリアされるまで残ります）。
-- **エディタが拒否したシャットダウンが成功として報告されていました。** `ShutdownEditor` はエディタの応答を読まずに `{"Success": true}` を返していたため、拒否された場合（読み取り専用のセーフティポリシーがコマンドを退けた場合など）でも正常終了に見え、実際にはプロセスが動き続けてファイルを掴んだままになっていました。エディタ自身のエラーをそのまま返し、ポートが実際に解放されたことを確認してから「停止した」と報告するようになりました。判断できない場合は推測せずその旨を返します。
-- **再起動するとブリッジがエディタと一切通信できなくなりました。** `RestartEditor` はエディタが自分自身を再起動するため、後継プロセスはブリッジが起動したものではありません。ブリッジは死んだハンドルを掴んだまま、以降のあらゆるコマンドを「ポートがこのプロジェクトのエディタ以外のプロセスに占有されている」として拒否し続けました。この拒否は状態を書き換えないため**恒久的**で、復旧するにはエディタを手動で閉じるしかありませんでした。同じプロジェクトを報告することを確認したうえで、ポートに応答しているエディタを引き継ぐようになりました。
-- **応答が途中で切れても健全なエディタを再起動しなくなりました。** 応答の途中で切断された接続と、そもそも接続できなかった場合が同じ分類だったため、動作中のエディタを再起動し、既に実行を始めていたリクエストを再送することがありました。両者を区別し、応答の切断は**ポートが実際に消えている場合にのみ**エディタの死亡として扱います。
-- **長時間かかるコマンドがエディタの死亡と誤認されなくなりました。** ブリッジは 15 秒ごとに ping を送り、30 秒無応答でエディタ停止と判定していましたが、それより長くゲームスレッドを占有するコマンド（`BuildMetaHuman` は約 75 秒）は ping を枯渇させます。その結果、同じプロジェクトに対して 2 つ目のエディタを起動するか、作業中の健全なエディタを終了させていました。
-- **先頭にスラッシュを置いたシナリオテンプレートが一致するようになりました。** ポインタのトークナイザがすべての `.` を `/` に書き換えていたため、`${S.Data./refPath}` と書くと `//refPath` になり何にも一致しませんでした。`/` で始まる本体はリテラルな JSON ポインタとして読まれるようになり（`.` を含むキーに到達できる唯一の方法です）、それ以外の本体では従来どおり `.` と `/` の双方を区切りとして扱います。解決に失敗した場合も、原因を問わず固定文を返すのではなく、どの部分で失敗したかを示します。
-- **動作中のエディタが「停止済み」と判定され、そのロックが 2 つ目のブリッジへ渡ることがありました。** ブリッジは保持者のプロセス ID が生きているかを `os.kill(pid, 0)` で確かめていましたが、Windows のこの呼び出しは「そのプロセスは存在しない」場合と「存在するが問い合わせる権限がない」場合の**どちらでも同じエラーを返します**。ブリッジは前者と解釈していたため、動作中のエディタを保持しているプロセスを「もういない」と判断できてしまいました。ロックを二重に持った 2 つのブリッジが同じエディタへ同時に指示を出すと、コマンドの取り違えやエディタの予期しない終了につながります。プロセスを直接照会して終了コードを読むようになり、権限不足で問い合わせられない場合は**存在するもの**として扱います。
-- **エディタを駆動していないブリッジがプロジェクトのロックを保持し続け、他の全セッションの起動を妨げていました。** ロックが解放されるのは正常終了のときだけで、ブリッジが強制終了された場合や、自分自身は終了せずに単にエディタを駆動しなくなった場合（エディタが別の経路で閉じられた、または再起動された場合）は、ロックが保持されたままになっていました。そのプロジェクトのエディタを起動しようとする他のすべてのブリッジは「別の mcp_proxy インスタンスがこのプロジェクトを管理中」として拒否され続け、ロックファイルを手で削除する以外に復帰手段がありませんでした。ブリッジは、自分がもうエディタを駆動していないと気づいた時点でロックを手放すようになりました（自分が要求した再起動の後継を待っている場合を除く）。強制終了された場合も、そのプロセスが終了した瞬間に OS がファイルハンドルを解放するため、ロックが残り続けることはなくなりました。ロックファイルが存在するだけで誰にも保持されていない状態は、次に起動するブリッジがそのまま上書きして取得するため、もはや問題にはなりません。
-
-**変更**
-
-- ⚠️ **Bridge が UAIP 1.2.0 以降を必要とするようになりました。** Bridge の `compatibility.json` にある UAIP の下限を `0.9.1` から `1.2.0` に上げました。Bridge は、いずれも UAIP 1.2.0 で追加された `UAIP.Core.Artifacts.GetArtifact`・`ListCommands` の探索パラメータ・instance proof に依存しています。古いプラグインに接続すると、成果物を黙って取得できなくなるのではなく、プラグインの更新が必要である旨を報告します。UAIP 1.1.x のままのプロジェクトは MCP Bridge 1.1.2 を使い続けてください。
-- ⚠️ **Bridge のプロセス 1 つが UAIP のセッション 1 つに対応するようになり、呼び出し側が指定した `SessionId` を Bridge が上書きします。** エディタへ転送する 5 つのツール（`uaip_execute`・`uaip_list_commands`・`uaip_describe_command`・`uaip_query_capabilities`・`uaip_run_scenario`）では、呼び出し側の `SessionId` を Bridge 自身の `MCP-<16 進 32 桁>` に置き換え、置き換えのたびにログへ記録します。この値はプロセスごとに 1 回だけ発行され、`uaip_reload_config` をまたいでも変わりません。これにより、会話全体の成果物が、`SessionId` を指定しなかった呼び出しごとに作られていた匿名セッションではなく 1 つのセッションフォルダにまとまり、役割の束縛もプロセスの寿命のあいだ保たれます。1 つの Bridge を通して別々の `SessionId` を使い分け、作業を分離していたクライアントは、セッションごとに Bridge を 1 つずつ動かしてください。
-- **インライン化されない artifact をダウンロードしなくなりました。** 従来は artifact のバイト列を取得してから、その MIME タイプがインライン許可リストに含まれるかを判定していました。先に長さとコンテンツタイプを読み、実際に使う場合にのみ本体を取得します。**設計上インライン化されないバイナリ artifact で効きます** —— `.utrace` の採取結果は数百 MB になりえます。
-- **インストーラ自身の `config.json` 既定値を、このドキュメントに記載の値へ揃えました。** インストーラのテンプレートは `command_timeout_seconds: 60` を書き出していました（ドキュメント記載の既定値は一貫して `180` です）が、`inline_artifacts.json` / `inline_artifacts.text` は `true` でした（`inline_artifacts.image` と同じく、どちらも既定は `false` です）。既存のインストールに対してインストーラを再実行すると、**旧既定値のままの値だけ**が新既定値へ自動的に移行されます — 自分で設定した値には触れません。詳細は [設定リファレンス → MCP Bridge config.json](config.md#mcp-bridge-configjson) を参照してください。
-- **非 Windows 利用者向けの注記：** 上記の BOM 問題は Windows PowerShell 5.1 の `Set-Content` に固有のものだったため、`install.sh` は最初から BOM を書いていません。したがって上記の自動移行（旧インストーラが残した BOM 付きファイルにだけ発火する）は、`install.sh` が生成した `config.json` には一切適用されません。macOS / Linux で旧バージョンの Bridge をインストールしていた場合、`config.json` を手で編集するか、削除してインストーラに再生成させるまで、旧既定値（`command_timeout_seconds: 60`、`inline_artifacts.json` / `.text`: `true`）のまま残り続けます。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 #### Claude Code Plugin 1.0.0 — 2026-09-29 リリース済み
 
@@ -1089,31 +1009,19 @@ MINOR リリースです。以下の変更はすべてプラグインリポジ�
 
 #### MCP Bridge 1.1.2 — 2026-07-10 リリース済み
 
-**修正**
-
-- **特定の起動環境で同階層モジュールの import が失敗する問題を修正** — `PYTHONSAFEPATH=1`（または `python -P`）を設定するランチャーでは、Python インタプリタがスクリプト自身のディレクトリを `sys.path` に自動追加しなくなります。`thin_proxy.py` はこの挙動に暗黙的に依存して同階層モジュール（`artifact_inliner`・`config`・`http_mcp_client`・`lifecycle_manager`）を import していたため、該当環境ではブリッジの起動が失敗し、バージョン互換チェックの失敗など一見無関係なエラーとして表面化していました。スクリプト自身のディレクトリを明示的に `sys.path` へ追加するよう修正しました。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 ---
 
 #### MCP Bridge 1.1.1 — 2026-06-24 リリース済み
 
-**修正**
-
-- **`uaip_max_major` の上限を撤廃** — `compatibility.json` の `uaip_max_major` を `null` に変更しました。これにより、ブリッジは `0.9.1` 以上のいかなる UAIP プラグインバージョン（2.x などの将来のメジャーバージョンを含む）にも接続できます。以前は上限値 `1` のせいで、実際の非互換性がなくてもプラグインのメジャーバージョンが上がるたびに新しいブリッジのリリースが必要でした。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 ---
 
 #### MCP Bridge 1.1.0 — 2026-06-23 リリース済み
 
-**追加**
-
-- **`uaip_reload_config` ツール**: `config.json` を読み直し、起動パラメータ（`editor_path`・`uproject_path`・`http_port`・`enable_scenario`）に変更がある場合は実行中のエディタをシャットダウンして次回ツール呼び出し時に再起動をスケジュールします — MCP セッションを切断せずに実行可能です。オプション引数 `EditorPath` / `UProjectPath` を使うと、`config.json` に書き込まずに現セッション限りで値を上書きでき、MCP クライアントを再起動せずにエンジンバージョンの切り替えが可能です。
-- **接続時のバージョン互換チェック**: 起動時に `compatibility.json` マニフェストと照合してプラグインバージョンを検証し、メジャーバージョン不一致の場合は `VersionIncompatibleError` を発生させます。開発環境では `UAIP_BRIDGE_SKIP_VERSION_CHECK=1` でスキップできます。
-
-**修正**
-
-- `uaip_reload_config` 経由で `enable_scenario`（またはその他の起動パラメータ）が変更されたとき、エディタが正しく再起動されるようになりました。従来は `importlib.reload()` が実行中エディタの確認より先に呼ばれていたため、enum の同一性チェックが失敗し再起動がサイレントにスキップされていました。
-- エディタの起動・再起動前にクラッシュダイアログ（`WerFault.exe`、`CrashReportClient.exe`）を自動で終了するようになりました。Windows ではクラッシュダイアログがダイアログを閉じるまでプロジェクトの名前付き mutex を保持し続けるため、手動でダイアログを閉じるまで新しいエディタプロセスを起動できない問題がありました。
+変更点は、UAIP MCP Bridge のリポジトリにある [Python 版の変更履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/changelog.md) を参照してください。Bridge の配布場所もそのリポジトリです。
 
 ---
 
@@ -1138,7 +1046,7 @@ UAIP の最初の正式版リリースです。製品版（Pro）は Fab Code Pl
 
 - UE 5.7 / 5.8 / Windows (Win64)
 - 製品版（Pro）の配布は Fab 限定です。デモ版は引き続き本リポジトリの [Demo Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo) で提供
-- MCP Bridge は独立バージョニングのまま `MCPBridge-v1.0.0` を継続使用（[Bridge Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge)）
+- MCP Bridge は独立バージョニングのまま `MCPBridge-v1.0.0` を継続使用（[Bridge Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases)）
 
 ---
 
@@ -1148,7 +1056,7 @@ Pro 版の Fab 提出に先立ち **Fab パッケージング規約に準拠** �
 
 #### 変更
 
-- **MCP Bridge をプラグインから分離** — Fab パッケージング規約に従い、プラグイン配布物に Python ツールチェインを同梱できないため、Bridge を本リポジトリの **独立した [Release](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge)**（`MCPBridge-v<X.Y.Z>` タグ）として、UE バージョン非依存・MIT ライセンス・デモ / Pro 共用で配布する形に変更しました。インストーラは Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）にデプロイします。詳細は [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照。
+- **MCP Bridge をプラグインから分離** — Fab パッケージング規約に従い、プラグイン配布物に Python ツールチェインを同梱できないため、Bridge を本リポジトリの **独立した Release**（`MCPBridge-v<X.Y.Z>` タグ。現在は Bridge 専用のリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) に移しました）として、UE バージョン非依存・MIT ライセンス・デモ / Pro 共用で配布する形に変更しました。インストーラは Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）にデプロイします。詳細は [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照。
 
 ---
 

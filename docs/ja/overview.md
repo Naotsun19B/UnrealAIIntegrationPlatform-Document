@@ -90,22 +90,25 @@ UAIP には **デモ版** と **製品版** の 2 つの配布形式がありま
 
 ## セットアップ
 
-MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキシです。**プラグイン本体とは別配布** で、このリポジトリの [Releases](../../../releases) から `UAIP-MCPBridge-<version>.zip`（UE バージョン非依存）をダウンロードします。
+MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキシです。**プラグイン本体とは別配布** で、[専用のリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) から `UAIP-MCPBridge-<version>.zip`（UE バージョン非依存）をダウンロードします。
 
-1. `UAIP-MCPBridge-<version>.zip` をダウンロードして、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開。後で更新するときも、新しい zip を外に展開してそのインストーラを実行する（`Plugins` にデプロイ済みのインストーラの実行は修復にとどまる。1.3.0 以降）
+1. [MCP Bridge (Python) 1.3.1](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases/tag/MCPBridge-v1.3.1)（`UAIP-MCPBridge-1.3.1.zip`）をダウンロードして、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開。後で更新するときも、新しい zip を外に展開してそのインストーラを実行する（`Plugins` にデプロイ済みのインストーラの実行は修復にとどまる。1.3.0 以降）
 2. 展開したフォルダから `install/install.ps1`（Windows / PowerShell の実行ポリシー制限がある場合は `install/install.cmd` ラッパー）を実行し、対話プロンプトに `.uproject` パスまたはエンジンパスを入力。インストーラは Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）に展開し、Python venv を作成し、MCP クライアント登録用スニペットを表示します
 3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け
 4. AI に「UAIP の HealthCheck を実行して」と聞いて動作確認
 
-5 分で動かす最短ルートは [クイックスタート](quickstart.md) を、クライアント別の詳細な設定は [接続方法](connections.md) を参照してください。インストーラの詳細は Bridge zip 同梱の `install/SETUP.md` を参照。
+5 分で動かす最短ルートは [クイックスタート](quickstart.md) を、クライアント別の設定など Bridge の詳細は [Bridge のドキュメント](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/README.md) を参照してください。インストーラの詳細は Bridge zip 同梱の `install/SETUP.md` を参照。
+
+> **次の Bridge をいち早く試したい方へ**: Python が要らない単一の実行ファイルになる、新しい MCP Bridge の試験版（リリース候補）を [同じリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) で公開しています。UAIP 1.3.0 以降で使えます。Python 版と並べて入れられ、いつでも戻せます。正式版は UAIP 2.0.0 からで、それまではここで説明する Python 版をおすすめします。
 
 ## ドキュメント
 
 | ドキュメント | 内容 |
 |---|---|
 | [クイックスタート](quickstart.md) | インストールから最初のコマンド実行まで 5 分 |
-| [接続方法](connections.md) | 全トランスポート：MCP Bridge のセットアップ + HTTP / WebSocket / CLI（製品版） |
-| &nbsp;&nbsp;↳ [Claude Code](clients/claude-code.md) / [Codex CLI](clients/codex.md) / [Claude Desktop](clients/claude-desktop.md) / [Cursor](clients/cursor.md) / [Windsurf](clients/windsurf.md) / [Copilot](clients/copilot.md) | クライアント別設定 JSON と動作確認手順 |
+| [接続方法](connections.md) | 全トランスポート：MCP Bridge の概要 + HTTP / WebSocket / CLI（製品版） |
+| [MCP Bridge](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/README.md) | Bridge のインストール・使い方・設定・変更履歴（専用のリポジトリ） |
+| &nbsp;&nbsp;↳ [Claude Code](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/claude-code.md) / [Codex CLI](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/codex.md) / [Claude Desktop](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/claude-desktop.md) / [Cursor](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/cursor.md) / [Windsurf](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/windsurf.md) / [Copilot](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/clients/copilot.md) | クライアント別設定 JSON と動作確認手順 |
 | [Claude Code Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/ja/claude-code-plugin.md) | Claude Code 向けの MCP 不要な代替手段：HTTP API に直接アクセスする `/uaip:*` スキル群 |
 | [Result View](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/ja/uaip-result-view.md) | UAIP の MCP ツール呼び出しをトランスクリプトに要約で描く Claude Code の Mod |
 | [ユースケース](use-cases.md) | 誰が UAIP を何のために使うか — テスト・レビュー・監査・ペアプロ |
@@ -115,7 +118,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキ�
 | [シナリオ実行](scenario.md) | 複数ステップのコマンド一括実行 |
 | [Artifacts（成果物）](artifacts.md) | スクリーンショット・JSON ダンプ・ログの読み方 |
 | [Safety & Capabilities](safety.md) | SafetyPolicy と Capability の設定リファレンス |
-| [設定リファレンス](config.md) | ini セクション（Session / ArtifactGC / CommandNotification）・CLI 起動フラグ・MCP Bridge `config.json` |
+| [設定リファレンス](config.md) | ini セクション（Session / ArtifactGC / CommandNotification）・CLI 起動フラグ |
 | [セキュリティ](security.md) | 脅威モデル・認証・推奨セキュリティプロファイル |
 | [アーキテクチャ](architecture.md) | レイヤー・ディスパッチシーケンス・Capability 決定フロー |
 | [デモ版ガイド](demo.md) | デモ版コマンド一覧・制限事項・インストール手順 |
@@ -130,7 +133,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぐ Python プロキ�
 
 本リポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo)（`Demo-v<X.Y.Z>` タグ）で配布するデモバイナリは、リリースアーカイブに同梱の `EULA.txt` に従って提供されます。  
 Fab で配布される製品版は [Fab Standard License (Fab EULA)](https://www.fab.com/ja/eula) に基づいて提供されます。  
-**MCP Bridge**（本リポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=MCPBridge) で `MCPBridge-v<X.Y.Z>` タグとして配布する `UAIP-MCPBridge-<version>.zip`）は [MIT License](https://opensource.org/licenses/MIT) のもとで提供されます。ライセンス全文はアーカイブ内に `LICENSE` として同梱されています。  
+**MCP Bridge**（専用のリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) で `MCPBridge-v<X.Y.Z>` タグとして配布する `UAIP-MCPBridge-<version>.zip`）は [MIT License](https://opensource.org/licenses/MIT) のもとで提供されます。ライセンス全文はアーカイブ内に `LICENSE` として同梱されています。  
 特に明記がない限り、本リポジトリ内のドキュメントの著作権は © 2026 Naotsun に帰属し、無断転載は禁止です。
 
 ## 作者

@@ -117,7 +117,7 @@ uaip_execute(
 
 `SessionId` 省略時 Bridge が自動設定（`MCP-Anonymous-<guid>`）。
 
-**UAIP 1.2.0 以降**、`TimeoutSeconds` もここで受け付ける — §2.1 と同じフィールド・同じ規則（1〜1800、既定 120、`Params` の中ではなくトップレベル、範囲外・型違いはコマンドの実行前に拒否）。ただし拒否は HTTP 400 ではなく JSON-RPC の invalid-params エラーになる。Bridge は自分自身の待ち時間と、健全性ポーリングを抑止する時間の両方を、この値に合わせて延長する — [接続方法 → 長時間コマンドと 120 秒の非同期タイムアウト](connections.md#長時間コマンドと-120-秒の非同期タイムアウト) を参照。
+**UAIP 1.2.0 以降**、`TimeoutSeconds` もここで受け付ける — §2.1 と同じフィールド・同じ規則（1〜1800、既定 120、`Params` の中ではなくトップレベル、範囲外・型違いはコマンドの実行前に拒否）。ただし拒否は HTTP 400 ではなく JSON-RPC の invalid-params エラーになる。Bridge は自分自身の待ち時間と、健全性ポーリングを抑止する時間の両方を、この値に合わせて延長する — [MCP Bridge → 長時間コマンドと 120 秒の非同期タイムアウト](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/python/usage.md#長時間コマンドと-120-秒の非同期タイムアウト) を参照。
 
 ---
 

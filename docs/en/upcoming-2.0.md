@@ -733,6 +733,7 @@ Everything here already works in 1.3.0.
 - **Now:** The bridge is a Python program (`thin_proxy.py` with a `.venv`). The installer prints a registration snippet that starts it with the venv's Python and `thin_proxy.py` in `args`.
 - **2.0.0:** The bridge is a single executable, `uaip-mcp-bridge.exe`, and Python is no longer needed. You register the executable itself as `command`, with no `args`. `install` and `repair` of the executable replace the shell installers.
 - **Migrate:** After moving to 2.0.0, run `uaip-mcp-bridge.exe install` and register the snippet it prints in your AI client again. The old registration stops working because the Python files are removed. `install` reads `EngineAssociation` from your `.uproject`, looks for that engine's `UnrealEditor.exe` in the registry and the default install folder, and writes the path to `editor_path` in `config.json` only when it is still empty. If it finds no engine, `install` still succeeds and tells you to set `editor_path` (or `UAIP_UE_EDITOR_PATH`) yourself.
+- **Try it now:** A release candidate works with UAIP 1.3.0 and later. Install it into a separate folder so that the Python bridge stays; the steps and limits are in the [bridge's repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme). UAIP 2.0.0 refuses release candidates, so install the official version when you move.
 
 ### ⚠️ Breaking: a refused `uaip_reload_config` because of the launch arguments returns `PolicyViolation`
 - **Now:** When `uaip_reload_config` refuses the extra launch arguments (`EditorExtraArgs`) that the screening does not allow, it returns `InvalidParams`.
@@ -750,9 +751,9 @@ Everything here already works in 1.3.0.
 - **Migrate:** Remove the lines of your AI client's instructions that load the old copies (for example `@uaip/guides/index.md` in `~/.claude/CLAUDE.md`) and delete the copies. Tell the AI to call `uaip_read_guide` with `Name: "index"` first.
 
 ### `allow_reload_bridge_code` is ignored, and the bridge is downloaded from a different place
-- **Now:** `allow_reload_bridge_code` lets the bridge reload its own Python code. The bridge is a zip in the Releases of the documentation repository.
-- **2.0.0:** The setting is accepted and ignored (the ignore is shown at start and in `Result.IgnoredSettings` of `uaip_get_editor_status`). A replaced executable is reported by `uaip_reload_config` and `uaip_get_editor_status`, and takes effect after you restart the AI client. The bridge is distributed as a release archive with a sha256 and a GitHub attestation. Windows may block the unsigned executable (Mark of the Web, Smart App Control); see [Troubleshooting](troubleshooting.md). The download address is announced with the 2.0.0 release.
-- **Migrate:** Remove `allow_reload_bridge_code` from your `config.json` (or let `install` / `repair` remove it), and take the 2.0.0 bridge from the new address.
+- **Now:** `allow_reload_bridge_code` lets the bridge reload its own Python code. The Python bridge is a zip in the [Releases of the bridge's own repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases), under the tags `MCPBridge-v<X.Y.Z>` (until December 2026, in the Releases of the documentation repository).
+- **2.0.0:** The setting is accepted and ignored (the ignore is shown at start and in `Result.IgnoredSettings` of `uaip_get_editor_status`). A replaced executable is reported by `uaip_reload_config` and `uaip_get_editor_status`, and takes effect after you restart the AI client. The bridge is distributed as a release archive with a sha256 and a GitHub attestation. Windows may block the unsigned executable (Mark of the Web, Smart App Control); see [Troubleshooting](troubleshooting.md). It is in the [same repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases); release candidates are there now, and the official version is released together with UAIP 2.0.0.
+- **Migrate:** Remove `allow_reload_bridge_code` from your `config.json` (or let `install` / `repair` remove it), and take the 2.0.0 bridge from that repository.
 
 ## Changed since the 1.3.0 notice
 
@@ -787,3 +788,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-14: Added the `PolicyViolation` code for refused launch arguments, the refusal of a reload while the editor is starting, and what `install` now does about `editor_path`.
 - 2026-12-17: Added parameter validation and the change to the element key in actor label schemas.
 - 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.
+- 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
