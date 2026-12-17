@@ -13,6 +13,20 @@ Supported engine versions: UE 5.7 / 5.8 / 5.9. The counts above are for UE 5.8; 
 - For the required Capability per command, see [Safety & Capabilities](safety.md)
 - These commands delete, move or rename files on disk, so they are refused with `PolicyViolation` — before anything else is checked, PIE included — when the safety policy sets `DisableSave` ("Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup."): `DeleteAsset`, `DeleteFolder`, `ForceDeleteFolder`, `RenameAsset`, `MoveAsset`, `MoveFolder`, `FixAssetRedirectors`, `FixUpRedirectorsInFolder`, `DeleteInputAction`, `DeleteMappingContext`, `DeleteDataLayerAsset`, `DeleteHLODs` and `DeleteGameFeaturePlugin`. Commands that already refused under `DisableSave` are unchanged. See [Safety & Capabilities](safety.md#disablesave-and-the-commands-that-delete-move-or-rename)
 
+## Parameter validation
+
+Use `UAIP.Core.DescribeCommand` to read the schema saved at registration. Native commands, Toolset bridges, Python extensions and scenarios use the same checks across transports. A queued call keeps the arguments sent at submission.
+
+For example, let `Mode` be required with `Enum: ["Read","Write"]` and let `Message` be an optional string. Sending `{"Mode":"read","Message":null}` delivers `{"Mode":"read"}`. Matching ignores case and preserves your spelling. Use the listed spelling if the command itself distinguishes case.
+
+- A required field set to `null` is missing. A declared optional field set to `null` is omitted, including in objects inside arrays. Validation never inserts `Default`. Unknown keys stay unknown even with `null`. Arbitrary JSON content stays intact.
+- `AdditionalProperties` defaults to true. With false and no `Properties`, every supplied key is unknown.
+- `MaxLength` counts UTF-16 code units. 😀 passes at 2 and fails at 1. With `MaxItems` set to 1, `[null]` passes and `[null,null]` fails. Null elements count and skip element checks. Zero allows only the empty string or empty array. Omitting the limit leaves it unset.
+- A value must match its type. Integer fields reject `1.5`. Numeric bounds are inclusive. An oversized array fails before any element checks. `Items` applies recursively to nested arrays. A permitted shorthand has the same checks as its expanded form.
+- Permissions and execution guards take precedence. Within each object, a missing required field comes first, then a disallowed unknown key, then a value violation. The first issue stops execution with `InvalidParams`. Check the location, index, choices or limit and unit. Long lists may be shortened. Diagnostics omit input values and use a fixed message for potentially sensitive fields. `Result.SuggestedCommands` points to `UAIP.Core.DescribeCommand`.
+
+**Extension authors** can use lowercase schema keywords and type names such as Python's `"type":"integer"`. Use a nonempty array of strings for `Enum` on a string. Set `MaxLength` on a string and `MaxItems` on an array using JSON integers from 0 through 2147483647. Quoted numbers are invalid. Registration rejects invalid constraints even on unused fields, explicit `"type":"null"` on any field, and depths over 16 (root 0, one step per property or array element schema). Rejected commands are unavailable and absent from the list. If validation conditions change after registration, the command stops with `InternalError`. The list and description keep the registered schema. Correct the declaration and register again.
+
 ## Symbols
 
 | Symbol | Meaning |
@@ -564,7 +578,8 @@ A response that returns a list carries two booleans that say whether everything 
 
 Every command that has a deadline answers an expired deadline the same way: `Success: false`, `ErrorCode: Timeout` (never `ExecutionFailed`, never a success) and a `Result.WorkAfterTimeout` that says what became of the work.
 
-- **`WorkAfterTimeout`** — `NotStarted` (the command never ran; wait for the previous command to finish, then resend it), `Stopped` (the command stopped waiting or stopped the work, and what it had already done may be kept — check the state before resending) or `StillRunning` (the work continues in the editor; do not resend it, check its state). Decide whether to resend from this value, **not** from the HTTP status. A `Timeout` that carries no `WorkAfterTimeout` (a deprecated command whose response shape is frozen, or a transport that stopped waiting) is handled like `StillRunning`: do not resend.
+- **`WorkAfterTimeout`** — Resend only if still needed and both `ErrorCode: Timeout` and `Result.WorkAfterTimeout: NotStarted` are present. With `Stopped`, edits can remain. With `StillRunning`, work may still be queued or running. In either case, check the target and any artifacts before sending again. Do the same for an old 408, a legacy MCP -32000 or WebSocket `CommandTimeout`, a 504 without a body, an unknown state or a disconnect. A status number alone cannot tell you whether the command ran.
+- If the response deadline wins, the reply carries `ErrorCode: Timeout` and `Result.WorkAfterTimeout: StillRunning`. The deadline ends the wait without cancelling the command. No second reply follows a timeout, completion or interim dialog response.
 - **`SuggestedCommands`** — an array of full command names (`UAIP.…`) that read the state, when such a command exists. A Capability can still refuse a suggested command.
 - **Native and Toolset values can differ.** A Toolset bridge reports `StillRunning` with no `SuggestedCommands` when the delegated call expires (and when the inner response carries no value). Its native counterpart may report another value, because it knows what it started.
 - **Observed values** are kept in `Result`. The elapsed time is always `ElapsedSeconds`, a number of seconds (fractions allowed); `ElapsedMs`, `ElapsedSec`, `ExecutionTimeSec`, `WaitedSeconds` and a string `ElapsedSeconds` no longer exist. The extra expiry markers `TimedOut` (as a command's own marker), `Aborted` and `NotExecuted` no longer exist either: a command that expired in the queue is `NotStarted`.
@@ -1331,7 +1346,7 @@ On the HTTP and MCP routes, a write that opens a modal dialog no longer leaves t
 - `ExpectedDialogId` is the `DialogId` you read. When it differs from the dialog that is open now, nothing is pressed and the answer is `ExecutionFailed`, so a dialog that changed after you read it is never pressed by mistake.
 - Pass the `SessionId` of the response with the answer. The MCP bridge keeps the same session until it is restarted.
 - The command succeeds only after the window has closed. If the window does not close and no other dialog opens within 5 seconds, the answer is `ExecutionFailed`; read `GetActiveDialog` and choose another button or tell a person. When the press opened another dialog on top, the press counts as effective: the answer succeeds and reports `ModalOpened`.
-- On success, `Result.BlockedCommand` names the write that was stopped and its state. The answer usually arrives after the rest of that write has finished. If the rest of the write takes longer than the answering command's time limit, the answer can be `Timeout` (REST HTTP 408, MCP `execution timeout`) although the write goes on: do not resend, read `GetActiveDialog`.
+- On success, `Result.BlockedCommand` names the write that was stopped and its state. The answer usually arrives after the rest of that write has finished. If the rest of the write takes longer than the answering command's time limit, the answer can be `Timeout` (REST HTTP 504, MCP HTTP 200 / `result.isError: true`) although the write goes on: do not resend, read `GetActiveDialog`.
 
 **Reading the state: `GetActiveDialog`.**
 

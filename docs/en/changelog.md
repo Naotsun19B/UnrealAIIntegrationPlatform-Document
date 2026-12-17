@@ -72,6 +72,11 @@ The free demo (GitHub Releases) and Pro (Fab) **always share the same version nu
 
 > Unreleased and upcoming changes are tracked on the [`next` branch changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md).
 
+### UAIP Plugin 2.0.0 — Unreleased
+
+- ⚠️ **[Parameter validation](commands.md#parameter-validation)** now rejects missing or null required arguments, unlisted strings, fractional integers and invalid nested elements with `InvalidParams` before execution. Declared optional nulls are omitted, including in Python. Invalid schemas can prevent registration. Changed validation conditions return `InternalError`. Added `MaxLength` and `MaxItems`. For `SelectActors` and `FocusOnActors`, read `ActorLabels.Items` in the schema instead of `ActorLabels.items`.
+- ⚠️ **Command timeouts** now use HTTP 504, an MCP tool result with `isError: true` over HTTP 200, or a WebSocket `CommandResponse`. Read `Result.WorkAfterTimeout` before retrying. Only `Timeout` with `NotStarted` confirms the command never ran.
+
 ### UAIP Plugin 1.3.1 — 2026-12-17
 
 **UAIP 1.3.1 is now live on Fab.** [https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)

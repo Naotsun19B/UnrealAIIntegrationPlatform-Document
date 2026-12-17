@@ -72,6 +72,11 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 > 未リリース・開発中の変更は [`next` ブランチの更新履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) で確認できます。
 
+### UAIP Plugin 2.0.0 — 未リリース
+
+- ⚠️ **[引数の検査](commands.md#引数の検査)** で必須欄の欠落や null、候補外の文字列、整数欄の小数、入れ子の要素の違反を実行前に `InvalidParams` で拒否します。Python を含め、宣言済みの任意欄の null は省略します。不正な宣言は登録できない場合があり、登録後の検査条件の変更は `InternalError` になります。`MaxLength` と `MaxItems` を追加しました。`SelectActors` と `FocusOnActors` の宣言では `ActorLabels.items` を `ActorLabels.Items` に変更しました。
+- ⚠️ **コマンドの期限切れ**は HTTP 504、直結 MCP は HTTP 200 のツール結果（`isError: true`）、WebSocket は `CommandResponse` で返します。再送前に `Result.WorkAfterTimeout` を確認してください。未実行を確認できるのは `Timeout` と `NotStarted` の組み合わせだけです。
+
 ### UAIP Plugin 1.3.1 — 2026-12-17
 
 **UAIP 1.3.1 を Fab で公開しました。** [https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)

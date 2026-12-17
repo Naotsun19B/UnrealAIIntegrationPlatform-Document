@@ -219,7 +219,7 @@ CLI transport が何かを実行する前にリクエストを拒否した場合
 | `NotAllowed` | 409 | 禁止パス（例：`/Engine/`）、禁止タイミング（PIE 中の Editor 編集）、または現在の状態がこの操作そのものを禁じている（モーダル表示中、対象が他者の所有下にある、キャプチャのコマンドの対象ウィンドウが最小化・非表示・モーダルの背後にある〔`Reason` は `Minimized` / `Hidden` / `BlockedByModal` など。[キャプチャが断られるとき](commands.md#キャプチャが断られるとき)〕等）。また、アセットを読み込むコマンドで、対象が、保存されたまま循環しているマテリアルインスタンス・マテリアル関数インスタンス・マテリアル関数であるか、親の鎖や関数呼び出しをたどるとそれに届く場合は、読み込む前に断られる（[保存済みのマテリアルの循環](commands.md#saved-material-loops)を参照） | 別パスを選ぶ、PIE 停止まで待つ、または再試行前に状態を変える。循環したマテリアルのアセットは、先に循環を直す。シナリオの `RetryCount` は再試行しない |
 | `Conflict` | 409 | 呼び出し側が前提としていた状態が、コマンドの現在の状態と食い違っている（例：最後に読んでから構造フィンガープリントが変わった） | 最新の状態を読み直し、その前提で再試行する。機械的な再試行では解決しない — タイミングではなく状態そのものが原因のため |
 | `ExecutionFailed` | 500 | ハンドラ内の Runtime 失敗 | `ErrorMessage` に詳細。シナリオでは `RetryCount` 活用 |
-| `Timeout` | 408 | ステップ単位 / シナリオ単位の壁時計上限超過、コマンド自身の期限の到来（期限のパラメーター `TimeoutSeconds`・`AbortAfterSeconds` などを持つすべてのコマンド）、または待ち行列の中で実行される前に期限が切れた場合。応答は常に `Success: false`・`ErrorCode: Timeout` で、経過時間は `ElapsedSeconds`（秒の数値）で返る | 送り直すかどうかは HTTP の状態ではなく `Result.WorkAfterTimeout` で決める。`NotStarted`（コマンドは実行されていない。前のコマンドの完了を待ってから送り直す）、`Stopped`（処理は止めたが、止めるまでにしたことは残りうる。送り直す前に状態を確かめる）、`StillRunning`（処理はエディタの中で続いている。送り直さず、状態を確かめる）。`WorkAfterTimeout` の無い `Timeout`（形を凍結した非推奨のコマンド、transport の応答待ちの切れ）は `StillRunning` と同じに扱い、送り直さない。`Result.SuggestedCommands` に状態を読むコマンドの完全名（`UAIP.…`）が載ることがある。Capability で断られることもある。同じ操作でも native と Toolset で値が異なることがある。詳細は [タイムアウト](commands.md#タイムアウト--timeoutworkaftertimeoutパラメーターの範囲) |
+| `Timeout` | 504 | コマンド自身の期限、待ち行列での期限、応答待ちの期限のいずれかに達した。ステップやシナリオの期限でもタイムアウトが起こる。 | 必要なら再送できるのは `ErrorCode: Timeout` と `Result.WorkAfterTimeout: NotStarted` の両方を確認した場合だけです。`Stopped` でも変更が残ることがあります。`StillRunning` は未着手・実行中のどちらもあり得ます。いずれも再送を控え、対象や成果物を確認してください。旧 408、旧 MCP の -32000、旧 WebSocket の `CommandTimeout`、本文なしの 504、状態不明や切断でも同様です。番号だけでは実行の有無は分かりません。`Result.SuggestedCommands` に状態を読むコマンドの完全名（`UAIP.…`）が載ることがある。Capability で断られることもある。同じ操作でも native と Toolset で値が異なることがある。詳細は [タイムアウト](commands.md#タイムアウト--timeoutworkaftertimeoutパラメーターの範囲) |
 | `TooManyRequests` | 429 | 並行性制限ヒット — 単一コマンド枠、シナリオの同時実行（1 件まで）、シナリオ実行中の単発コマンド（逆方向も含む）、有効化時の受動的待機プールのいずれか — [設定リファレンス → `[UAIP.Transport]` 受動的待機の同時実行](config.md#uaiptransport--受動的待機の同時実行既定オフ) と [シナリオ実行 → 単発コマンドとの排他](scenario.md#単発コマンドとの排他) を参照。エディタの起動後の最初のアセットの走査が終わるまでも返る: ディスクからアセットを読み込むコマンドは、保存されたマテリアルの循環をまだ確かめられないので、読み込む前に断られる（[保存済みのマテリアルの循環](commands.md#saved-material-loops)を参照） | 進行中リクエスト終了待ち。HTTP レスポンスには `Retry-After: 1` が付く。アセットの走査による拒否は、少し待って同じ要求を送り直す（大きなプロジェクトでは数分続くことがある）。この HTTP 429 には `Retry-After` が付かず、この拒否を受けたシナリオのステップは再試行されないので、走査が終わってからシナリオを流し直す |
 
 | `ModalDialogPending` | 202（REST）、MCP は 200 | 書き込みがモーダルダイアログを開き、**まだ実行中**。`[UAIP.ModalDialog]` の `HandleDialogsOpenedByWrites` が `true` のときだけ返る（既定は `false`。[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。結果ではなく早期の報告。`Success` は `false`（MCP は `isError` が立つ）だが、コマンドは失敗していない。成否は状態ではなく `ErrorCode` で判断する | コマンドを送り直さない。`Result.Dialog` と `Result.CanAnswer` を読み、`AcceptDialog` / `CancelDialog`（`EditorUIAutomationExecute` の付与も要ります。`ExpectedDialogId` と応答の `SessionId` を付ける）で答え、`GetActiveDialog` で最終結果を読む — [書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照 |
@@ -231,6 +231,16 @@ HTTP ステータスは参考値 — 分岐は常に `ErrorCode` で。WebSocket
 落ちていることを意味しません。回復時刻を約束できないため `Retry-After` ヘッダーは付与されません。
 
 **Capability 不足と `IsAvailable() == false` が同時に成立するとき。** Capability は `IsAvailable()` より先に評価されるため、レスポンスは `AbilityUnavailable` でも `PolicyViolation` でもなく `CapabilityNotAvailable` になる——呼び出し側は 2 つ目のチェックにそもそも到達しません。`ErrorMessage` には「もう一つ独立した理由がある」旨が引き続き含まれますが、その内容は `UnavailableDetail` の値名だけです（例：`"... also unavailable: ExecutionEnvironment"`）。`UnavailableDetailMessage` の全文はもう繰り返されません。後で Capability を付与された呼び出し側が全文の説明を必要とする場合は、その時点で `UAIP.Core.DescribeCommand` を呼びます。
+
+### 接続方法ごとのコマンド応答
+
+成功、通常失敗、期限切れには共通の `Success`（真偽値）、`ErrorCode` と `ErrorMessage`（文字列）、`Result`（オブジェクト）、`Artifacts`（配列）があり、セッションが決まっていれば `SessionId` も含まれます。
+
+HTTP のコマンドで `Timeout` が返るときは 408 から 504 に変わります。直結 MCP は HTTP 200 で元の JSON-RPC の `id` を返します。`result.content[0].text` を JSON として読みます。すべてのコマンドで `result.isError` は成功時 false、失敗時 true です。流量制限は引き続き JSON-RPC エラーです。Rust ブリッジでは外側の `isError` を確認し、外側の `content[0].text` を JSON として読むと元の `result` が得られます。さらにその `content[0].text` を JSON として読むとコマンド応答が得られます。ブリッジは期限切れで再送しません。WebSocket は `CommandTimeout` に代わり、元の `RequestId` で `Event: CommandResponse` を送ります。応答待ちは引き続き 12 秒です。
+
+応答待ちの期限が先に来ると `ErrorCode: Timeout` と `Result.WorkAfterTimeout: StillRunning` が返ります。期限が切れてもコマンドは中断されません。期限切れ、完了、ダイアログの中間応答のいずれかを受け取った後、同じ要求に二度目の返信はありません。
+
+`exec.py` は通常実行とシナリオの両方で、旧 HTTP 408（本文を問わず）または 504 と本文の `ErrorCode: Timeout` の組み合わせを受け取ると、終了コード 4 を返します。本文なしの 504 は一般エラーです。
 
 ---
 

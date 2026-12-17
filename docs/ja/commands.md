@@ -13,6 +13,20 @@ UAIP は 1343 個の **UAIP コマンド**（プラグイン本体が直接提�
 - 各コマンドに必要な Capability については [Safety & Capabilities](safety.md) を参照してください
 - 次のコマンドはディスク上のファイルを削除・移動・リネームするため、安全ポリシーで `DisableSave` が有効なときは、他の何よりも先に（PIE 中かどうかの判定よりも先に）`PolicyViolation` で拒否します（"Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup."）: `DeleteAsset`・`DeleteFolder`・`ForceDeleteFolder`・`RenameAsset`・`MoveAsset`・`MoveFolder`・`FixAssetRedirectors`・`FixUpRedirectorsInFolder`・`DeleteInputAction`・`DeleteMappingContext`・`DeleteDataLayerAsset`・`DeleteHLODs`・`DeleteGameFeaturePlugin`。以前から `DisableSave` で拒否していたコマンドは変わりません。詳細は [Safety & Capabilities](safety.md#disablesave-と削除移動リネームのコマンド) を参照してください
 
+## 引数の検査
+
+`UAIP.Core.DescribeCommand` で登録時のスキーマを確認できます。通常のコマンド、Toolset ブリッジ、Python 拡張、シナリオでは、接続方法にかかわらず同じ条件で検査します。キュー経由の呼び出しには投入時の引数を使います。
+
+例えば、必須の `Mode` に `Enum: ["Read","Write"]`、任意の文字列に `Message` が宣言されているとします。`{"Mode":"read","Message":null}` を送ると、コマンドには `{"Mode":"read"}` が届きます。候補との照合では大文字と小文字を区別せず、入力した表記を保ちます。コマンド自体が区別する場合は、候補どおりの表記を使ってください。
+
+- 必須欄の `null` は欠落、宣言済みの任意欄の `null` は省略として扱います。配列内のオブジェクトも同様です。検査時に `Default` は補いません。未知のキーは値が `null` でも未知のままです。任意の JSON として受け取る内容は変わりません。
+- `AdditionalProperties` の既定は true です。false で `Properties` がない場合はすべてのキーが未知です。
+- `MaxLength` は UTF-16 コード単位で数えます。😀 は上限 2 で通り、1 で拒否されます。`MaxItems` が 1 なら `[null]` は通り、`[null,null]` は拒否されます。配列の null 要素は個数に含め、要素の検査は省きます。上限 0 なら空文字列または空配列だけが通ります。指定しなければこの上限は付きません。
+- 値は宣言した型に合わせてください。整数欄の `1.5` は拒否されます。数値範囲は両端を含みます。配列の個数超過は要素の検査より先に拒否されます。`Items` の条件は入れ子の配列にも適用します。許可された短縮形には展開形と同じ条件が適用されます。
+- 権限と実行条件による拒否が優先されます。各オブジェクト内では必須欄の欠落、許可されない未知キー、値の違反の順で最初の問題を `InvalidParams` で示し、実行しません。位置や添字、候補、上限と単位を確認してください。長い一覧は省略されることがあります。入力値は引用せず、秘密の可能性がある場合は固定文を返します。`Result.SuggestedCommands` に `UAIP.Core.DescribeCommand` が示されます。
+
+**拡張の作者向け** — Python の `"type":"integer"` のように、キーワードと型名は小文字でも指定できます。`Enum` は文字列型に空でない文字列の配列を指定します。`MaxLength` は文字列型、`MaxItems` は配列型に 0〜2147483647 の JSON 整数値で指定します。数値文字列は使えません。未使用の欄を含め、制約に誤りがある場合、明示的に `"type":"null"` を指定した場合、深さ 16 を超える場合は登録できません。ルートを 0 として、子のプロパティや配列の要素宣言へ進むごとに 1 段と数えます。登録に失敗したコマンドは一覧に載らず実行できません。登録後に検査条件が変わると `InternalError` で実行を止め、一覧と説明には登録時の宣言が残ります。宣言を修正して再登録してください。
+
 ## 凡例
 
 | 記号 | 意味 |
@@ -564,7 +578,8 @@ Niagara と StateTree には整列コマンドがありません。
 
 期限を持つコマンドは、期限が切れたときの応答をどれも同じ形で返します。`Success: false`・`ErrorCode: Timeout`（`ExecutionFailed` にも成功にもなりません）と、処理がどうなったかを示す `Result.WorkAfterTimeout` です。
 
-- **`WorkAfterTimeout`** — `NotStarted`（コマンドは実行されていない。前のコマンドの完了を待ってから送り直す）、`Stopped`（待つのをやめた、または処理を止めた。止めるまでにしたことは残りうるので、送り直す前に状態を確かめる）、`StillRunning`（処理はエディタの中で続いている。送り直さず、状態を確かめる）。送り直すかどうかは、HTTP の状態ではなくこの値で決めます。`WorkAfterTimeout` の無い `Timeout`（形を凍結した非推奨のコマンド、transport の応答待ちの切れ）は `StillRunning` と同じに扱い、送り直しません。
+- **`WorkAfterTimeout`** — 必要なら再送できるのは `ErrorCode: Timeout` と `Result.WorkAfterTimeout: NotStarted` の両方を確認した場合だけです。`Stopped` でも変更が残ることがあります。`StillRunning` は未着手・実行中のどちらもあり得ます。いずれも再送を控え、対象や成果物を確認してください。旧 408、旧 MCP の -32000、旧 WebSocket の `CommandTimeout`、本文なしの 504、状態不明や切断でも同様です。番号だけでは実行の有無は分かりません。
+- 応答待ちの期限が先に来ると `ErrorCode: Timeout` と `Result.WorkAfterTimeout: StillRunning` が返ります。期限が切れてもコマンドは中断されません。期限切れ、完了、ダイアログの中間応答のいずれかを受け取った後、同じ要求に二度目の返信はありません。
 - **`SuggestedCommands`** — 状態を読むコマンドがあれば、その完全名（`UAIP.…`）の配列。案内されたコマンドが Capability で断られることもあります。
 - **native と Toolset で値が違うことがあります。** Toolset ブリッジは、委譲した呼び出しの期限が切れたとき（内側の応答が値を持たないときも）`StillRunning` を返し、`SuggestedCommands` は付けません。対応する native は、自分が始めた処理を知っているので別の値を返すことがあります。
 - **観測した値**は `Result` に残ります。経過時間は常に `ElapsedSeconds`（秒の数値。小数もあります）で、`ElapsedMs`・`ElapsedSec`・`ExecutionTimeSec`・`WaitedSeconds` と文字列の `ElapsedSeconds` はもうありません。期限切れの別の印（コマンド自身の印としての `TimedOut`・`Aborted`・`NotExecuted`）もなくなりました。待ち行列の中で期限が切れたコマンドは `NotStarted` です。
@@ -1332,7 +1347,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 - `ExpectedDialogId` には読んだ `DialogId` を指定します。いま開いているダイアログと違えば、何も押さずに `ExecutionFailed` を返すので、読んだ後に替わったダイアログを誤って押すことはありません。
 - 答えるときは、応答の `SessionId` を付けます。MCP のブリッジは、再起動するまで同じセッションを使い続けます。
 - 成功を返すのは窓が閉じた後だけです。窓が閉じず、別のダイアログも開かないまま 5 秒が過ぎると `ExecutionFailed` になります。`GetActiveDialog` で確かめて、別のボタンを選ぶか人に伝えます。押した処理がさらに別のダイアログを開いたときは、押下は効いたものとして成功を返し、`ModalOpened` を報告します。
-- 成功時は、`Result.BlockedCommand` に止まっていた書き込みの名前と状態が入ります。この応答は、その書き込みの続きが終わった後に届くことが多いです。続きが答えるコマンドの制限時間より長くかかると、書き込みは続いているのに `Timeout`（REST は HTTP 408、MCP は `execution timeout`）が返ることがあります。送り直さず、`GetActiveDialog` で確かめます。
+- 成功時は、`Result.BlockedCommand` に止まっていた書き込みの名前と状態が入ります。この応答は、その書き込みの続きが終わった後に届くことが多いです。続きが答えるコマンドの制限時間より長くかかると、書き込みは続いているのに `Timeout`（REST は HTTP 504、MCP は HTTP 200 / `result.isError: true`）が返ることがあります。送り直さず、`GetActiveDialog` で確かめます。
 
 **状態を読む: `GetActiveDialog`**
 
