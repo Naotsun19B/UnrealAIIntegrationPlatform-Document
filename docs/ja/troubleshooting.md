@@ -30,16 +30,11 @@ UAIP のコマンドが失敗すると、レスポンスに `ErrorCode` と `Err
 
 ### コマンドを呼んでもエディタが起動しない
 
-MCP Bridge は最初の呼び出しでエディタを立ち上げます。立ち上がらない場合は以下を確認してください：
-
-1. Bridge の設定を確認する：`Plugins/UAIPMCPBridge/config.json` の `editor_path` と `uproject_path` が絶対パスで正しく設定されているか。一般的には MCP クライアントの `env` ブロック（`UAIP_UE_EDITOR_PATH` / `UAIP_UPROJECT_PATH`）が優先されるのでそちらも確認。`install` が `.uproject` の `EngineAssociation` からエディタを見つけたときは `editor_path` を自動で書きます。見つけられなかったと表示されたときは自分で設定してください
-2. 同じ `uproject` を手動でエディタから開けるか確認する：開けない場合は UE 側の問題で、UAIP の問題ではありません
-3. 配置先で `uaip-mcp-bridge.exe version` を実行する。起動しないときは、下の「Bridge の実行ファイルが起動しない」を参照する
-4. `"Editor restart limit exceeded"` と出る場合は、60 秒に 3 回までの再起動ガードに引っかかっています。60 秒待ってから再試行してください
+MCP Bridge は最初の呼び出しでエディタを起動します。Bridge の `config.json`（または MCP クライアントの `env`）と、エディタを自分で起動したときにプロジェクトが開くかを確認してください。手順は [Bridge のトラブルシューティング](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/troubleshooting.md#コマンドを呼んでもエディタが起動しない) にあります。
 
 ### 初回呼び出しはタイムアウトするが、それ以降は動く
 
-初回のエディタ起動には 30〜90 秒かかります（シェーダーの再コンパイルとプラグインのロードのため）。デフォルトの MCP タイムアウトは初回向けに余裕を持たせていますが、非常に重いプロジェクトでは超過することがあります。最初の AI 呼び出し前にエディタを手動で起動して暖機しておくか、Bridge はタイムアウト後もエディタを生かしたままなので、もう一度同じコマンドを呼んでみてください。
+エディタの最初の起動には 30〜90 秒かかることがあります。再試行するか、最初の呼び出しの前にエディタを自分で起動してください。[Bridge のトラブルシューティング](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/troubleshooting.md#初回呼び出しはタイムアウトするがそれ以降は動く) を参照してください。
 
 ### スクリーンショットが真っ黒になる
 
@@ -122,38 +117,15 @@ UAIP は多くのエンジンのプラグインと任意で連携します。ソ
 
 ### MCP が固まったように見える — エディタを kill するべき？
 
-**`taskkill` は避けてください。** また、呼び出しが返ってこないからといって即座に再起動が必要と判断しないでください。`taskkill` は依然として同一ホストの UE エディタを全インスタンス（他プロジェクト分も含む）落としてしまうため、その一点だけでも避けるべきですが、`mcp_proxy.lock` が残ることはもうありません。ブリッジはエディタがポートから消えたことを検知すると自分でロックを手放すため（自分が要求した再起動の後継を待っている場合を除く）、ロックファイルの手作業での掃除は不要になりました。正しい順序は次のとおりです：
-
-1. **まず `uaip_get_editor_status()` を呼ぶ** — 自動起動をトリガーせずに接続状態をプローブし、`State` と `RecommendedAction` を返します。[接続方法 → エディタ状態の確認](connections.md#エディタ状態の確認uaip_get_editor_status) を参照。
-2. `State` が `UNRESPONSIVE`（ポートは開いているがゲームスレッドが応答しない）で `RecommendedAction` が `WAIT:` から始まる場合は、**再起動もプロセス終了も行わないでください。** 長時間コマンド（[長時間コマンドと 120 秒の非同期タイムアウト](connections.md#長時間コマンドと-120-秒の非同期タイムアウト) を参照）がまだ実行中である可能性が最も高いです。時間をおいて再確認してください。
-3. `RecommendedAction` が実際に復旧を促している場合 — 例えば `State` が `CRASHED`（`RETRY:`）や `PORT_OCCUPIED`（`CHECK CONFIGURATION:`）の場合 — にのみ対応してください。`uaip_execute(CommandName="UAIP.Editor.Workspace.RestartEditor")` を呼べば Bridge がきれいに再起動処理を行います。
-4. MCP 自体（エディタではなく）が応答しない場合は、Bridge プロセスだけを再起動してください（エディタは生かしたままで OK）。
-5. 最終手段として、`uaip_get_editor_status` で `UNRESPONSIVE` ではないことを確認した上でのみ、AI クライアントを閉じてから対象エディタの PID を狙って `Stop-Process` を呼んでください。
+**エディタを `taskkill` しないでください。** まず `uaip_get_editor_status()` を呼び、`RecommendedAction` に従ってください。手順は [Bridge のトラブルシューティング](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/troubleshooting.md#mcp-が固まったように見える--エディタを-kill-するべき) にあります。
 
 ### Bridge の実行ファイルが起動しない（Windows に止められた）
 
-`uaip-mcp-bridge.exe` は **コード署名されていない** ため、Windows が拒否したり警告したりすることがあります。症状：AI クライアントが MCP サーバーの起動失敗を報告する、SmartScreen が確認を求める、`install` / `repair` が自己確認で止まる（終了コード 5。同じ案内を表示します）。
-
-| 原因 | 対処 |
-|---|---|
-| **Mark of the Web（MotW）** — ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、zip を展開すると実行ファイルに引き継がれる | 先にダウンロードを確認する（[ダウンロードの確認](connections.md#ダウンロードの確認)：リリースページの sha256 と `gh attestation verify`）。そのうえで、展開する前に zip のプロパティで **許可する** を選ぶか、`Unblock-File -LiteralPath "<path>\uaip-mcp-bridge.exe"` を実行する。Bridge が自分で印を外すことはありません |
-| **Smart App Control** — オンの PC では、署名がない・Microsoft に知られていない実行ファイルが起動ごと拒否されることがある。1 ファイルだけ無効にはできない | タグ付きのソースから自分でビルドする（`cargo build --release --locked`。自分でビルドしたファイルにはダウンロードの印が付きません）か、Windows セキュリティの「アプリとブラウザー コントロール」→「Smart App Control の設定」でオフにする。オフにすると Windows を再インストールしない限り戻せないので、ご自身で判断してください。「評価」モードは後でオンになることがあります |
-| **sha256 や attestation が一致しない** | そのファイルを実行しない。リリースページから取り直し、それでも一致しなければ報告する |
+実行ファイルはコード署名されていないので、Windows に止められることがあります（Mark of the Web・Smart App Control）。確認と許可の方法は [Bridge のトラブルシューティング](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/troubleshooting.md#bridge-の実行ファイルが起動しないwindows-に止められた) にあります。
 
 ### `install` / `repair` が終了コードを返して止まった
 
-報告に書いてある場合を除き、何も変わっていません。理由は終了の前に表示されています。
-
-| 終了コード | 意味 | 対処 |
-|---|---|---|
-| 0 | 成功（`--dry-run` で計画を表示しただけの場合も） | — |
-| 1 | 予期しない失敗 | メッセージを読む。分からなければ報告する |
-| 2 | 引数・前提の不足：`.uproject` が決まらない（複数ある）、UAIP プラグインが見つからない（同じ階層に複数ある）、`repair` する配置先が無い、配置先が安全でない（リンク・プラグイン／`Plugins`／プロジェクトのフォルダと重なる・Bridge でない）、書き込めない | `--project` / `--dest` を指定する。リンクなら、リンクだけを外す。書き込めない（`Program Files` の下のエンジンなど）なら、管理者で実行するか書き込める `--dest` を指定する |
-| 3 | 確認が得られない：入力が端末でなく `--yes` も無い、または N と答えた | 端末で実行するか、`--yes` を付ける |
-| 4 | 配置先の Bridge が起動中、または Bridge かもしれないプロセスを調べられない（PID を表示） | AI クライアント（とメッセージが挙げたもの）を閉じてから再実行する |
-| 5 | 途中で失敗：実行ファイルを置けない・起動しない（古いものを戻す）、または片付けの途中で止まった | 消したものと残ったものの一覧を読む。実行ファイルが起動しなかったなら、上の節を参照する |
-
-オプションは [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
+理由は終了コードと一緒に表示されます。各コードの説明は [Bridge のトラブルシューティング](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/troubleshooting.md#install--repair-が終了コードを返して止まった) にあります。
 
 ---
 

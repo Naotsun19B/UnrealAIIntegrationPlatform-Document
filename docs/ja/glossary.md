@@ -43,7 +43,7 @@ UAIP には 2 つの配布形式があります。**デモ版** は GitHub Relea
 AI クライアント（Claude Code・Codex CLI・Cursor・Windsurf・Copilot など）がツールを発見・呼び出しするときに使うオープンプロトコルです。UAIP は **MCP Bridge**（`uaip-mcp-bridge.exe`）を介して MCP サーバとして自身を公開します。詳細は [接続方法](connections.md) を参照してください。
 
 ### MCP Bridge
-AI クライアントと UE Editor をつなぐ単一の実行ファイルのプロキシ（`Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe`）です。MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換し、エディタのライフサイクル（自動起動、クラッシュやハングからの復旧）も管理します。Artifact のインライン化処理もここで行います。プラグイン本体とは別配布で、リリースアーカイブとして提供されます（ダウンロード先は 2.0.0 のリリースと同時に案内します）。
+AI クライアントと UE Editor をつなぐ単一の実行ファイルのプロキシ（`Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe`）です。MCP のツール呼び出しを内部で UAIP の HTTP リクエストに変換し、エディタのライフサイクル（自動起動、クラッシュやハングからの復旧）も管理します。Artifact のインライン化処理もここで行います。プラグイン本体とは別配布で、[専用のリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) の [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) で提供されます。
 
 ### Operational Constraints
 `UAIP.Core.QueryCapabilities` が返す SafetyPolicy フラグのスナップショットです。AI が事前に「この操作が許可されるか」を判断するために使います（例：`ReadOnly=True` ならエディタライフサイクルコマンドを除く書き込みが失敗することが事前にわかる）。

@@ -43,7 +43,7 @@ The C++ class that implements one command (e.g., `FCaptureActiveWindowImageHandl
 The open protocol used by AI clients (Claude Code, Codex CLI, Cursor, Windsurf, Copilot) to discover and invoke tools. UAIP exposes itself as an MCP server through the **MCP Bridge** (`uaip-mcp-bridge.exe`). See [Connection Methods](connections.md).
 
 ### MCP Bridge
-The single-executable proxy (`Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe`) that connects an AI client to the UE Editor. Translates MCP tool calls into UAIP HTTP requests internally, manages editor lifecycle (auto-launch, crash/hang recovery), and handles artifact inlining. Distributed separately from the plugin as a release archive (the download address is announced with the 2.0.0 release).
+The single-executable proxy (`Plugins/UAIPMCPBridge/uaip-mcp-bridge.exe`) that connects an AI client to the UE Editor. Translates MCP tool calls into UAIP HTTP requests internally, manages editor lifecycle (auto-launch, crash/hang recovery), and handles artifact inlining. Distributed separately from the plugin in the [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) of [its own repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme).
 
 ### Operational Constraints
 A snapshot of the SafetyPolicy flags returned by `UAIP.Core.QueryCapabilities` — used by the AI to know in advance whether a given action will be permitted (e.g., `ReadOnly=True` means writes will fail, bar the editor lifecycle commands).

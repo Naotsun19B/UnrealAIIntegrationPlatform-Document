@@ -731,6 +731,7 @@
 - **現在:** Bridge は Python プログラム（`thin_proxy.py` と `.venv`）です。インストーラは、venv の Python と `thin_proxy.py` を `args` に書いた登録スニペットを表示します。
 - **2.0.0:** Bridge は単一の実行ファイル `uaip-mcp-bridge.exe` になり、Python は不要になります。実行ファイル自身を `command` に登録し、`args` は書きません。シェルのインストーラの代わりに、実行ファイルの `install` と `repair` を使います。
 - **移行:** 2.0.0 へ移ったら `uaip-mcp-bridge.exe install` を実行し、表示されたスニペットを AI クライアントへ登録し直してください。Python のファイルは削除されるので、古い登録は動かなくなります。`install` は `.uproject` の `EngineAssociation` を読み、レジストリと既定のインストール先からそのエンジンの `UnrealEditor.exe` を探し、`config.json` の `editor_path` がまだ空のときだけパスを書きます。エンジンが見つからなくても `install` は成功し、`editor_path`（または `UAIP_UE_EDITOR_PATH`）を自分で設定するよう案内します。
+- **今すぐ試す:** 試験版（リリース候補）を UAIP 1.3.0 以降で使えます。Python 版が残るように、別のフォルダへ入れてください。手順と制限は [Bridge のリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) にあります。UAIP 2.0.0 は試験版を断るので、移るときに正式版を入れてください。
 
 ### ⚠️ 破壊的変更: 起動引数を理由に拒否された `uaip_reload_config` は `PolicyViolation` を返します
 - **現在:** `uaip_reload_config` が、審査で許されない追加の起動引数（`EditorExtraArgs`）を断るときは `InvalidParams` を返します。
@@ -748,9 +749,9 @@
 - **移行:** AI クライアントの指示から、古い写しを読み込む行（例えば `~/.claude/CLAUDE.md` の `@uaip/guides/index.md`）を消し、写しを削除してください。AI には、最初に `uaip_read_guide` を `Name: "index"` で呼ぶよう伝えてください。
 
 ### `allow_reload_bridge_code` は無視され、Bridge の入手先が変わります
-- **現在:** `allow_reload_bridge_code` で、Bridge が自分の Python コードを再読み込みできます。Bridge はドキュメントリポジトリの Releases にある zip です。
-- **2.0.0:** この設定は受け付けたうえで無視します（無視したことは起動時と、`uaip_get_editor_status` の `Result.IgnoredSettings` に出ます）。実行ファイルを差し替えたことは `uaip_reload_config` と `uaip_get_editor_status` が知らせ、AI クライアントを再起動すると反映されます。Bridge は sha256 と GitHub の attestation を付けたリリースアーカイブで配布します。署名していない実行ファイルは Windows に止められることがあります（Mark of the Web・Smart App Control）。[トラブルシューティング](troubleshooting.md) を参照してください。ダウンロード先は 2.0.0 のリリースと同時に案内します。
-- **移行:** `config.json` から `allow_reload_bridge_code` を消し（`install` / `repair` に消させてもかまいません）、2.0.0 の Bridge は新しい入手先から取ってください。
+- **現在:** `allow_reload_bridge_code` で、Bridge が自分の Python コードを再読み込みできます。Python 版の Bridge は、[Bridge 専用のリポジトリの Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) に `MCPBridge-v<X.Y.Z>` のタグで置いた zip です（2026 年 12 月までは、ドキュメントリポジトリの Releases にありました）。
+- **2.0.0:** この設定は受け付けたうえで無視します（無視したことは起動時と、`uaip_get_editor_status` の `Result.IgnoredSettings` に出ます）。実行ファイルを差し替えたことは `uaip_reload_config` と `uaip_get_editor_status` が知らせ、AI クライアントを再起動すると反映されます。Bridge は sha256 と GitHub の attestation を付けたリリースアーカイブで配布します。署名していない実行ファイルは Windows に止められることがあります（Mark of the Web・Smart App Control）。[トラブルシューティング](troubleshooting.md) を参照してください。入手先は [同じリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) です。今は試験版があり、正式版は UAIP 2.0.0 と同時にリリースします。
+- **移行:** `config.json` から `allow_reload_bridge_code` を消し（`install` / `repair` に消させてもかまいません）、2.0.0 の Bridge はそのリポジトリから取ってください。
 
 ## 1.3.0 の告知からの変更
 
@@ -785,3 +786,4 @@
 - 2026-12-14: 起動引数の拒否が返す `PolicyViolation`、エディタの起動中の reload の拒否、`install` による `editor_path` の扱いを追加しました。
 - 2026-12-17: 引数の検査とアクターラベルの要素宣言のキー変更を追加しました。
 - 2026-12-17: HTTP、MCP、WebSocket でのコマンドの期限切れの読み方と再送の判断を補足しました。
+- 2026-12-17: 新しい MCP Bridge の試験版を UAIP 1.3.x で試せることと、Bridge のリポジトリの場所を追加しました。Python 版のドキュメントとリリースも、そのリポジトリへ移しました。

@@ -684,7 +684,7 @@ PIE が子プロセスを起動するとき、エディタは設定からその�
 
 人がエディタの環境設定に入力した値にも適用されます。許可リストの外にある値は、運用者が ini の一覧に足すか Capability を付与するまで取り除かれます。
 
-**これが前提にしているもの。** 許可リストと 2 つの付与は ini の設定です。守りになるのは、エージェントが呼べるものが `DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` や `[UAIP.CommandPump]` を書かない間（たとえば、設定を書くコマンドの後でエディタを再起動する場合）と、エージェントがそのファイルを直接書けない間だけです。UAIP 自身の ini を書けることは、これらの Capability を付与するのと同じ強さとして扱ってください。MCP ブリッジを通してエージェントが渡す起動引数は別に扱っています。[設定リファレンス](config.md#reload-が既定では変えないもの) を参照してください。
+**これが前提にしているもの。** 許可リストと 2 つの付与は ini の設定です。守りになるのは、エージェントが呼べるものが `DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` や `[UAIP.CommandPump]` を書かない間（たとえば、設定を書くコマンドの後でエディタを再起動する場合）と、エージェントがそのファイルを直接書けない間だけです。UAIP 自身の ini を書けることは、これらの Capability を付与するのと同じ強さとして扱ってください。MCP ブリッジを通してエージェントが渡す起動引数は別に扱っています。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#reload-が既定では変えないもの) を参照してください。
 
 #### Runtime Insights トレース採取
 
@@ -1485,7 +1485,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
 | `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映） |
 
-**CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[設定リファレンス](config.md#ブリッジの起動時にだけ読まれる設定)を参照）。
+**CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
 
 ### Toolset の失敗文
 

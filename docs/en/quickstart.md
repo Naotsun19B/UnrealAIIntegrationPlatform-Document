@@ -2,7 +2,7 @@
 
 # Quickstart — 5 minutes to your first AI command
 
-This page gets you from a fresh checkout to running your first UAIP command from an AI client in about five minutes. For detailed installation options, troubleshooting, and per-client configuration, see the [Connection Methods → MCP Bridge](connections.md#mcp-bridge).
+This page gets you from a fresh checkout to running your first UAIP command from an AI client in about five minutes. For detailed installation options, troubleshooting, and per-client configuration, see the [MCP Bridge documentation](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme).
 
 ---
 
@@ -39,24 +39,24 @@ For the demo, also copy `Config/DefaultUAIP.ini` from the release zip into your 
 
 ## 3. Install the MCP Bridge (1 min)
 
-The bridge is a single Windows executable (`uaip-mcp-bridge.exe`) that connects your AI client to the UE Editor. It also handles starting the editor when it isn't running yet. No Python or other runtime is needed. **The bridge is distributed separately from the plugin** — download the bridge zip from the bridge's release page (the address is announced with the 2.0.0 release; one zip works for every UE version), check its sha256 and attestation (see [Verify the download](connections.md#verify-the-download)), and extract it into a scratch folder (for example `Downloads`). Then run its `install` command:
+The bridge is a single Windows executable (`uaip-mcp-bridge.exe`) that connects your AI client to the UE Editor. It also handles starting the editor when it isn't running yet. No Python or other runtime is needed. **The bridge is distributed separately from the plugin** — download the bridge zip from the [Releases of the bridge's own repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) (one zip works for every UE version), check its sha256 and attestation (see [Verify the download](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/installation.md#verify-the-download)), and extract it into a scratch folder (for example `Downloads`). Then run its `install` command:
 
 ```powershell
 cd <wherever-you-extracted>
 .\uaip-mcp-bridge.exe install --project "<YourProject>/<YourProject>.uproject"
 ```
 
-> **Windows may block the executable.** The executable is not code-signed. A file downloaded in a browser carries a "downloaded from the internet" mark, and Smart App Control can refuse an unsigned executable outright. See [Verify the download](connections.md#verify-the-download) and [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it).
+> **Windows may block the executable.** The executable is not code-signed. A file downloaded in a browser carries a "downloaded from the internet" mark, and Smart App Control can refuse an unsigned executable outright. See [Verify the download](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/installation.md#verify-the-download) and [Troubleshooting](troubleshooting.md#the-bridge-executable-does-not-start-windows-blocked-it).
 
 > **Supported platform**: UAIP targets **Windows (Win64) only**. macOS / Linux support is a future consideration.
 
-`install` copies the executable to `<YourProject>/Plugins/UAIPMCPBridge/` (sibling to the UAIP plugin), writes `config.json`, and prints a copy-pasteable MCP client registration snippet at the end. It shows its plan and asks for confirmation first; add `--dry-run` to only see the plan. To update later, extract the new zip and run its `repair` command (see [Update or repair](connections.md#update-or-repair)).
+`install` copies the executable to `<YourProject>/Plugins/UAIPMCPBridge/` (sibling to the UAIP plugin), writes `config.json`, and prints a copy-pasteable MCP client registration snippet at the end. It shows its plan and asks for confirmation first; add `--dry-run` to only see the plan. To update later, extract the new zip and run its `repair` command (see [Update or repair](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/installation.md#update-or-repair)).
 
 ---
 
 ## 4. Register the MCP server in your AI client (1 min)
 
-Paste the snippet `install` printed into your AI client's MCP config file. The exact file path differs per client — see [Connection Methods → MCP Bridge](connections.md#mcp-bridge) for the locations. The shape is:
+Paste the snippet `install` printed into your AI client's MCP config file. The exact file path differs per client — see [the per-client pages](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/installation.md#step-4--register-the-mcp-server-in-your-ai-client) for the locations. The shape is:
 
 ```json
 {

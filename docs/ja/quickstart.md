@@ -2,7 +2,7 @@
 
 # クイックスタート — 5 分で AI から最初のコマンドを実行する
 
-このページは、まっさらな状態から AI クライアント経由で UAIP コマンドを実行できるようになるまでの最短ルートをまとめたものです。所要時間はおよそ 5 分です。詳細なインストール手順・トラブルシューティング・クライアント別の設定は [接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。
+このページは、まっさらな状態から AI クライアント経由で UAIP コマンドを実行できるようになるまでの最短ルートをまとめたものです。所要時間はおよそ 5 分です。詳細なインストール手順・トラブルシューティング・クライアント別の設定は [MCP Bridge のドキュメント](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) を参照してください。
 
 ---
 
@@ -39,24 +39,24 @@
 
 ## 3. MCP Bridge をインストールする（1 分）
 
-Bridge は AI クライアントと UE Editor をつなぐ単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）です。エディタが起動していなければ自動で立ち上げる役割も担います。Python などのランタイムは要りません。**Bridge はプラグイン本体とは別配布** — Bridge のリリースページ（アドレスは 2.0.0 のリリースと合わせて案内します。UE バージョン非依存の単一 zip）から zip をダウンロードし、sha256 と Attestations を確かめ（[ダウンロードの確認](connections.md#ダウンロードの確認)）、作業用のフォルダ（例：`Downloads`）に展開して `install` コマンドを実行してください：
+Bridge は AI クライアントと UE Editor をつなぐ単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）です。エディタが起動していなければ自動で立ち上げる役割も担います。Python などのランタイムは要りません。**Bridge はプラグイン本体とは別配布** — [Bridge 専用のリポジトリの Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) から zip（UE バージョン非依存の単一 zip）をダウンロードし、sha256 と Attestations を確かめ（[ダウンロードの確認](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ダウンロードの確認)）、作業用のフォルダ（例：`Downloads`）に展開して `install` コマンドを実行してください：
 
 ```powershell
 cd <展開したフォルダ>
 .\uaip-mcp-bridge.exe install --project "<プロジェクト>/<プロジェクト>.uproject"
 ```
 
-> **Windows が実行ファイルを止めることがあります。** 実行ファイルはコード署名されていません。ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、Smart App Control は署名のない実行ファイルを起動ごと拒否することがあります。[ダウンロードの確認](connections.md#ダウンロードの確認)と[トラブルシューティング](troubleshooting.md)を参照してください。
+> **Windows が実行ファイルを止めることがあります。** 実行ファイルはコード署名されていません。ブラウザでダウンロードしたファイルには「インターネットから取得した」印が付き、Smart App Control は署名のない実行ファイルを起動ごと拒否することがあります。[ダウンロードの確認](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ダウンロードの確認)と[トラブルシューティング](troubleshooting.md)を参照してください。
 
 > **対応プラットフォーム**：v1.0 は **Windows (Win64) のみ** が対象です。macOS / Linux 対応は将来検討項目です。
 
-`install` は実行ファイルを `<プロジェクト>/Plugins/UAIPMCPBridge/`（UAIP プラグインと同階層）に置き、`config.json` を作り、最後にコピペできる MCP クライアント登録用スニペットを表示します。実行の前に計画を表示して確認を求めます（計画だけ見るなら `--dry-run`）。後で更新するときは、新しい zip を展開して `repair` コマンドを実行します（[更新と修復](connections.md#更新と修復)）。
+`install` は実行ファイルを `<プロジェクト>/Plugins/UAIPMCPBridge/`（UAIP プラグインと同階層）に置き、`config.json` を作り、最後にコピペできる MCP クライアント登録用スニペットを表示します。実行の前に計画を表示して確認を求めます（計画だけ見るなら `--dry-run`）。後で更新するときは、新しい zip を展開して `repair` コマンドを実行します（[更新と修復](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#更新と修復)）。
 
 ---
 
 ## 4. AI クライアントに MCP サーバを登録する（1 分）
 
-`install` が表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照してください。形式は次の通り：
+`install` が表示したスニペットを、利用する AI クライアントの MCP 設定ファイルに貼り付けます。設定ファイルの正確なパスはクライアントごとに異なるので、[クライアント別の手順](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ステップ-4--ai-クライアントに-mcp-サーバーを登録) を参照してください。形式は次の通り：
 
 ```json
 {

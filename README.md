@@ -70,7 +70,6 @@ The MCP Bridge translates AI client tool calls into HTTP requests against the ed
 
 Target version : UE 5.7 / 5.8 / 5.9  
 Target platform : Windows  
-Python : 3.10 or newer (required for the MCP Bridge)
 
 ## Installation
 
@@ -90,22 +89,23 @@ The full version (every transport, full Editor / Runtime editing, no watermark) 
 
 ## Setup
 
-The MCP Bridge connects your AI client to the UE Editor. It is a single Windows executable (`uaip-mcp-bridge.exe`, no Python needed), distributed **separately from the plugin** as a release archive (the download address is announced with the 2.0.0 release).
+The MCP Bridge connects your AI client to the UE Editor. It is a single Windows executable (`uaip-mcp-bridge.exe`, no Python needed), distributed **separately from the plugin** in [its own repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge).
 
-1. Download the bridge archive, verify it (sha256 and attestation, see [Connection Methods](docs/en/connections.md#verify-the-download)) and extract it **outside** the project's or engine's `Plugins` folder (for example into `Downloads`)
+1. Download the bridge archive from its [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases), verify it (sha256 and attestation, see [Verify the download](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/installation.md#verify-the-download)) and extract it **outside** the project's or engine's `Plugins` folder (for example into `Downloads`)
 2. Run `.\uaip-mcp-bridge.exe install --project "<YourProject>.uproject"`. It shows a plan, asks for confirmation, deploys the bridge to `<UAIP-parent>/UAIPMCPBridge/` (sibling to the UAIP plugin) and prints an MCP client registration snippet. To update or repair later, run `install` again or `repair`
 3. Paste the printed snippet into your AI client's MCP config file and add `UAIP_UE_EDITOR_PATH` to its `env`
 4. Ask the AI: **"Run a UAIP HealthCheck"** to verify
 
-For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-client setup see [Connection Methods](docs/en/connections.md). Full installer details are in `install/SETUP.md` inside the bridge zip.
+For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-client setup and everything else about the bridge see [its documentation](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme).
 
 ## Documentation
 
 | Document | Description |
 |---|---|
 | [Quickstart](docs/en/quickstart.md) | 5-minute path from install to first command |
-| [Connection Methods](docs/en/connections.md) | All transports: MCP Bridge setup + HTTP / WebSocket / CLI (Pro) |
-| &nbsp;&nbsp;↳ [Claude Code](docs/en/clients/claude-code.md) / [Codex CLI](docs/en/clients/codex.md) / [Claude Desktop](docs/en/clients/claude-desktop.md) / [Cursor](docs/en/clients/cursor.md) / [Windsurf](docs/en/clients/windsurf.md) / [Copilot](docs/en/clients/copilot.md) | Per-client config JSON and verification |
+| [Connection Methods](docs/en/connections.md) | All transports: an overview of the MCP Bridge + HTTP / WebSocket / CLI (Pro) |
+| [MCP Bridge](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme) | Installation, usage and configuration of the bridge (its own repository) |
+| &nbsp;&nbsp;↳ [Claude Code](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/claude-code.md) / [Codex CLI](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/codex.md) / [Claude Desktop](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/claude-desktop.md) / [Cursor](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/cursor.md) / [Windsurf](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/windsurf.md) / [Copilot](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/copilot.md) | Per-client config JSON and verification |
 | [Claude Code Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/claude-code-plugin.md) | MCP-free alternative for Claude Code: `/uaip:*` skills that talk the HTTP API directly |
 | [Result View](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/uaip-result-view.md) | Claude Code Mod that draws UAIP MCP tool calls in the transcript as readable summaries |
 | [Paseo Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/paseo-plugin.md) | Paseo plugin that draws UAIP MCP tool calls in the timeline as summaries with image thumbnails |
@@ -116,7 +116,7 @@ For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-clie
 | [Scenario Execution](docs/en/scenario.md) | Multi-step ordered command batches |
 | [Artifacts](docs/en/artifacts.md) | Screenshots, JSON dumps, logs — how to read them |
 | [Safety & Capabilities](docs/en/safety.md) | SafetyPolicy and Capability configuration reference |
-| [Configuration](docs/en/config.md) | ini sections (Session / ArtifactGC / CommandNotification), CLI launch flags, MCP Bridge `config.json` |
+| [Configuration](docs/en/config.md) | ini sections (Session / ArtifactGC / CommandNotification), CLI launch flags |
 | [Security](docs/en/security.md) | Threat model, auth, recommended hardening profiles |
 | [Architecture](docs/en/architecture.md) | Layers, dispatch sequence, capability decision flow |
 | [Demo Version Guide](docs/en/demo.md) | Demo command list, limitations, and installation |
@@ -131,7 +131,7 @@ For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-clie
 
 The demo binary available in this repository's [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo) (under `Demo-v<X.Y.Z>` tags) is provided under the terms of `EULA.txt` included in the release archive.  
 The full product distributed on Fab is provided under the [Fab Standard License (Fab EULA)](https://www.fab.com/eula).  
-The **MCP Bridge** (the bridge release archive) is provided under the [MIT License](https://opensource.org/licenses/MIT) — the full license text ships inside the archive as `LICENSE`.  
+The **MCP Bridge** (distributed via the [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) of its own repository) is provided under the [MIT License](https://opensource.org/licenses/MIT) — the full license text ships inside the archive as `LICENSE`.  
 Unless explicitly stated otherwise, all documentation content in this repository is © 2026 Naotsun. All rights reserved.
 
 ## Author
