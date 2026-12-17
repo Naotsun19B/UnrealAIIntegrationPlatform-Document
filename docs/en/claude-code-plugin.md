@@ -8,4 +8,4 @@
 
 It covers requirements, installing, verifying the download, updating, and use.
 
-The versions released before the move stay available on this repository's [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) page, under the tags that start with `ClaudeCodePlugin-v`.
+All versions, including those released before the move, are on the [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/releases) page of that repository.
