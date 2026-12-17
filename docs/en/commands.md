@@ -2,7 +2,7 @@
 
 # Commands Reference
 
-UAIP exposes 1343 **UAIP commands** (provided directly by the plugin itself) and 421 **Toolset bridge commands** (delegating to the UE 5.8 official Toolset framework), for a combined total of 1764 commands organized by domain. These totals count every command the plugin defines for the UE 5.8 editor on Win64, including commands listed with `Available: false` because a plugin they need is disabled. Each command name is fully-qualified — e.g. `UAIP.Editor.Observation.CaptureActiveWindowImage`. This page omits the provider prefix in the tables; the section header tells you what to prepend.
+UAIP exposes 1355 **UAIP commands** (provided directly by the plugin itself) and 421 **Toolset bridge commands** (delegating to the UE 5.8 official Toolset framework), for a combined total of 1776 commands organized by domain. These totals count every command the plugin defines for the UE 5.8 editor on Win64, including commands listed with `Available: false` because a plugin they need is disabled. Each command name is fully-qualified — e.g. `UAIP.Editor.Observation.CaptureActiveWindowImage`. This page omits the provider prefix in the tables; the section header tells you what to prepend.
 
 Supported engine versions: UE 5.7 / 5.8 / 5.9. The counts above are for UE 5.8; on UE 5.9, 159 Toolset bridge commands cannot be used — see [UE 5.9 differences](#ue-59-differences) and [the list](ue59-unavailable-bridges.md).
 
@@ -157,6 +157,7 @@ Calling a command by name while it is `Available: false` fails, and **which erro
 | Editor Dataflow 🧩 | `UAIP.Editor.Dataflow` | 10 | 7 | — |
 | Editor ChaosClothAsset 🧩 | `UAIP.Editor.ChaosClothAsset` | 10 | 6 | — |
 | Editor Skeleton | `UAIP.Editor.Skeleton` | 11 | — | — |
+| Editor Fab | `UAIP.Editor.Fab` | 12 | — | — |
 | Editor MetaHuman 🧩 | `UAIP.Editor.MetaHuman` | 56 | 9 | — |
 | Editor DataTable | `UAIP.Editor.DataTable` | 8 | — | — |
 | Editor AnimBlueprint | `UAIP.Editor.AnimBlueprint` | 21 | — | — |
@@ -2634,6 +2635,43 @@ Skeleton and SkeletalMesh editing.
 | `ListBlendProfiles` | List every BlendProfile currently registered on a Skeleton (read-only) |
 
 > **Note**: for every write command in this domain, a path that satisfies the `/Game/` prefix check but fails deeper validation (`..` path traversal, over 512 characters, an invisible control character, or a malformed package name) answers `NotAllowed` rather than `NotFound`. This is not a breaking change — such paths never succeeded before either, and the previous error code for this specific edge case was never documented — but note it if your tooling matches on `ErrorCode` for path rejections.
+
+---
+
+## UAIP.Editor.Fab
+
+The public catalog works with the Fab plugin disabled. All [Fab capabilities](safety.md#fab) are denied by default. To get the next page, pass `NextCursor` as `Cursor`.
+
+| Command | Description |
+|---|---|
+| `SearchListings` | Search public listings by `Query`. Optionally pass `SellerId`, `AssetFormats` and `Cursor`. |
+| `SearchListingsAuthenticated` | Search with the same filters through the official session. |
+| `SearchSellers` | Find sellers by `Query` and get their `SellerId`. Optional `Cursor`. |
+| `SearchSellersAuthenticated` | Search sellers through the official session. |
+| `GetListingDetails` | Look up a public `ListingId`. Formats, versions, licenses and file choices depend on the listing. |
+| `GetListingDetailsAuthenticated` | Look up a listing through the official session. |
+| `SearchMyLibrary` | Search owned items by `Query` and optional `Cursor`. Unavailable in standard builds. |
+| `StartSignIn` | Start sign-in in a browser. `browser-opened` confirms only that the browser opened. |
+| `InstallListing` | Request an authenticated asset installation. The official route is currently unavailable. |
+| `InstallFreeListing` | Request a free asset anonymously after independent confirmation of consent. |
+| `InstallPlugin` | Request a project-local plugin installation. The official route is currently unavailable. |
+| `GetInstallStatus` | Get your operation state, published count, per-output save and reload results, and reasons. |
+
+**Availability.** Stock UE 5.7 lacks the public authentication API. On 5.8 and 5.9, sign-in requires a compatible Fab integration and authenticated catalog requests require a verified official session. Library search cannot verify read-only access on 5.8 or suppress upstream logs in standard 5.9 builds. Authenticated installations, proprietary formats and code installations are unavailable because the parent and isolated process cannot verify that they use the same account. UAIP never switches to anonymous downloads automatically.
+
+**Installation and status.** UAIP registers one identity service by default. Run the editor as the signed-in Windows user. For each install or status request, check the command and project in the Windows Hello prompt before approving it. If prompted for a Fab account, check the account and command too. Each prompt times out after 60 seconds.
+
+You can continue working in the editor while Windows Hello waits for your response. UAIP starts no download or installation and discloses no status until verification succeeds. If you decline, cancel or let the prompt expire, a late approval cannot resume the request. To check status, run `GetInstallStatus` again and verify your identity.
+
+**Download limits.** Anonymous downloads require separate consent to the exact agreement revision for the selected free license. The standard service cannot match the official text to the current revision, so `InstallFreeListing` cannot start a download. For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. Fab operations through the official Toolset are unavailable.
+
+The UE 5.7 fallback targets UE content packs, binary FBX, glTF and GLB. It refuses chunks without individual signatures and conversions whose outputs cannot be matched to their inputs.
+
+Caller verification failures return `NotAllowed`. If the isolated process cannot verify the same account, look for `IsolatedOfficialSessionUnavailable`. If an original grant lapses, restore it and repeat `GetInstallStatus` with the same selector in the same editor session. Verify your identity again. Without a store that can recheck identity and all original grants, UAIP returns all matching results in the response, even for large queries, and explains the missing artifact in `Result.ArtifactsNotSaved`.
+
+Pass a hyphenated UUID as `ClientRequestId`, plus `ListingId` and `AssetFormat`, to each install command. Supply `FileId` and `LicenseId` when needed. No work has started at `choose-file`. Use a new UUID when changing the selection. `already-in-progress` joins an existing operation, and `handed-to-editor` confirms acceptance only.
+
+If the response is interrupted, call `GetInstallStatus` before retrying. Supply exactly one selector — `OperationId`, `ClientRequestId`, or the combination of `ListingId`, `EngineVersion` and `AssetFormat`. Repeating the same request with the same ID returns its state. Use a new UUID to retry a confirmed failure. Files already published remain in place. `RestartRequired` calls for a restart. The operation history resets on restart, so inspect the files before reinstalling.
 
 ---
 

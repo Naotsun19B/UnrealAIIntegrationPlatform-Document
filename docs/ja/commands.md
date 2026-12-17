@@ -2,9 +2,9 @@
 
 # コマンドリファレンス
 
-UAIP は 1343 個の **UAIP コマンド**（プラグイン本体が直接提供する独自実装）と、それを補強する 421 個の **Toolset ブリッジコマンド**（UE 5.8 公式 Toolset への委譲レイヤー）の合計 1764 をドメイン別に提供しています。この数は、UE 5.8 の Win64 エディタで本プラグインが定義するすべてのコマンドの数で、必要なプラグインが無効なため `Available: false` として一覧に出るコマンドも含みます。コマンド名はすべて完全修飾名（例：`UAIP.Editor.Observation.CaptureActiveWindowImage`）です。本ページの表ではプロバイダプレフィックスを省略しているため、セクションヘッダーのプレフィックスを付けて使用してください。
+UAIP は 1355 個の **UAIP コマンド**（プラグイン本体が直接提供する独自実装）と、それを補強する 421 個の **Toolset ブリッジコマンド**（UE 5.8 公式 Toolset への委譲レイヤー）の合計 1776 をドメイン別に提供しています。この数は、UE 5.8 の Win64 エディタで本プラグインが定義するすべてのコマンドの数で、必要なプラグインが無効なため `Available: false` として一覧に出るコマンドも含みます。コマンド名はすべて完全修飾名（例：`UAIP.Editor.Observation.CaptureActiveWindowImage`）です。本ページの表ではプロバイダプレフィックスを省略しているため、セクションヘッダーのプレフィックスを付けて使用してください。
 
-対応するエンジンの版: UE 5.7 / 5.8 / 5.9。上の数は UE 5.8 のものです。UE 5.9 では Toolset ブリッジコマンドのうち 159 件が使えません。[UE 5.9 での違い](#ue-59-での違い) と [一覧](ue59-unavailable-bridges.md) を参照してください。
+対応するエンジンバージョン: UE 5.7 / 5.8 / 5.9。上の数は UE 5.8 のものです。UE 5.9 では Toolset ブリッジコマンドのうち 159 件が使えません。[UE 5.9 での違い](#ue-59-での違い) と [一覧](ue59-unavailable-bridges.md) を参照してください。
 
 ## このリファレンスの使い方
 
@@ -33,7 +33,7 @@ UAIP は 1343 個の **UAIP コマンド**（プラグイン本体が直接提�
 |---|---|
 | 🆓 | デモバイナリで利用可能（製品版でも利用可能） |
 | (記号なし) | 製品版限定コマンド |
-| 🧩 | オプションプラグインが必要（プラグインが無効の場合は登録されません）。エディタビルドでは、そのプラグインがエンジンに存在していて単に無効なだけなら、有効化してエディタを再起動すれば十分です — `.uproject` の編集もリビルドも不要です。このエンジン版にそのプラグインがそもそも存在しない場合はどの設定を変えても解決しません — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) の `UnavailableDetail: OptionalPluginDisabled` を参照してください。いずれの場合も `UAIP.Core.ListIntegrations` で正確な状態が分かります |
+| 🧩 | オプションプラグインが必要（プラグインが無効の場合は登録されません）。エディタビルドでは、そのプラグインがエンジンに存在していて単に無効なだけなら、有効化してエディタを再起動すれば十分です — `.uproject` の編集もリビルドも不要です。このエンジンバージョンにそのプラグインがそもそも存在しない場合はどの設定を変えても解決しません — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) の `UnavailableDetail: OptionalPluginDisabled` を参照してください。いずれの場合も `UAIP.Core.ListIntegrations` で正確な状態が分かります |
 | ⚠️ | Experimental — 挙動や契約が変わる可能性がある、または既知の制約により記載どおりに動作しない |
 
 ## UAIP コマンドと Toolset ブリッジコマンド
@@ -111,7 +111,7 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 | `EngineVersion` | 現在動作しているものとは異なるエンジンバージョンを必要とする（特定のリリースで導入された、または特定のリリースまでしか存在しない API など） | エンジンバージョンを上げる、または下げる |
 | `BuildConfiguration` | このプロセスがビルドされていないビルド構成を必要とする（Developer Tools・Editor ターゲットなど） | 必要な構成でリビルドする |
 | `ExecutionEnvironment` | この実行環境が提供していないインフラを必要とする（レンダーハードウェアインターフェース、対話セッション、オプションの Runtime プラグインが登録するモジュラー機能クライアントなど） | 別の実行環境で動かす |
-| `OptionalPluginDisabled` | 依存先のオプションプラグインへの対応が、このバイナリには一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジン版向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します（Shipping のゲームには `.uproject` で有効にした統合だけが入り、Development のパッケージにはプラグインが存在する統合がすべて組み込まれます）。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](#uaipcore) を参照 |
+| `OptionalPluginDisabled` | 依存先のオプションプラグインへの対応が、このバイナリには一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します（Shipping のゲームには `.uproject` で有効にした統合だけが入り、Development のパッケージにはプラグインが存在する統合がすべて組み込まれます）。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](#uaipcore) を参照 |
 | `EngineApiNotExported` | サポート対象のどのエンジンバージョンでもプラグインへエクスポートされないエンジン側 API に依存している | エンジンバージョンの変更やプラグインの切り替えでは解決しない — 別の経路（例: エディタスクリプティング経由で同じ効果に到達する Toolset ブリッジコマンド）を探す |
 | `DelegationTargetMissing` | 委譲先の外部サーフェス（Toolset ブリッジのターゲット）に、サポート対象のどのエンジンバージョンも実際には宣言していない関数を呼び出しており、実装へ到達する手段がそもそも存在しない | これも解決しない — そのサーフェスを持つプラグイン自体はすでに有効になっている場合がある。同じ操作を行うネイティブコマンドがあれば、それを使う |
 | `SafetyPolicyDisabled` | 環境にもビルドにも欠けているものは無い — 既定で無効な SafetyPolicy フラグでゲートされており、そのフラグがこのプロセスでオフになっている | `Config/DefaultUAIP.ini` でそのフラグを設定して再起動する（`ErrorMessage` がフラグ名を名指しする）。`AllowCapabilityReload=True` の環境なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できる |
@@ -157,6 +157,7 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 | Editor Dataflow 🧩 | `UAIP.Editor.Dataflow` | 10 | 7 | — |
 | Editor ChaosClothAsset 🧩 | `UAIP.Editor.ChaosClothAsset` | 10 | 6 | — |
 | Editor Skeleton | `UAIP.Editor.Skeleton` | 11 | — | — |
+| Editor Fab | `UAIP.Editor.Fab` | 12 | — | — |
 | Editor MetaHuman 🧩 | `UAIP.Editor.MetaHuman` | 56 | 9 | — |
 | Editor DataTable | `UAIP.Editor.DataTable` | 8 | — | — |
 | Editor AnimBlueprint | `UAIP.Editor.AnimBlueprint` | 21 | — | — |
@@ -2633,6 +2634,43 @@ Skeleton と SkeletalMesh 編集。
 | `ListBlendProfiles` | Skeleton に登録済みの BlendProfile を列挙（読み取り専用） |
 
 > **Note**: このドメインの書き込みコマンドはすべて、`/Game/` プレフィックスの条件は満たすもののより深い検証に失敗するパス（`..` によるパストラバーサル・512 文字超過・不可視の制御文字・不正なパッケージ名）に対して、従来の `NotFound` ではなく `NotAllowed` を返すようになりました。これは破壊的変更ではありません — これらのパスは従来も成功しておらず、この端ケース固有の従来のエラーコードもドキュメント化されていませんでした — が、`ErrorCode` でパス拒否を判定しているツールがあれば留意してください。
+
+---
+
+## UAIP.Editor.Fab
+
+公開カタログは Fab プラグインが無効でも使えます。[Fab の権限](safety.md#fab)はすべて既定で拒否されます。次のページには `NextCursor` を `Cursor` として渡します。
+
+| コマンド | 説明 |
+|---|---|
+| `SearchListings` | 公開商品を `Query` で検索します。`SellerId`、`AssetFormats`、`Cursor` は任意です。 |
+| `SearchListingsAuthenticated` | 同じ条件で公式セッションを使って商品を検索します。 |
+| `SearchSellers` | 販売者を `Query` で検索し、`SellerId` を取得します。`Cursor` は任意です。 |
+| `SearchSellersAuthenticated` | 公式セッションで販売者を検索します。 |
+| `GetListingDetails` | `ListingId` で公開情報を取得します。形式、版、ライセンス、ファイル候補は提供された範囲で返ります。 |
+| `GetListingDetailsAuthenticated` | 公式セッションで商品情報を取得します。 |
+| `SearchMyLibrary` | 所持品を `Query` と任意の `Cursor` で検索します。標準構成では利用できません。 |
+| `StartSignIn` | ブラウザーでログインを開始します。`browser-opened` はブラウザーの起動だけを示します。 |
+| `InstallListing` | 認証済みの素材を追加します。現在は公式経路を利用できません。 |
+| `InstallFreeListing` | 本人の同意を確認して無料素材の匿名取得を依頼します。 |
+| `InstallPlugin` | プロジェクト専用のプラグインを追加します。現在は公式経路を利用できません。 |
+| `GetInstallStatus` | 本人の操作ごとに状態、反映件数、対象別の保存・再読み込み結果と理由を返します。 |
+
+**利用条件**　UE 5.7 標準版には認証用の公開 API がありません。5.8 と 5.9 のログインには互換性のある Fab が、認証付きカタログには確認可能な公式セッションが必要です。所持品検索は 5.8 では読み取り専用と確認できず、5.9 の標準構成では上流ログを抑止できません。親と隔離先で同じアカウントを確認できないため、認証付き導入、専用形式、コード導入は利用できません。匿名取得への自動切り替えはありません。
+
+**導入と照会**　UAIP は標準で本人確認サービスを 1 つ登録します。Windows にサインインした本人のアカウントでエディタを起動してください。導入や照会のたびに Windows Hello の画面でコマンドとプロジェクトを確認してから承認します。Fab アカウントの確認画面が出たら、アカウントとコマンドも確認してください。各画面の確認期限は 60 秒です。
+
+Windows Hello の確認中もエディタで作業を続けられます。確認が済むまで、UAIP は取得や導入を開始せず、照会結果も開示しません。拒否、取消、期限切れの後に承認が届いても、その要求は再開しません。状況を確認するには `GetInstallStatus` をもう一度実行し、改めて本人確認を受けてください。
+
+**取得の制限**　匿名取得には、選択した無料ライセンスに適用される契約の版を特定し、本人が原文に同意する手続きが別に必要です。標準サービスは公式の原文と現行版の対応を確認できないため、`InstallFreeListing` は取得を開始できません。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。公式 Toolset 経由の Fab 操作も利用できません。
+
+UE 5.7 の自前の取り込みは UE コンテンツパック、バイナリ FBX、glTF、GLB が対象です。個別の署名がないチャンクや、変換前後の対応を確定できない素材は受け付けません。
+
+本人を確認できない場合は `NotAllowed`、公式の隔離先で同一アカウントを確認できない場合は `IsolatedOfficialSessionUnavailable` を確認してください。元の権限が失効したら、権限の回復後に同じエディタセッションで同じ照会条件を指定して `GetInstallStatus` を再実行し、本人確認を受けてください。本人と元の全権限を再確認できる保存先がない場合、照会結果が大きくても応答に全件を含め、`Result.ArtifactsNotSaved` に保存できなかった理由を示します。
+
+各導入操作には `ClientRequestId`（ハイフン付き UUID）、`ListingId`、`AssetFormat` を渡し、必要に応じて `FileId` と `LicenseId` を指定します。`choose-file` は未着手です。選択内容を変えるときは新しい UUID を使います。`already-in-progress` は既存の操作への合流、`handed-to-editor` は受付を示します。
+
+応答が途切れたら、再送前に `GetInstallStatus` に `OperationId`、`ClientRequestId`、または `ListingId`・`EngineVersion`・`AssetFormat` の組のいずれかを渡します。同じ ID・同じ内容の再送では既存の状態を返します。失敗が確定した後の再試行には新しい UUID を使います。途中で反映したファイルは残ります。`RestartRequired` は再起動待ちです。再起動後は台帳が空になるため、再導入前に実ファイルを確認してください。
 
 ---
 

@@ -407,6 +407,22 @@ See [Commands — UAIP.Editor.Chooser](commands.md#uaipeditorchooser-).
 | `AnimNotifyEdit` | Add / remove notify tracks; add / remove / edit AnimNotify and AnimNotifyState entries on `UAnimSequence` / `UAnimMontage` / `UAnimComposite`; fix up invalid notify guids. Required by every edit command in `UAIP.Editor.AnimSequence` |
 | `AnimNotifyReferenceEdit` | Required in addition to `AnimNotifyEdit` when `SetAnimNotifyProperty` writes a property that is — or contains — a reference of any kind (object / class / soft / weak / lazy / interface, delegate, field path). Writing a struct or container additionally requires `PropertyStructuredEdit` |
 
+#### Fab
+
+Grant all capabilities required by an operation. The [Fab availability conditions](commands.md#uaipeditorfab) still apply.
+
+UAIP requires exactly one `IInstallIdentity` service and registers one by default. Adding a second service blocks installs and status queries. Both also fail if Windows cannot verify the user, you cancel the prompt, or the user, project or account no longer matches. Windows Hello approval applies to one request. Before resuming, UAIP rechecks the request, user, project, anonymous identity or Fab account, session and permissions. A mismatch invalidates the approval. Anonymous downloads still require separate license consent.
+
+If any original grant lapses, UAIP withholds the entire result. Once all grants are restored, repeat `GetInstallStatus` and confirm your identity again. UAIP can save a status artifact only if the store rechecks identity and permissions on access.
+
+| Capability | What it unlocks |
+|---|---|
+| `FabCatalogRead` | Search listings and sellers and read listing details. Authenticated variants also require `FabLibraryRead`. |
+| `FabLibraryRead` 🧩 | Search owned items and use the account for authenticated catalog requests and installs. |
+| `FabSessionControl` 🧩 | Start browser sign-in. |
+| `FabAssetCreate` | Request installations and query status. Authenticated installs also require `FabLibraryRead`. Status requests recheck identity and all original grants. |
+| `FabPluginExecute` 🧩 | Allow code execution associated with plugin installation. Also requires `FabAssetCreate` and `FabLibraryRead`. |
+
 #### MetaHuman character editing
 
 These capabilities all require the `MetaHumanCharacter` plugin. They are split by risk profile rather than by command count — creating an asset, reading a file off disk, starting a minutes-long synthesis job, sending data to an external service, and running a build that deletes assets on failure each deserve a separate decision.
