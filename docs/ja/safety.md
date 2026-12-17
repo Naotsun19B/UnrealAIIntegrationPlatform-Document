@@ -138,6 +138,12 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 
 ---
 
+## UE 5.9 の公式の MCP サーバー
+
+このページの Capability と Safety Policy が効くのは、UAIP を通した操作だけです。UE 5.9 に入っている MCP サーバー（公式の MCP サーバー）とそのツールはその外にあり、UAIP は止められません。UE 5.9 では既定でエディタと一緒に始まり、認証が無く、同じ端末の別のクライアントがそこからシェルのコマンドに届きます。これのために新しい DefaultDenied の Capability は足していません。何が開いているかと止め方は [セキュリティモデル → UE 5.9 の公式の MCP サーバー](security.md#ue-59-の公式の-mcp-サーバー) を参照してください。
+
+---
+
 ## Capability リファレンス
 
 各コマンドは必要な Capability を宣言しています。プロセスが必要な Capability をすべて持っており（Layer 1）、かつセッションが役割に束縛されている場合はその役割がいずれも拒否していないとき（Layer 1.5）だけコマンドを実行できます。Capability には **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）の 2 種類があります。
@@ -183,10 +189,10 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 |---|---|
 | `EditorObservation` | スクリーンショット（`CaptureActiveWindowImage`、`CaptureEditorTabImage`、`CaptureGraphViewportImage`）および JSON 状態ダンプ（`DumpEditorState`、`DumpSlateTree`、`DumpSelectionState`、`DumpOutputLog`、`DumpMessageLog` など） |
 | `EditorInspect` | Editor 状態の読み取り専用検査 — アセット・詳細パネル・ビューポート・グラフ情報。共有インフラコマンドが使用 |
-| `EditorUIAutomation` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた） |
+| `EditorUIAutomation` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた）。1.3.1 から、UI を操作する 15 のコマンド（一覧は [Editor operations](#エディタ操作) の `EditorUIAutomationExecute`）は `EditorUIAutomationExecute`（DefaultDenied）も要ります。見るだけのコマンドは、これまでどおりこの Capability だけで使えます |
 | `EditorWorkspaceControl` | タブ・パネル管理 — タブの開閉、グラフエディタのフォーカス、エディタレイアウトの制御 |
 | `EditorLifecycle` | エディタライフサイクル操作 — `SaveAll`、`ShutdownEditor`、`RestartEditor` |
-| `EditorExecution` | エディタからの Automation Test 実行・Editor Utility Blueprint の実行 |
+| `EditorExecution` | エディタからの Automation Test 実行。`RunEditorUtilityBlueprint` は、さらに DefaultDenied の `EditorExecutionUtilityBlueprintExecute` も要ります（[Editor operations](#エディタ操作) を参照） |
 | `LiveCoding` | ホットリロード・Live Coding コンパイルのトリガー |
 | `CrashReportRead` | クラッシュレポート診断情報へのアクセス |
 | `AssetCreate` | コンテンツブラウザでの新規アセット作成 |
@@ -264,6 +270,13 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 | `WorldConditionPropertyReferenceEdit` | 参照へ到達しうる型を持つ World Condition のプロパティの書き込み |
 | `ProjectConfigEdit` | プロジェクト設定の読み書き（`GetProjectSetting`、`SetProjectSetting`） |
 | `EditorUndoRedo` | エディタ操作の Undo / Redo。⚠️ Widget Blueprint のコマンドと組み合わせると、パスワード欄の門が弱まる: `SetWidgetProperties` でパスワード欄を普通の欄に変えるには秘密値を読む許可が要るが、同じエディタのセッションで先に行われた `IsPassword` の変更（人によるものなど）を Undo で戻すのには要らない |
+| `PropertyDefaultValuePropagationOutsideContentRootsEdit` | `SetBlueprintComponentProperty`・`SetBlueprintDefault`・`SetBlueprintVariableDefault` が書く値が、UAIP が書き込みを届かせる場所の外のインスタンスにも届くときに要る（下の注を参照）。既定では禁止 |
+
+> **`PropertyDefaultValuePropagationOutsideContentRootsEdit`**: Blueprint の既定値や Blueprint のコンポーネントのプロパティを書くと、詳細パネルと同じく、その Blueprint のインスタンスのうち、値を受け継いでいるもの（レベルに置いたアクターと、派生した Blueprint）へ新しい値が届きます。個別の値を持つインスタンスは値を保ちますが、エディタはそれにも手を触れるので、下の判定に数えます。詳細パネルはマウントポイントを区別しませんが、UAIP は書き込みを `/Game/` と、運用者が `AdditionalContentRoots` で足した場所にだけ届かせ、それ以外のマウントポイントは AI から読み取り専用として扱います。そのため、その Blueprint のインスタンス（個別の値を持つものも含む）にこれらのルートの外のパッケージ（プラグインのコンテンツフォルダーのレベルなど）のものがあると、この Capability が無い限り、3 つのコマンドは何も変えずに書き込み全体を断ります。断るときのエラーは `CapabilityNotAvailable`（`Result.MissingCapabilities` を伴う）で、運用者がこの Capability を明示的に禁止している場合は `PolicyViolation`（`Result.DeniedCapabilities` を伴う）です。どちらにも、ルートの外のパッケージの名前を `Result.PackagesOutsideWritableRoots` に載せます。この Capability を付与すると、詳細パネルと同じく値が届きます。
+>
+> - **値の検証より先に判定します。** そのようなインスタンスがあるあいだは、値の形の誤りや、値が変わらない書き込みも、この理由で断られます。
+> - **対象外:** 保存前の新しいレベル（`/Temp/`）と、エディタの Blueprint のプレビュー（Blueprint エディタのビューポート）。
+> - デモ版にはありません。
 
 > ⚠️ **破壊的変更 — `ComponentCustomTypeEdit` が `AddBlueprintComponent` と `DuplicateBlueprintComponent` にも適用されるようになりました。** これまでこの種の判定は他ドメインのクラス許可リストだけのもので、Blueprint 上でのコンポーネントクラスの追加・複製はクラスに関わらず `BlueprintComponentEdit` だけで通っていました。これまで `BlueprintComponentEdit` だけでプロジェクト定義のコンポーネントを追加・複製できていたセッションは、`ComponentCustomTypeEdit` を名指しした `CapabilityNotAvailable` で拒否されるようになります。`+AllowedCapabilities=ComponentCustomTypeEdit` を追加すると従来どおりに戻ります。両方の経路を同時に対象にしたのは、新設のインスタンス側コマンドだけをゲートしても Blueprint 側が迂回路として残ってしまうためです。この要件はコマンド実行中にクラスから決まるため、3 コマンドいずれの `RequiredCapabilities` にも現れません。`ListActorComponents` がクラスごとに「追加に何が要るか」を返し（`Admission` / `RequiredCapabilities` / `MissingCapabilities`）、`QueryCapabilities` を `IncludeUnavailable: true` で呼べばカタログにこの名前が載ります。[コマンドリファレンス — コンポーネント — SCS](commands.md#コンポーネント--scs8) を参照。
 
@@ -488,13 +501,23 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorKeyboardInput` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照） |
+| `EditorKeyboardInput` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照）。1.3.1 から、`Toolset.Editor.SlateInspector.InputText` の `Submit: true` は Enter を押すので、この Capability と `AllowKeyboardInput` も要ります。`EditorUIAutomationExecute` の軽い代わりにはなりません（表の下の注意を参照） |
+| `EditorUIAutomationExecute` | エディタの UI を操作する 15 のコマンドが、`EditorUIAutomation` に**加えて**要求します。対象は `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、`Toolset.Editor.SlateInspector` の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm` です。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** エディタでクリック・入力・ボタン操作ができるセッションは、コンソールコマンドや Python など、エディタにできることのすべてに届きます。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません |
+| `EditorExecutionUtilityBlueprintExecute` | `RunEditorUtilityBlueprint` が、`EditorExecution` に**加えて**要求します。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** Editor Utility Blueprint のグラフは、エディタにできることを何でも行えます |
 | `EditorExecCommand` | `GUnrealEd->Exec` 経由の低レベル Editor コマンド実行 |
 | `LogVerbosityEdit` | ログ詳細レベルの変更 — `SetLogVerbosity` native および `Toolset.Editor.Toolset.Logs.SetVerbosity` bridge |
 | `ViewportAnnotationCapture` | ワールド座標ラベル付きビューポート画像のキャプチャ — `CaptureViewportImageAnnotated` |
 | `EditorTabSpawn` | Slate の `FTabId` でエディタタブを開く・閉じる・列挙する — `OpenTabById`、`CloseTabById`、`ListSpawnableTabs`。DefaultAllow の `EditorWorkspaceControl`（`AssetPath` でアセットエディタタブのみに到達する）とは別物です。任意の `TabId` を指定できるということは第三者プラグインが登録したデリゲートを実行しうるということであり、該当するのは開く側の `CanSpawnTab` / `OnSpawnTab`、閉じる側の `OnCanCloseTab` / `OnTabClosed`、読み取り専用の列挙側の表示名・ツールチップ取得（`TAttribute` の bound デリゲート）です。これはメニューに一切表示されない内部タブも対象に含みます。`ListSpawnableTabs` を DefaultAllow にせず同じ Capability を要求するのは、列挙自体が同じデリゲート実行リスクを持つことと、一覧の唯一の用途が開閉の判断であることによります。閉じる操作は**このセッションが開いたタブに限定されません** — 人間が作業のために開いているものを含め、いま開いている任意のタブを閉じられます。また閉じる操作はタブ許可リストを一切通さないため、許可設定を変更した後でも後始末が失敗することはありません |
-| `EditorWindowStateControl` | エディタのメインウィンドウの最小化と、最小化からの復元 — `SetEditorWindowState`。ユーザーが見ているウィンドウを動かすため、DefaultAllow にしない。ユーザーが別のアプリで作業しているときは、Windows がエディタをそのアプリの後ろに置くので、復元してもキーボードフォーカスは奪わない。デモ版にも登録され、コマンドがデモ版に含まれるので「使えない」の印は付かない。デモ版の `DefaultUAIP.ini` は付与しないため、使うには `+AllowedCapabilities=EditorWindowStateControl` を足す |
+| `EditorWindowStateControl` | エディタのメインウィンドウの最小化と、最小化からの復元 — `SetEditorWindowState`。`CaptureEditorTabImage` と `CaptureGraphViewportImage` も、別のタブの後ろにあるタブを収めた最小化ウィンドウ（またはその上の最小化ウィンドウ）を復元するときに必要とする（そのタブを前に出すとウィンドウが復元されるため）。持たないときは、タブに触れる前に `NotAllowed`・`Reason: Minimized` で拒否する。それ以外でこの 2 つの実行に capability は要らない。ユーザーが見ているウィンドウを動かすため、DefaultAllow にしない。ユーザーが別のアプリで作業しているときは、Windows がエディタをそのアプリの後ろに置くので、復元してもキーボードフォーカスは奪わない。デモ版にも登録され、コマンドがデモ版に含まれるので「使えない」の印は付かない。デモ版の `DefaultUAIP.ini` は付与しないため、使うには `+AllowedCapabilities=EditorWindowStateControl` を足す |
 | `EditorWidgetPasswordTextRead` | `IncludeFieldValues: true` で呼んだ `SnapshotUI` の応答に、パスワード欄（とパスワード欄かどうか判定できない欄）の平文を含めます。安全設定 `AllowPasswordFieldRead` もオンでなければ効きません（下記参照）。値は応答の中だけに入り（最大 16 件・各 256 文字）、保存されるスナップショット・ログ・完了通知には出ません |
+
+> ⚠️ **`EditorUIAutomationExecute` と `EditorExecutionUtilityBlueprintExecute` を付与する前に。**
+>
+> - どちらの行も任意の処理の実行を許すので、それが許される環境にだけ付与してください。UAIP に同梱の `DefaultUAIP.ini` はどちらも付与しておらず、コメントで案内しているだけです。`[UAIP.SafetyPolicy]` に行を足してからエディタを起動するか、足した後に `ReloadCapabilities` を呼んでください。
+> - **付与は、ロールで外していないすべてのセッションに届きます。** `[UAIP.Roles]` はロールが失うものだけを書くので、`+AllowedCapabilities` の行は、その Capability を `DeniedCapabilities` に書いていないロールのすべてのセッションに効きます。あるロールに UI の操作を許したくないときは、そのロールの `DeniedCapabilities` に `EditorUIAutomationExecute` を足してください。`EditorExecutionUtilityBlueprintExecute` も同じです。
+> - **`EditorKeyboardInput` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInput` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomation` を禁止します。禁止を外すには、`+DeniedCapabilities` の行を消してエディタを起動し直してください。`ReloadCapabilities` では禁止は外れません。
+> - **1 つ禁止しても、すべての Editor Utility Blueprint が止まるわけではありません。** `RunEditorUtilityBlueprint` だけが実行の口ではありません。`OpenTabById`（`EditorTabSpawn`）は、開いたことのある Editor Utility Widget のタブを開き直せます。`ValidateAssets`（`AssetValidation`）は、プロジェクトが登録した検証用のもの（Editor Utility Blueprint のこともあります）を実行します。UI の操作・キー入力・コンソールコマンド・Python のどれかを許可しているセッションも、1 つ起動できます。`EditorExecutionUtilityBlueprintExecute` を禁止して止まるのは `RunEditorUtilityBlueprint` だけです。
+> - `AcceptDialog` と `CancelDialog` も `EditorUIAutomationExecute` を要るコマンドです。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
 
 **エディタでパスワード欄を読む — `AllowPasswordFieldRead` と `EditorWidgetPasswordTextRead`。** `IncludeFieldValues: true` で呼んだ `SnapshotUI` が、パスワード欄と、パスワード欄かどうか判定できない欄（複数行の入力欄はこれに当たります）の平文を返すのは、次の**両方**が成り立つときだけです。安全設定 `AllowPasswordFieldRead` がオンであること、セッションが Capability `EditorWidgetPasswordTextRead` を持つこと。どちらかが欠けていると値は伏せられ、応答が理由を示します（`Result.SecretValuesWithheldReason`）。設定がオフなら Capability の有無によらず `PasswordTextWithheldBySafetyPolicy`、設定がオンで Capability が無ければ `PasswordTextWithheld` です。`SnapshotUI` 自体は `EditorWidgetPasswordTextRead` を要求しないので、コマンドは失敗しません。
 
@@ -516,6 +539,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 - 結果は移りません。`BlockedCommand` と止まった書き込みの最終結果は、答えたセッションへは返りません。
 - `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorDialogCrossSessionAnswer` を設定して付与します。DefaultDenied です。誰も答えられないダイアログは、代わりに `[UAIP.ModalDialog] UnansweredTimeoutSeconds` で閉じられます（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。
 - そもそも答えられるコマンドは、先に `StarvedTickAllowList` で決まります。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
+- `AcceptDialog` と `CancelDialog` は、`EditorUIAutomationExecute`（DefaultDenied。[Editor operations](#エディタ操作) を参照）も要ります。`StarvedTickAllowList` に載せるだけでは、付与が無いと答えられません。
 
 #### 別ウィンドウを閉じる
 
@@ -585,8 +609,58 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 | `RuntimeNiagaraMutation` 🧩 | Runtime での Niagara ユーザー変数設定・Niagara システム差し替え（`SetVariable`、`SetSystem`；`Niagara` プラグイン必須） |
 | `RuntimeGASManipulation` 🧩 | PIE 中の GAS 状態の変更 — `GrantAbility`、`RemoveAbility`、`ClearGrantedAbilities`、`ApplyEffect`、`RemoveEffect`、`ClearActiveEffects`、`SetAttributeValue`、`ResetAttributesToBase`、`SendGameplayEvent`（`GameplayAbilities` プラグイン必須）。GAS 状態の読み取りは DefaultAllow の `RuntimeGASInspect` |
 | `GauntletExecution` | Gauntlet 自動テストセッションの起動 |
-| `GauntletUnrestrictedArguments` | `RunGauntletTest` で、テストの対象や子プロセスの動作を変える引数を許可します。テスト名に付ける括弧のテストごとのパラメータの構文、危険なキー、テスト名で始まるキー、絶対パス / UNC / URL などの値（`-` と英字で始まる値を含む）が対象です。引用がそのまま運べるものも許可します。空白や `, ; = ( )` などの記号・非 ASCII の文字を含む値、広げた形のテスト名（前後に空白がある名前、`; = +` などの記号や非 ASCII の文字を含む名前、空白や入れ子の括弧を含むテストごとのパラメータ: `Test1, Test2`、`A(p2=foo bar)`、`Ns.Outer+Inner`）、`. - : / +` も使うキーと、数字や `_` で始まるキーです。テスト名の `,` はテストの区切り、`( )` はテストごとのパラメータの括弧なので、`A.Test,B.Test` は Capability なしで通ります。`& \| < > % ^`、`"`、`\`、`..`、制御文字と双方向の制御文字、孤立サロゲート、長さの上限は、この Capability があっても拒否されたままです。**この Capability の届く範囲は広がりました。すでに持っているセッションも上のすべてを渡せ、`profile` キーを通すと Gauntlet のプロファイルファイルが別の AutomationTool コマンドを実行し、環境変数を設定できます。** UAIP はファイルのパスを検査せず（存在するかも、絶対パスかどうかも）、存在しないパスは Gauntlet が黙って無視します。信頼できるセッションにだけ付与してください。広げた文字で書いたキーは成果物の `TestParamKeys` に記録されるので、キーに秘密を入れないでください |
+| `GauntletUnrestrictedArguments` | `RunGauntletTest` で、テストの対象や子プロセスの動作を変える引数を許可します。⚠️ これには、エンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、`-ini:UAIP:` 以外の `-ini:`、プラグイン、メッセージバス、外部コマンドの入口）が加わりました。現れる場所を問わず調べるので、`commandlet` のような語をたまたま含むだけのテスト名やマップのパスにも必要です。名前が `INI=` で終わるスイッチ（例: `DEFENGINEINI=`）は、何を付与していても拒否されます。そのほかに許可するのは、テスト名に付ける括弧のテストごとのパラメータの構文、危険なキー、テスト名で始まるキー、絶対パス / UNC / URL などの値（`-` と英字で始まる値を含む）が対象です。引用がそのまま運べるものも許可します。空白や `, ; = ( )` などの記号・非 ASCII の文字を含む値、広げた形のテスト名（前後に空白がある名前、`; = +` などの記号や非 ASCII の文字を含む名前、空白や入れ子の括弧を含むテストごとのパラメータ: `Test1, Test2`、`A(p2=foo bar)`、`Ns.Outer+Inner`）、`. - : / +` も使うキーと、数字や `_` で始まるキーです。テスト名の `,` はテストの区切り、`( )` はテストごとのパラメータの括弧なので、`A.Test,B.Test` は Capability なしで通ります。`& \| < > % ^`、`"`、`\`、`..`、制御文字と双方向の制御文字、孤立サロゲート、長さの上限は、この Capability があっても拒否されたままです。**この Capability の届く範囲は広がりました。すでに持っているセッションも上のすべてを渡せ、`profile` キーを通すと Gauntlet のプロファイルファイルが別の AutomationTool コマンドを実行し、環境変数を設定できます。** UAIP はファイルのパスを検査せず（存在するかも、絶対パスかどうかも）、存在しないパスは Gauntlet が黙って無視します。信頼できるセッションにだけ付与してください。広げた文字で書いたキーは成果物の `TestParamKeys` に記録されるので、キーに秘密を入れないでください |
 | `GauntletUnsafeProjectPath` | `RunGauntletTest` で、`&` を含むプロジェクトのパス（またはレポートのディレクトリの元になるプロジェクトの `Saved` ディレクトリ）を許可します。持っていないと `CapabilityNotAvailable` で失敗します（`DeniedCapabilities` に入っていれば `PolicyViolation`）。**付与すると、テストに加えて、`&` より後ろの文字列を `cmd.exe` が独立したコマンドとして実行します**。信頼できるプロジェクトの場所にだけ付与してください。レポートのディレクトリに `&` があるときは、呼び出し側がそのコマンドに語句を足せないよう、セッション ID を ASCII の英数字と `-` `_` `/` に限り、それ以外の文字は `PolicyViolation` で拒否します。ほかのパスの規則は解きません（プロジェクトのパスの `"` `\|` `<` `>`、`&` `%` `^` を含むエンジンのパスは拒否されたまま）。`GauntletUnrestrictedArguments` でも付与されません |
+
+#### Runtime PIE の起動引数
+
+PIE が子プロセスを起動するとき、エディタは設定からそのコマンドラインを組み立てます。設定とは、エディタの環境設定（追加の起動パラメータ、サーバーの起動パラメータとゲームオプション、サーバーマップの上書き、プレビューの言語とプラットフォーム、ネットワークのエミュレーションのプロファイル、Play Credentials）、URL オプション、開いているマップです。UAIP はこれらの設定を、許可リストと、エンジンが実行するものに照らして調べます。対象は `StartPIE` だけではなく、子プロセスを起動する全ての場合です。Standalone でのプレイ、「Run Under One Process」を切ったときの専用サーバーや追加のクライアント、デバイスへの起動、PIE の実行中に追加したクライアントが含まれます。既定の設定では、許可リストの外にある設定は拒否されるか取り除かれます。下の 2 つの Capability はどちらも DefaultDenied で、これを解除します。1 つは `StartPIE` 用、もう 1 つはそれ以外の全て用です。
+
+| Capability | 有効になる操作 |
+|---|---|
+| `RuntimePIELaunchArgumentExecute` | `LaunchType` が `NewProcess` の `StartPIE` で、許可リストの外にある設定と、エンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、`-ini:UAIP:` 以外の `-ini:`、プラグイン、メッセージバス・Remote Control・名前付きパイプの入口）を通します。**`StartPIE` を呼ぶセッション**に求めるので、役割で絞れます。UAIP 自身の制限を外す引数（`-uaip-...`、`-ini:UAIP:`、別のファイルから引数や ini の設定を読ませるスイッチ）は、これでも通しません。この付与は、呼び出したセッションが、呼び出しの時点で設定が持っているものを受け入れるという意味です。同じ設定を別のセッションや人も書けるので、成功した応答は、これに頼った設定を `Result.FieldsAllowedByCapability` に載せます（名前だけ）。呼び出しの後に変わった設定（下記）と、`StartPIE` を経由しない起動には効きません |
+| `RuntimePIEUnattributedLaunchArgumentExecute` | `StartPIE` を経由しない起動（人が押した、UI 操作のコマンドが押した、PIE の実行中に追加したクライアント、デバイスへの起動）と、呼び出しの後に変わった `StartPIE` の設定に対して、同じことを通します。そうした設定は誰が書いたかを示せないので、この Capability は**どのセッションにも**求めません。数えるのは `[UAIP.SafetyPolicy]` のプロセス全体への付与だけです。**これを付与すると、役割で制限されたものを含め、エディタの UI を操作できる全てのエージェントと、人に適用されます。** 役割では拒否できず、役割が Capability を削るセッションの Capability 一覧には出ませんが、適用はされます。`+DeniedCapabilities=RuntimePIEUnattributedLaunchArgumentExecute` は有効で、その場合の起動は許可リストだけで調べ、ログには拒否されていると書きます |
+
+どちらも、ほかの DefaultDenied Capability と同じく `[UAIP.SafetyPolicy]` の `+AllowedCapabilities=` で付与します（[DefaultDenied Capability を有効にする](#defaultdenied-capability-を有効にする) を参照）。付与されていない間は、`QueryCapabilities` の `IncludeUnavailable: true` の一覧に出ます。
+
+**許可リスト。** `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` にある 2 つのキーで、Capability なしに設定を通せます。起動時に 1 回だけ読まれ（Capability の再読み込みでは変わりません）、CLI フラグは無く、`QueryCapabilities` にも出ません。
+
+```ini
+[UAIP.SafetyPolicy]
+; フラグの名前: "-" の後に英字・数字・"_"・"."。末尾の "=" は値を取ることを表す（-ResX=）
++AllowedPIELaunchArguments=-MyFlag
+; URL オプションのキー: 英字・数字・"_"
++AllowedPIEURLOptions=MyOption
+```
+
+- ini の行なしで組み込まれているもの: フラグの `-log`、`-windowed`、`-fullscreen`、`-ResX=`、`-ResY=`、`-WinX=`、`-WinY=`、`-ForceRes`、`-nosound` と、URL オプションの `Listen`。`game` は組み込まれていないので、要るときは足します。名前は大文字小文字を区別せずに比べます。`=` で終わるフラグには値が要り、`=` で終わらないフラグは値を取りません。
+- 形が正しくない行や、UAIP が決して通さない引数（予約された引数、エンジンに何かを実行させる引数）を挙げる行は、起動時に Warning を出して無視します。
+- こうした行は、そのファイルを読むすべての環境が受け入れるものを広げます。共有の ini に誤って残さないでください。
+
+**Capability なしで通る設定の形:**
+
+| 設定 | 規則 |
+|---|---|
+| 引数の欄（追加の起動パラメータ、サーバーの起動パラメータ） | 各フラグがフラグの許可リストにあり、値は ASCII の英字・数字と `. _ + -` だけ（パス、引用符、空白、カンマ、`=`、`:`、`/`、`\` は不可） |
+| URL オプション（オプションの欄、サーバーのゲームオプション） | 欄が空か `?` で始まり、各キーが URL オプションの一覧にあり、各値が同じ文字の規則に従う |
+| 開いているマップとサーバーマップの上書き | 先頭が `/` で、`/Game/Maps/Name` のようにパスの区切りが 2 つ以上。各区切りは、どの言語の文字でも英字・数字と `_`・`-` で構成できるので、日本語の名前も通ります。空白、記号、`/` で始まらない名前、最後の区切りが `Commandlet` で終わる名前には Capability が要ります |
+| プレビュー言語、プレビューのプラットフォーム、ネットワークのエミュレーションのプロファイル名 | ASCII の英字・数字・`_`・`-` だけ。許可リストはありません |
+| Play Credentials | エンジンが子に渡すときだけ調べます。空なら通り、そうでなければ ASCII の英字・数字と `. _ + @ -`（ログインの欄は `:` も可）。記号を含むパスワードには Capability が要ります。UAIP の制限を外す引数に見える値（`ini=` など）は決して通りません |
+| 全て | 組み合わせた URL が `commandlet` で終わるものは拒否します。サーバーの欄は、ネットモードを問わず常に調べます |
+
+**`StartPIE`。** `LaunchType` が `NewProcess` のとき、設定は呼び出しが届いた時点で調べ（拒否とそのコードは [コマンド — UAIP.Runtime.PIE](commands.md#uaipruntimepie) にあります）、プロセスを作る直前にもう一度調べます。調べた後に変わっていない設定は、呼び出したセッションの `RuntimePIELaunchArgumentExecute` で判定します。その時点でセッションが終わっていれば、付与されていないものとして扱います。呼び出しの後に変わった設定は、下の起動と同じく `RuntimePIEUnattributedLaunchArgumentExecute` で判定します。付与のおかげで通った設定は、応答の `Result.FieldsAllowedByCapability` に載せます。
+
+**`StartPIE` を経由しない起動。** 誰が Play を押したかは示せないので、許可リストと、付与されていれば `RuntimePIEUnattributedLaunchArgumentExecute` で判定します。確認は子プロセスを作る直前に行います。
+
+- 引数の欄や URL オプションが通らなければ、通る部分から組み直して起動を続けます。
+- 組み直せない設定（サーバーマップの上書き、ネットワークのエミュレーションのプロファイル名、開いているマップ、プレビューの言語とプラットフォーム、Play Credentials、Play 要求が運ぶ追加の引数）があると起動は終わります。子プロセスは作った直後に終了させます。組み直しても、組み合わせた URL が `commandlet` で終わるときも同じです。
+- PIE の実行中に追加したクライアントは、できてからでないと調べられません。設定が通らないときは、組み直さず終了させます。PIE の開始後に変えた設定は、その時点で調べます。
+- デバイスへの起動（Launcher）が読むのは、追加の起動パラメータ、開いているマップ、プレビュー言語だけなので、調べるのもこの 3 つです。追加の起動パラメータは組み直します。`"` を含む要素は、起動ツール自身の引数に届きうるので、Capability の有無にかかわらず取り除きます。組み直した値がなお通らないときは、その起動は値を空にして実行します（環境設定は変えません）。デバイスへの起動は終了させられません。開いているマップかプレビュー言語が通らなければ、エディタのログに Error を書くだけで、ほかは何も起きません。
+- 組み直しや終了のたびに、エディタのログへ Warning を書きます。設定の名前、組み直したか終了させたか、通すことになる許可リストの行、解除する Capability を示します。値はログに書きません。送る応答はありません。
+
+人がエディタの環境設定に入力した値にも適用されます。許可リストの外にある値は、運用者が ini の一覧に足すか Capability を付与するまで取り除かれます。
+
+**これが前提にしているもの。** 許可リストと 2 つの付与は ini の設定です。守りになるのは、エージェントが呼べるものが `DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` や `[UAIP.CommandPump]` を書かない間（たとえば、設定を書くコマンドの後でエディタを再起動する場合）と、エージェントがそのファイルを直接書けない間だけです。UAIP 自身の ini を書けることは、これらの Capability を付与するのと同じ強さとして扱ってください。MCP ブリッジを通してエージェントが渡す起動引数は別に扱っています。[設定リファレンス](config.md#reload-が既定では変えないもの) を参照してください。
 
 #### Runtime Insights トレース採取
 
@@ -1030,6 +1104,12 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | `ConfigSettingsEdit` | プロジェクト設定・エディタ設定の変更および raw ini キーの書き込み — `SetSettingsValues`（`DryRun` 呼び出しにも必要）、`SetConfigValue`（ランタイム） |
 | `ConfigSettingsSave` | `ISettingsSection::Save()` 経由でのディスク書き出し — `SaveSettings`（`bDisableSave` が設定されている場合は実行不可） |
 | `ConfigSettingsReset` | 設定をクラスデフォルトに戻す — `ResetSettingsToDefaults` |
+| `ConfigExecutionSettingsEdit` | コードの実行を始める・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める設定の書き込み・保存・リセット。基本の設定の Capability（`ConfigSettingsEdit` / `ConfigSettingsSave` / `ConfigSettingsReset`、`SetProjectSetting` では `ProjectConfigEdit`）に加えて要る。Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定のようにクラス全体が対象のものはどのプロパティでも要り、汎用のクラスではリストにある危険なプロパティだけが対象（たとえば、パッケージ化・署名・ビルドの引数、外部のプログラムやライブラリの場所、エンジンが生成するクラスの名前、接続先のホストとポート。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照）。`SetProjectSetting`・`SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults` と、Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` に当てはまる。拒否には `Result.Reason: ExecutionReachingSetting` が付く。デモ版には含まれない |
+| `ConfigUserGlobalSettingsEdit` | ユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される設定（エディタの個人設定とグローバルなユーザー設定）の書き込み・保存・リセット。基本の設定の Capability に加えて要る。対象は同じ 7 コマンド。拒否には `Result.Reason: UserGlobalConfig`（両方が要るときは `ExecutionReachingSetting+UserGlobalConfig`）と、場所の種類とファイル名を示す `Result.Path` が付く。デモ版には含まれない |
+
+この 2 つの Capability はどちらも DefaultDenied です。付与されていないと、該当する書き込みは `CapabilityNotAvailable` と `MissingCapabilities` で断られます（ポリシーが拒否しているときは `PolicyViolation` と `DeniedCapabilities`）。`GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、要る Capability を `WriteRequirements` で事前に示します。付与するには、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=ConfigExecutionSettingsEdit` と `+AllowedCapabilities=ConfigUserGlobalSettingsEdit` を追記します（[DefaultDenied Capability の有効化](#defaultdenied-capability-を有効にする)を参照）。
+
+設定の書き込みには、何を付与しても断られるものもあります。`PolicyViolation` で、`Result.Reason` は `UAIPConfig`（UAIP 自身の ini ファイル）、`OutsideProject`、`NoSettingsObject`、`CustomSaveHandler`、`CustomResetHandler`、`Unverifiable`、`UnexpectedDestination`（`Saved/Config/` のうち実行中のエディタのものではないフォルダ）です。Capability では解けません。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照してください。
 
 #### 秘密値の平文での読み取り
 

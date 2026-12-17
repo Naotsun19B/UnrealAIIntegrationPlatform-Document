@@ -8,7 +8,7 @@
 
 ## 必要なもの
 
-- **UE 5.7 または 5.8** のプロジェクト（Windows）
+- **UE 5.7 / 5.8 / 5.9** のプロジェクト（Windows）
 - **Python 3.10 以降**（`PATH` を通しておくこと。MCP Bridge が使用します）
 - 以下のいずれかの AI クライアント：**Claude Code** / **Codex CLI** / **Cursor** / **Windsurf** / **GitHub Copilot Chat**（その他 MCP 対応クライアントも可）
 
@@ -34,7 +34,7 @@
 
 `.uproject` を UE で開き、**Edit > Plugins** から **UnrealAIIntegrationPlatform** が有効になっていることを確認してください。フォルダを置いただけの場合は、エディタを一度再起動する必要があります。
 
-デモ版を使う場合は、リリース zip 内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピーしてください。このファイルは、デモが使う SafetyPolicy のスイッチ（ログのダンプ・キーボード入力・コンテキストメニューの操作・PIE の開始を許可する）を設定し、コンソール変数のコマンド用に `RuntimeCVarRead` を付与します。観測・UI 自動化・PIE 制御（`EditorObservation`・`EditorUIAutomation`・`PIEControl`）は DefaultAllow なので、記述は要りません。
+デモ版を使う場合は、リリース zip 内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピーしてください。このファイルは、デモが使う SafetyPolicy のスイッチ（ログのダンプ・キーボード入力・コンテキストメニューの操作・PIE の開始を許可する）を設定し、コンソール変数のコマンド用に `RuntimeCVarRead` を付与します。観測・UI 自動化・PIE 制御（`EditorObservation`・`EditorUIAutomation`・`PIEControl`）は DefaultAllow なので、記述は要りません。エディタの UI を操作するコマンド（`ClickWidget`・`InputText`・`FillForm` など）は例外で、`EditorUIAutomationExecute` も要りますが、このファイルは付与していません。使うには `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください。任意の処理の実行を許すことになります。
 
 ---
 
@@ -93,7 +93,7 @@ AI クライアントで次のように依頼してみてください：
   "Success": true,
   "Result": {
     "Status": "OK",
-    "UAIPVersion": "1.3.0",
+    "UAIPVersion": "1.3.1",
     "EngineVersion": "5.8.0",
     "BuildConfig": "Development"
   }

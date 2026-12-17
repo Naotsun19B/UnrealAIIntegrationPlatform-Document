@@ -23,6 +23,37 @@ UAIP は **開発者マシンと、信頼できる社内 CI** での利用を想
 - ホストにシェルアクセスできる攻撃者は `Saved/UAIP/EditorHttpAuthToken.txt` を読めるため、AI クライアントを偽装できます。ホストそのものを信頼境界として扱ってください
 - 同じマシン上で UAIP をロードしている悪意あるプロジェクトは、任意のコマンドを登録できます。信頼できない UAIP 入りプロジェクトはロードしないでください
 - AI クライアントへのプロンプトインジェクションは UAIP のスコープ外です。AI クライアント側で対処してください
+- UE 5.9 に入っている MCP サーバーは、UAIP の Capability と Safety Policy の外にあります。[UE 5.9 の公式の MCP サーバー](#ue-59-の公式の-mcp-サーバー) を参照してください
+
+---
+
+## UE 5.9 の公式の MCP サーバー
+
+UE 5.9 には、エンジン自身の MCP サーバー（公式の MCP サーバー）が入っています。UAIP の一部ではありません。
+
+**UAIP の Safety が守るのは、UAIP を通した操作だけです。** 公式の MCP サーバーとそのツール（`Toolset.*` のコマンドの元になっている公式のツールを直接呼ぶ経路）は、UAIP の Capability と Safety Policy の外にあり、UAIP は止められません。
+
+**UE 5.9 では、何もしなくても待ち受けます。** エディタを起動すると始まります。`ModelContextProtocol` プラグインは `EnabledByDefault: true`、エンジンの `Config/BaseEditorPerProjectUserSettings.ini` の 1025 行目が `bAutoStartServer=True` で、既定の接続先は `localhost:8000/mcp`、認証はありません。
+
+**シェルのコマンドに届きます。** 既定で有効な `AllToolsets` が、Win64 のエディタで `ShellToolset` を有効にします。このため UE 5.9 の既定の状態では、同じ端末の別のクライアントが、公式の MCP サーバーから `RunShellCommand`（PowerShell を `-ExecutionPolicy Bypass` で実行する）を呼べます。このツール群が隠れるのは、権限の提供者が制限中と答えたときだけです。UAIP が既定で禁じている任意のコードの実行に、UAIP を通らずに届きます。UE 5.8 の初期状態では、公式のプラグインは無効です。
+
+**止め方**
+
+- エディタに通知が出ます。「Turn Off」を押すと、今止まり、次回から起動しない設定にもなります。
+- 手で止めるには、コンソールコマンド `ModelContextProtocol.StopServer` と、設定 `bAutoStartServer`（`UModelContextProtocolSettings`。保存先は `EditorPerProjectUserSettings`。セクションは UE 5.8 が `/Script/ModelContextProtocolEngine`、UE 5.9 が `/Script/ModelContextProtocol`）を使います。
+- 起動の引数 `-ModelContextProtocolStartServer`（旧名 `-StartModelContextProtocolServer`）は設定より優先されます。起動の引数か、Unreal Canvas の連携のプラグインで始めている場合は、引数を外すかプラグインを無効にするまで、次回も始まります。
+
+**通知が出ないとき** 人が見ていない起動（コマンドラインだけ・画面を描かない・専用サーバー・ゲームとしての起動）では、通知を出しません。**UE 5.9 では、`-game` で起動しても公式の MCP サーバーは動きますが、誰にも知らせません。**
+
+**AI の押下の関門の限界** UAIP を通した AI は、人に向けた通知のボタンを押せません。ただし、次のものは人の押下と見分けられず、通ります。
+
+- UAIP を通らない AI（公式の MCP サーバーにつながった AI など）の押下
+- UAIP から実行した Python などが、後の tick に仕込んだ押下（スクリプトの実行は既定で禁止です）
+- AI が `PressKey` でボタンにフォーカスだけを置いた後に、人が別の目的で押した Space や Enter
+
+人が AI の処理中（AI が開いたダイアログや、長い処理の表示が出ている間）にこれらのボタンを押すと断られます。処理が終わってから押し直してください。設定の ini を書ける AI が通知の出方を変えられるかは、設定の書き込みの Capability に任せています。
+
+公式の MCP サーバーのために、新しい DefaultDenied の Capability は足していません。
 
 ---
 
@@ -236,6 +267,8 @@ AllowCapabilityReload=True
 +AllowedCapabilities=PropertyEdit
 +AllowedCapabilities=AssetDelete
 +AllowedCapabilities=EditorActorEdit
+; エディタの UI を操作するコマンド（ClickWidget・InputText・FillForm など）に必要。任意の処理の実行を許す
++AllowedCapabilities=EditorUIAutomationExecute
 ; …ワークフローに応じて追加
 ```
 

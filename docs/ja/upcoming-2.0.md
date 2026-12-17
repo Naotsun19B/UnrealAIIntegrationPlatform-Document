@@ -245,11 +245,6 @@
 - **2.0.0:** `Reason: EngineExitRequested` を伴う `NotAllowed` を返します。
 - **移行:** 内部エラーではなく、拒否として扱ってください。
 
-### ⚠️ 破壊的変更: `CapabilityNotAvailable` は HTTP 403 です
-- **現在:** `api.md` には 403 と書いてありますが、`CapabilityNotAvailable` は HTTP 503 で送られます。
-- **2.0.0:** ドキュメントどおり、HTTP 403 で送られます。
-- **移行:** スクリプトが HTTP ステータスを直接読んでいるなら、403 を受け付けてください。
-
 ### ⚠️ 破壊的変更: 送信元の制限で断られた要求は `PolicyViolation` です
 - **現在:** 送信元を理由に断られた HTTP 要求は、`ErrorCode` の表にない `Forbidden` を返します。
 - **2.0.0:** `PolicyViolation` を返します。
@@ -454,7 +449,7 @@
 - **移行:** 位置を保ちたいときは `AfterStateId` を渡してください。
 
 ### `DragGraphNode` と `ConnectGraphPins` は非推奨です
-- **現在:** `DragGraphNode` はグラフのノードをピクセルの差分で動かし、`ConnectGraphPins` はグラフエディタのタブで 2 つのピンを接続します。
+- **現在:** `DragGraphNode` はグラフのノードをピクセルの差分で動かし、`ConnectGraphPins` はグラフエディタのタブで 2 つのピンを接続します。1.3.1 から、`EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）も要ります。付与すると任意の処理の実行を許すことになります。
 - **2.0.0:** 2.0.0 で非推奨になります。名前は受け付け続けます。代わりに、各ドメインの移動と接続のコマンドを使ってください。パラメータと応答は 1.x のままで、このページの共通のグラフのキー（`NodeId`・`Output*` と `Input*` など）と `TabId` の新しい意味は当てはまりません。非推奨になるのは、すべてのドメインが移動と接続のコマンドを持つ版で、それまでは非推奨の印を付けません。非推奨になった後は、成功した呼び出しの `DeprecationWarning` が、ドメインごとに使うコマンドを示します。`MigrationTarget` は 1 つに決まらないので置きません。
 - **移行:** 1.x 向けに書いた呼び出しは動き続けます。ドメインのコマンド（例: `ConnectBlueprintPins`）で接続してください。ノードを動かすには、Control Rig なら `SetNodePosition`、PCG なら `RepositionPCGNode` を使います。ほかのドメインでノードを動かすコマンドは、2.0.0 で追加されます。
 
@@ -778,6 +773,8 @@
 - 2026-11-27: changelog の [バージョニング方針](changelog.md#バージョニング方針) にある ⚠️ の印の基準を変えました。1.3.0 の次のリリース以降は、1.3.0 で成功していた呼び出しが基準です。
 - 2026-11-27: changelog の [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を書き直しました。例外が 2 つになりました。Epic 社がエンジン API を削除したときのコマンドの削除と、前もって告知した `Experimental` のコマンドの削除です。
 - 2026-11-27: `DragGraphNode`・`ConnectGraphPins` と、1 つのファミリーのジョブのコマンドが 2.0.0 でどう残るかを決めました。1.x の形のままで、置き換えのコマンドがそろったときに非推奨になります。`UAIP.Core.WaitForJob` と、シナリオの `ArtifactIds` から `Artifacts` への変更を足しました。
+- 2026-12-11: `DragGraphNode`・`ConnectGraphPins` の「現在」の行に、1.3.1 から `EditorUIAutomationExecute` も要ることを書きました。
+- 2026-12-13: `CapabilityNotAvailable` が HTTP 403 になる項目を外しました。1.3.1 で直したので、2.0.0 では何も変わりません。
 - 2026-12-14: コマンドの期限切れについて詳しく足しました。期限切れで成功ではなく失敗になるコマンド、断る範囲、置き換わるキー、object になる `Result`、シナリオの再試行、`CompileNiagaraSystem` の実時間です。
 - 2026-12-14: MCP Bridge の単一実行ファイル化、ガイド配置の廃止、Bridge の入手先の変更を追加しました。
 - 2026-12-14: 起動引数の拒否が返す `PolicyViolation`、エディタの起動中の reload の拒否、`install` による `editor_path` の扱いを追加しました。

@@ -4,6 +4,8 @@
 
 UAIP は 1343 個の **UAIP コマンド**（プラグイン本体が直接提供する独自実装）と、それを補強する 421 個の **Toolset ブリッジコマンド**（UE 5.8 公式 Toolset への委譲レイヤー）の合計 1764 をドメイン別に提供しています。この数は、UE 5.8 の Win64 エディタで本プラグインが定義するすべてのコマンドの数で、必要なプラグインが無効なため `Available: false` として一覧に出るコマンドも含みます。コマンド名はすべて完全修飾名（例：`UAIP.Editor.Observation.CaptureActiveWindowImage`）です。本ページの表ではプロバイダプレフィックスを省略しているため、セクションヘッダーのプレフィックスを付けて使用してください。
 
+対応するエンジンの版: UE 5.7 / 5.8 / 5.9。上の数は UE 5.8 のものです。UE 5.9 では Toolset ブリッジコマンドのうち 159 件が使えません。[UE 5.9 での違い](#ue-59-での違い) と [一覧](ue59-unavailable-bridges.md) を参照してください。
+
 ## このリファレンスの使い方
 
 - 各コマンドの完全なパラメータスキーマは `{"Command": "UAIP.Core.DescribeCommand", "Params": {"Name": "<コマンド名>"}}`（HTTP / WebSocket / CLI）または `uaip_describe_command(CommandName="<コマンド名>")`（MCP）（引数名は前者が `Name`、後者が `CommandName` で異なります） で取得できます
@@ -48,6 +50,38 @@ Play-in-Editor または Simulate のセッション中は、エディタを変�
 - **セッション中も動くコマンド。** PIE の開始と停止（`StartPIE`・`StopPIE`）、Niagara の `SetSystem` と `SetVariable`、SlateInspector の UI 操作 8 本、`OpenEditorForAsset`・`SelectAssets`・`SetContentBrowserPath`、Logs の `SetVerbosity`、AnimationAssistant の再生・表示 13 本、Control Rig の `SetAnimMode*` 6 本と `SelectControl`・`SelectMirroredControls`・`ClearControlSelection`・`FrameControlSelection` です。`ExportFBXFromRig` は含まれません。
 - **それ以外を許す。** DefaultDenied の Capability `ToolsetEditDuringPlaySession` を持つセッションは通ります。セッションを持たない呼び出し（`SessionId` を付けない直接の HTTP 呼び出し）は許可されません。安全ポリシーがこの Capability を明示的に拒否しているときは、拒否の文言は許可を求める案内をしません。[Safety & Capabilities](safety.md) を参照。
 - **デモ版。** デモ版には Toolset ブリッジコマンドがなく、`ToolsetEditDuringPlaySession` もこのエディションに含まれない印（`NotInThisEdition`）で登録されます。
+
+### UE 5.9 での違い
+
+UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 でのコマンド名と引数は変わりません。次のコマンドは、UE 5.9 では UE 5.8 と違う動きをします。特に書いていない限り、UE 5.7 と 5.8 には影響しません。
+
+**UE 5.9 で使えない Toolset ブリッジコマンド。** UE 5.9 では `Toolset.*` のうち 159 件が使えません（87 件は同じ操作をする `UAIP.*` のコマンドがあり、72 件には無い）。UE 5.9 が委譲先の公式のツールを無くしたか、別の場所へ移したためです。既定のコマンドの一覧には並びません。`IncludeUnavailable: true` を付けると、理由と、あれば代わりに使う `UAIP.*` のコマンド名が付いて並びます。全件は [UE 5.9 で使えない Toolset ブリッジコマンド](ue59-unavailable-bridges.md) にあります。`Toolset.*` のコマンドは 2.0.0 ですべて削除します。[2.0 の予告 → Toolset の入口](upcoming-2.0.md#toolset-の入口) を参照してください。
+
+**Toolset ブリッジ**
+
+- **`Toolset.Editor.PCG.ListNativeNodes`** — 引数を指定しないと、UE 5.9 はネイティブのノードのクラスを**すべて**返します（UE 5.8 はよく使うものだけに絞った結果）。`bCommonOnly: true` を明示すると、UE 5.9 では `AbilityUnavailable`（`Result.Reason`: `EngineVersion`）で断ります。黙って全部を返すことはしません。
+- **`Toolset.Editor.GAS.GetCueInfo`** — UE 5.9 では、UAIP がアセットのタグだけから `notifyType` を埋めます（アセットは読み込みません）。判定できなければ `notifyType` は `"None"` です。
+- **`Toolset.Editor.PCG.GetNodeDataView`** — UE 5.9 では、最初の呼び出しで PCG の生成を実行します。`PCGNodeInspect` に加えて `PCGGraphExecute` が要り、Play セッション中と、安全ポリシーが読み取り専用のときは断られます。複数回実行されたノードは、どの回があるかまでは分かりますが、回を選んで見ることはできません（ブリッジは `ExecutionStack` に空文字を送ります）。生成中は、その状態（`status` などの欄）が結果に出ます。UE 5.8 以前は今までどおり `PCGNodeInspect` だけです。
+- **`Toolset.Editor.Toolset.Level.FocusOnActors`** — UE 5.8 以前は `EditorInspect`、UE 5.9 では `EditorViewportControl` が要ります。
+- **`Toolset.Plugin.AddPluginDependency`** — UE 5.9 で必須になった `bActivate` を UAIP が補います。同じ名前の依存があればその値、無ければ `false` です。
+- **`Toolset.Editor.Toolset.Level.GetCameraTransform` と `Toolset.Editor.PCG.SpawnGraphInstance`** — UE 5.9 のエンジンは `FTransform` の JSON のキーを `translation` / `scale3D` へ変えましたが、この 2 つは UE 5.8 の綴りのままです。
+- **任意のプロパティの値を返すブリッジ**（PCG・設定・StateTree など） — 値に `FTransform` があるとき、UE 5.9 では `Translation` / `Scale3D` の代わりに `translation` / `scale3D` を返します。その値を書き戻すときも UE 5.9 の名前で渡してください。変換を扱う専用のコマンド（`GetCameraTransform`・Control Rig の `GetGlobalTransform` など）は UE 5.8 の名前のままです。
+- **Control Rig の `Scale`** — 一部の成分だけを渡すと、欠けた成分は UE 5.8 では `0`、UE 5.9 では `1` になります。
+- **知らない引数** — 最上位の知らない引数は、どの版でも今までどおり、キーを名指しして `InvalidParams` で断ります。UE 5.9 で新しく断られるのは、ブリッジがそのままエンジンへ渡す構造体の引数の中の知らないキーです（UE 5.8 では無視されていました）。
+- **`Toolset.Editor.SlateInspector.ClickWidget`** — 修飾キーの正しい綴りは `bCtrl` などです。UE 5.9 では旧い綴りの `Ctrl` も効きます。UE 5.8 では `bCtrl` を使ってください。
+- **PCG と Niagara の JSON の文字列** — JSON の文字列を受け取るブリッジ 7 件（`Toolset.Editor.PCG.*` の `SetGraphParams`・`AddNode`・`UpdateNode`、`Toolset.Editor.Niagara.*` の `SetSystemData`・`SetRendererData`・`SetEmitterData`・`SetStackInputData`）は、JSON として読めない文字列を、UE 5.9 では `InvalidParams` で断ります（UE 5.8 は `ExecutionFailed`）。
+- **`Toolset.MVVM.ListWidgetViewBindings`** — UE 5.9 では、束縛していないピンのリテラルの値も返します。秘密らしい名前のピンの値は `***` です。伏せた値を持つ束縛は、表示名 `displayName`（UE 5.9 で増えた欄）も丸ごと `***` にし、`IsMasked` / `MaskedFields` に載せます。
+- **伏せた値** — UE 5.9 では、秘密の値を伏せる範囲が、色・変換・GUID などの種類の値にも広がります。失敗の理由は UE 5.8 より大まかになるか、省かれることがあります。
+- **`Toolset.Plugin.IsPluginModificationAllowed`** — エディタの設定がプラグインの変更を許すかを返します。`PluginName` は必須ですが答えに影響しません。プラグインごとの判定は `UAIP.Editor.Engine.Plugin.IsPluginModificationAllowed` を使ってください。これは UE 5.8 でも同じで、以前の説明（指定したプラグインの変更が許可されているか）が誤りでした。
+
+**UAIP コマンド**
+
+- **Control Rig の `GetDynamicsSolverSettings` / `SetDynamicsSolverSettings` / `GetPhysicsSolverSettings` / `SetPhysicsSolverSettings`** — UE 5.9 では、エンジンの新しい項目名で見せます（例: 数値の `VerticalMotionScale` は 3 軸の `LinearMotionScale` になりました）。古い名前（`Drag` の中の古いキーと `*_DEPRECATED` の欄を含む）を渡すと、何も変えずに断り、新しい名前を示します。
+- **UAF の変数** — UE 5.9 では、公開 / 非公開の指定が 5 つの範囲に替わりました。`bIsPublic` は `Local` 以外の範囲で `true` です。
+- **`AddSubsonicParameter`** — UE 5.9 では、エンジンの既定どおり非公開（Private）で足し、cook のときに落ちます。実行時にも変えたいときは、エディタの詳細パネルで公開にしてください。
+- **Subsonic の Play アクション** — 音の項目名は、UE 5.9 では `Sound` ではなく `Context.Sound` です（読み書きとも）。
+- **`RunEditorPythonScript`** — UE 5.9 では `AbortAfterSeconds` を使えません（同梱の Python が 3.13 のため）。`0` 以外を渡すと `AbilityUnavailable` で断ります。付けない呼び出しは変わりません。
+- **設定の書き込み** — UE 5.9 で新しく入ったプラグインの設定のうち、次のものには `ConfigExecutionSettingsEdit` が要ります: `MarkingMenuUserSettings.Menus`、`UnrealCanvasBridgeSettings`（クラス全体）、`UnrealCanvasProjectSettings.ProjectTarget` と `.ExtensionCatalog`、`ModularTestFrameworkProjectSettings.ServerWorkerExtraArgs`、`ProvenanceSettingsPerUserC2PA.SigningSettings`。[設定の書き込み](#設定の書き込み-何が断られ何が要るか) を参照してください。
 
 ---
 
@@ -372,17 +406,17 @@ Niagara と StateTree には整列コマンドがありません。
 ### 方法の選び方
 
 - **`Builtin`** — UAIP 自前の整列。決定的で、冪等（ノードの大きさの決め方が同じなら、整列済みのグラフをもう一度整列しても動きません）。すべてのグラフで使えます
-- **`Engine`** — エンジン自身の整列。持っているのは **BehaviorTree**、**Material / MaterialFunction**、**PCG（UE 5.8 のみ）** の 3 種類だけです。それ以外のグラフ（UE 5.7 の PCG を含む）で指定したとき、また `NodeIds` や間隔と併用したときは `InvalidParams` です。エンジンの整列の前提を満たさないときは `PreconditionFailed` で、足りないものを示して断ります。黙って `Builtin` に切り替えることはありません
-- **`Auto`** — 基本は `Builtin`。**BehaviorTree** だけ、次をすべて満たすときにエンジンの整列を使います。アセットを BehaviorTree エディタで開いていてグラフのタブを表示済みで全ノードが描画済み／`NodeIds`・間隔・中身のあるコメントが無い／全ノードがルートからつながっている／同じ親の下に X が同じ兄弟がいない（エンジンが実行順を入れ替えうるため）。Material と PCG は、エンジンの整列があっても `Auto` では常に `Builtin` です（Material のエンジンの整列は結果が安定せず取り残しがあり、PCG のものはエディタの選択状態で範囲が変わるため）。エンジンの整列を使ったときは、エディタの表示がグラフ全体に合わせてズームし直されます
+- **`Engine`** — エンジン自身の整列。持っているのは **BehaviorTree**、**Material / MaterialFunction**、**PCG（UE 5.8 以降）** の 3 種類だけです。それ以外のグラフ（UE 5.7 の PCG を含む）で指定したとき、また `NodeIds` や間隔と併用したときは `InvalidParams` です。エンジンの整列の前提を満たさないときは `PreconditionFailed` で、足りないものを示して断ります。黙って `Builtin` に切り替えることはありません
+- **`Auto`** — 基本は `Builtin`。**BehaviorTree** だけ、次をすべて満たすときにエンジンの整列を使います。アセットを BehaviorTree エディタで開いていてグラフのタブを表示済みで全ノードが描画済み／`NodeIds`・間隔・中身のあるコメントが無い／全ノードがルートからつながっている／同じ親の下に X が同じ兄弟がいない（エンジンが実行順を入れ替えうるため）／ルートからたどるリンクが輪になっていない。Material と PCG は、エンジンの整列があっても `Auto` では常に `Builtin` です（Material のエンジンの整列は結果が安定せず取り残しがあり、PCG のものはエディタの選択状態で範囲が変わるため）。エンジンの整列を使ったときは、エディタの表示がグラフ全体に合わせてズームし直されます
 
-`Engine` の前提: BehaviorTree — アセットが開いていて全ノードが描画済みであること（`Engine` 明示では `Auto` の残り 2 条件は見ません。ルートにつながっていないノードは動かず、X が同じ兄弟は実行順が入れ替わることがあります）。Material — 前提なし。ただしコメントと出力につながっていないノードは動かず、MaterialFunction は入力側しか並ばないことがあります。PCG — UE 5.8 で、そのグラフ**自身の** PCG エディタで開いていて（別のグラフのエディタの中でサブグラフとして表示しているだけでは不可）、タブが表示されていて、別のグラフのタブにフォーカスが無いこと。エディタでそのグラフのノードを選んでいると選んだノードだけが並ぶので、`MovedNodeCount` が `TotalNodeCount` より小さくなることがあります。
+`Engine` の前提: BehaviorTree — アセットが開いていて全ノードが描画済みで、グラフがグラフパネルに表示されていて、ルートからたどるリンクが輪になっていないこと（ルートからたどれない輪は数えません。どれかが欠けると `PreconditionFailed` で断ります）（`Engine` 明示では `Auto` の残り 2 条件は見ません。ルートにつながっていないノードは動かず、X が同じ兄弟は実行順が入れ替わることがあります）。Material — 前提なし。ただしコメントと出力につながっていないノードは動かず、MaterialFunction は入力側しか並ばないことがあります。PCG — UE 5.8 で、そのグラフ**自身の** PCG エディタで開いていて（別のグラフのエディタの中でサブグラフとして表示しているだけでは不可）、タブが表示されていて、別のグラフのタブにフォーカスが無いこと。エディタでそのグラフのノードを選んでいると選んだノードだけが並ぶので、`MovedNodeCount` が `TotalNodeCount` より小さくなることがあります。
 
 ### Result
 
 | キー | 説明 |
 |---|---|
 | `Method` | 実際に使った方法（`Engine` / `Builtin`） |
-| `MethodReason` | `Auto` が `Builtin` を選んだ理由。当てはまるものが複数あるときは、この並びで先のものを 1 つだけ返します: `NoEngineLayout`（エンジンの整列が無い。UE 5.7 の PCG を含む）、`DefaultForThisGraph`（Material・PCG）、`NodeIdsSpecified`、`SpacingSpecified`、`CommentWithContents`、`EditorNotOpen`（BehaviorTree）、`NodeWidgetsMissing`（BehaviorTree：エディタは開いているが描画されていないノードがある）、`UnreachableNodes`（BehaviorTree：ルートから辿れないノードがある）、`AmbiguousSiblingOrder`（BehaviorTree：X が同じ兄弟がいる）。`Method` を明示したとき、またはエンジンの整列を選んだときは空 |
+| `MethodReason` | `Auto` が `Builtin` を選んだ理由。当てはまるものが複数あるときは、この並びで先のものを 1 つだけ返します: `NoEngineLayout`（エンジンの整列が無い。UE 5.7 の PCG を含む）、`DefaultForThisGraph`（Material・PCG）、`NodeIdsSpecified`、`SpacingSpecified`、`CommentWithContents`、`EditorNotOpen`（BehaviorTree）、`NodeWidgetsMissing`（BehaviorTree：エディタは開いているが描画されていないノードがある。または、グラフをいま表示していないため、ルートのノードがグラフパネルに無い）、`UnreachableNodes`（BehaviorTree：ルートから辿れないノードがある）、`AmbiguousSiblingOrder`（BehaviorTree：X が同じ兄弟がいる）、`CyclicLinks`（BehaviorTree：ルートからたどるリンクが輪になっている。並びの最後なので、ほかの理由にも当たるグラフではそちらを返す）。`Method` を明示したとき、またはエンジンの整列を選んだときは空 |
 | `MovedNodeCount` / `TotalNodeCount` | 動いたノードの数（コメントボックスを含む）/ グラフのノードの数 |
 | `UnmovedByEngineCount` | `Engine` のときだけ。エンジンの整列が動かさなかったノードの数 |
 | `Bounds` | 整列後の全ノードの外接矩形。`X` / `Y` / `Width` / `Height`（グラフ座標） |
@@ -591,7 +625,7 @@ Niagara と StateTree には整列コマンドがありません。
 | コマンド | 説明 |
 |---|---|
 | 🆓 `FocusEditorTab` | 指定アセットのエディタタブを前面に出す。対象は `AssetPath` で指定し、Slate レイアウトのタブ識別子では**ない** — `DumpEditorState` が返す `ActiveTabId`（`"Viewport"` / `"Inspector"` など）はここでは拒否される。レイアウト識別子でタブを指定したい場合は `CaptureEditorTabImage` の `TabId` を使う。任意の `GraphName` を指定すると、そのサブグラフのタブも前面に出す。対象は「アセットの種類が Blueprint かどうか」ではなく「**現在開いているエディタが Blueprint グラフのナビゲーションに対応しているか**」で決まり、素の Blueprint に限らず AnimBlueprint・WidgetBlueprint（UMG）・GameplayAbility Blueprint・ControlRig なども含まれる。空文字列は指定しなかった場合と同じ扱い。`Result` の契約と、エラーコード 2 件の破壊的変更は表の下の注記を参照。UE 5.8 未満の、描画しないエディタでは、`GraphName` を付けた呼び出しが `NotAllowed`（`Reason: Headless`。アセットエディタを閉じ、`Result.ClosedAssetEditor: true` を付ける）か `InternalError` で終わること、または `Result.Skipped` を付けて成功することがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照 |
-| 🆓 `CloseEditorTab` | 指定アセットのエディタタブを閉じる。`FocusEditorTab` と同じく `AssetPath` で指定する。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
+| 🆓 `CloseEditorTab` | 指定アセットのエディタタブを閉じる。`FocusEditorTab` と同じく `AssetPath` で指定する。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 ⚠️ アセットエディタが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed` と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen`（エディタが開いたままのアセットのパス）で断り、artifact は付けない。これまでは閉じていないのに成功と答えていた。閉じたエディタは閉じたままになる。変更を適用するか破棄してから（Blueprint なら実行を続けてから）、もう一度呼ぶ |
 | 🆓 `ListSpawnableTabs` | 開けるエディタタブの候補を一覧で返す。各行の `TabId` / `OwnerMajorTabId` / `OwnerInstanceId` はそのまま `OpenTabById` / `CloseTabById` の `TabId` / `OwnerTabId` / `OwnerInstanceId` として渡せる。表示名・ツールチップ・そのタブが既に開いているかどうかも含む。開いているかどうかはその行が示す所属先を基準に判定され、`MajorTabLocal` の行はそのウィンドウ内だけを、`Global` の行はエディタ全体を対象とする（エディタ全体に登録されたタブはレイアウト次第でどのタブウェルにも置かれるが、`"Global"` からは常に到達できるため）。網羅的な一覧ではなく、応答は常に `EnumerationScope: "MenuVisible"` を返す — 一覧に無い `TabId` でも開ける場合があり（生成メニューから外れているだけの場合がある）、逆に設定で恒久的に拒否されている場合もあるため、「一覧に無い」は「未列挙」であって「存在しない」ではない。読み取り専用だが、表示名・ツールチップの取得が第三者のデリゲートを評価しうるため `EditorTabSpawn` を要求する |
 | 🆓 `OpenTabById` | Slate レイアウトのタブ識別子（`TabId`。`FocusEditorTab` の `AssetPath` とは別の識別子空間）を指定してエディタタブを開く。`FocusEditorTab` やメニュー操作代行では届かないタブ — ToolMenus に一度も登録されていないレガシーメニュー経由のタブや、所属ウィンドウが前面にないタブ — にも到達できる。`OwnerTabId` に `"Global"` を指定するとエディタ全体に登録されたタブ（Output Log 等）を、major tab 自身の `TabId`（複数該当する場合は `OwnerInstanceId` で絞り込み）を指定するとその内部のパネルを対象にできる。所属先のウィンドウがまだ開いていなければ先に開く。既に開いている所属先はそのまま使うため、`ListSpawnableTabs` が返した行はそのまま渡せる（所属先に対するスポナー登録と許可の判定は、この呼び出しが所属先を開く必要がある場合にだけ適用される）。応答には実際に開いたタブの `InstanceId`（この応答からしか得られない値）、`WasAlreadyOpen`、`OwnerOpenedByThisCall` が含まれ、後始末で何を閉じるべきかを判断できる（閉じる順序は対象タブ→所属先）。失敗時はこの呼び出しが開いたものを取り除く。候補の発見には `ListSpawnableTabs` を使う（`EditorTabSpawn` 必要）。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがあり、別ウィンドウに出てしまうタブは開かない。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
 | 🆓 `CloseTabById` | `OpenTabById` と同じ指定（`TabId` / `OwnerTabId` / `InstanceId` / `OwnerInstanceId`）でタブを閉じる。アセットパスでは指定できない。`OpenTabById` と異なり `OwnerTabId` が開いていなくても新たに開くことはせず、その場合は `NotFound` になる。許可判定も行わない — 実行時にポリシーが変わったせいで後始末そのものが失敗する方が悪いという判断による。そのため対象は「このセッションが開いたタブ」に限らず、人間が手動で開いたものも含め、いま生きている任意のタブになる（`EditorTabSpawn` 必要）。`Result` に `CloseMethod`（`RequestedClose` または `DestroyedFloatingWindow`）が付く。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
@@ -601,7 +635,7 @@ Niagara と StateTree には整列コマンドがありません。
 | 🆓 `FrameGraphAll` | グラフビューポートを全ノードが収まるようにズーム |
 | 🆓 `FrameGraphSelection` | グラフビューポートを選択ノードが収まるようにズーム |
 | 🆓 `SetGraphSelection` | ID リストでグラフノードを選択状態にする |
-| 🆓 `ShutdownEditor` | UE Editor をシャットダウンする（任意でパッケージ保存）。進行中の `RestartEditor` の試行があれば取り消すので、終了が再起動に化けることはない。UE 5.8 未満で描画しないエディタでは、先に別ウィンドウを閉じる（[別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照） |
+| 🆓 `ShutdownEditor` | UE Editor をシャットダウンする（任意でパッケージ保存）。進行中の `RestartEditor` の試行があれば取り消すので、終了が再起動に化けることはない。UE 5.8 未満で描画しないエディタでは、先に別ウィンドウを閉じる（[別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照）。続いて開いているアセットエディタをすべて閉じる。⚠️ そのどれかが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed`（これまでは `PreconditionFailed`）と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断り、エディタは動き続ける。何も保存されず、終了も予約されない。シナリオの `RetryCount` が再試行するのは `PreconditionFailed` と `ExecutionFailed` だけなので、この拒否は再試行されなくなった（待っても通らないため）。変更を適用するか破棄してから、もう一度呼ぶ |
 | 🆓 `RestartEditor` | UE Editor を再起動する（任意でパッケージ保存）。`Success` は要求を**受け付けた**ことを表し、再起動が済んだことではない。結果は `GetRestartStatus` で確認でき、MCP Bridge 経由なら Bridge が自動で待つ。表の下の注記を参照。UE 5.8 未満の、描画しないエディタでは、再起動でレイアウトを保存せず、終了の途中で別ウィンドウを閉じる。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
 | 🆓 `GetRestartStatus` | `RestartEditor` の試行の状態（`Scheduled` / `CloseRetrying` / `Declined` / `ExitStarted`）を返す。読み取り専用で `EditorLifecycle` が必要 |
 | 🆓 `SaveAllPackages` | 変更済みパッケージをすべて保存（任意でマップを含む） |
@@ -704,7 +738,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 > **引数は Plugin Toolset が宣言する形に揃えています。**
 >
 > - ⚠️ **`UpdatePluginDescriptor` はデスクリプターの全体を取ります。** `Descriptor` は次の 14 メンバーだけを持つオブジェクトで、すべて必須、ほかのメンバーは取りません: `FriendlyName`・`Description`・`Category`・`VersionName`・`CreatedBy`・`CreatedByURL`・`DocsURL`・`MarketplaceURL`・`SupportURL`（文字列）、`Version`（整数）、`bCanContainContent`・`bIsBetaVersion`・`bIsExperimentalVersion`・`bIsSealed`（真偽値）。Toolset は 14 メンバーすべてを書き込んで `.uplugin` を保存するため、省いたメンバーは空で保存されてしまいます。そのため一部だけの `Descriptor` は `InvalidParams` で断ります。以前の呼び出しは、Toolset 側で必ず失敗していました。
-> - **`AddPluginDependency`: `bOptional` の既定値は `false`、`bEnabled` の既定値は `true`** で、ネイティブコマンドと同じです。どちらも常に送ります。
+> - **`AddPluginDependency`: `bOptional` の既定値は `false`、`bEnabled` の既定値は `true`** で、ネイティブコマンドと同じです。どちらも常に送ります。UE 5.9 では `bActivate` も補います。[UE 5.9 での違い](#ue-59-での違い) を参照。
 
 | コマンド | 説明 |
 |---|---|
@@ -718,7 +752,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | `Toolset.Plugin.GetPluginDependents` | 指定プラグインに依存する他のプラグイン一覧 |
 | `Toolset.Plugin.GetPluginTemplateDescriptions` | 利用可能なプラグインテンプレートの一覧 |
 | `Toolset.Plugin.IsPluginCreationAllowed` | プラグイン作成が許可されているか確認 |
-| `Toolset.Plugin.IsPluginModificationAllowed` | 指定プラグインの変更が許可されているか確認 |
+| `Toolset.Plugin.IsPluginModificationAllowed` | エディタの設定がプラグインの変更を許すかを返す。`PluginName` は必須だが答えに影響しない。プラグインごとの判定は `UAIP.Editor.Engine.Plugin.IsPluginModificationAllowed`。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.Plugin.SetPluginEnabled` | プラグインを有効化または無効化（`PluginEnableToggle` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 |
 | `Toolset.Plugin.UpdatePluginDescriptor` | `.uplugin` の選択フィールドを上書き（`PluginDescriptorEdit` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 |
 | `Toolset.Plugin.AddPluginDependency` | `.uplugin` に依存エントリを追加（`PluginDependencyEdit` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 |
@@ -728,18 +762,119 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 ## UAIP.Editor.Engine.ConfigSettings
 
-`ISettingsModule` 経由でプロジェクト設定やエディタ設定を管理するコマンド群。`ContainerName / CategoryName / SectionName` の 3 階層パスでセクションを指定します。書き込み操作はプロジェクトの `Config/` ディレクトリ配下のファイルのみ許可されます（エンジン ini ファイルは `PolicyViolation` で拒否）。
+`ISettingsModule` 経由でプロジェクト設定やエディタ設定を管理するコマンド群。`ContainerName / CategoryName / SectionName` の 3 階層パスでセクションを指定します。書き込み操作はプロジェクトの `Config/` ディレクトリ配下と、プロジェクトの `Saved/Config/` 配下の実行中のエディタの保存先のファイルのみ許可されます（エンジンの ini ファイルと UAIP 自身の ini ファイルは `PolicyViolation` で拒否）。コードの実行や接続につながる設定と、このマシンのすべてのプロジェクトで共有される設定は、追加の Capability も要ります。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照してください。
 
 | コマンド | 説明 |
 |---|---|
 | 🆓 `ListSettingsContainers` | 登録済みの設定コンテナ（`Project`、`Editor` など）を一覧表示。Capability 不要 |
 | 🆓 `ListSettingsCategories` | コンテナ内の設定カテゴリを一覧表示。Capability 不要 |
-| 🆓 `ListSettingsSections` | カテゴリ内の設定セクションを一覧表示。Capability 不要 |
-| 🆓 `GetSettingsSchema` | セクションの編集可能プロパティ（名前・型・説明・デフォルト値・編集条件）を JSON アーティファクトで返す（`EditorInspect` 必要） シークレットプロパティの既定値は `***` と `IsMasked: true` になる（以前は平文）。`IsSecret` は、既定値の中にシークレットがあるプロパティでも真になる（宣言だけでなく、設定クラスの既定値が持つ値で判定する）。新しい `HoldsDynamicValue` は、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティで真になり、そうした値は中身によってシークレットになりうる。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
+| 🆓 `ListSettingsSections` | カテゴリ内の設定セクションを一覧表示。Capability 不要。各セクションは操作ごと（`Write`・`PersistedWrite`・`Save`・`Reset`）の `WriteRequirements` を持つ — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| 🆓 `GetSettingsSchema` | セクションの編集可能プロパティ（名前・型・説明・デフォルト値・編集条件）を JSON アーティファクトで返す（`EditorInspect` 必要） シークレットプロパティの既定値は `***` と `IsMasked: true` になる（以前は平文）。`IsSecret` は、既定値の中にシークレットがあるプロパティでも真になる（宣言だけでなく、設定クラスの既定値が持つ値で判定する）。新しい `HoldsDynamicValue` は、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティで真になり、そうした値は中身によってシークレットになりうる。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。各セクションは操作ごとの `WriteRequirements` を、各プロパティは `RequiresAdditionalCapability` を持つ — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | 🆓 `GetSettingsValues` | セクションの現在のプロパティ値を JSON アーティファクトで返す。シークレットフィールド（名前がシークレットパターンに一致・シークレットメタデータあり・ファイルパス型）は `***` でマスク（`EditorInspect` 必要） 名前だけでシークレットと分かるプロパティもマスクされる。値の中にシークレットがある、または中身を読めない型の値を持つフィールドもマスクされる（`FInstancedStruct` のような動的な型の構造体は中身まで見る）ので、1.2.0 で読めた値が `***` になる場合がある。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
-| `SetSettingsValues` | `Properties` マップを `ImportText` 経由で設定オブジェクトにマージ。`DryRun`（検証のみ・適用なし）に対応。`ConfigSettingsEdit` 必要。PIE 中は実行不可。値はエンジンのテキスト形式のみを受け取るため、参照・コンテナ・組み込みカタログ外の構造体は **どの Capability を付与しても拒否されます** — これらは同じ設定オブジェクトへ届き `ValueJson` を受け取る `SetProjectSetting` で書いてください。途中までしか解釈できない値は、断片が適用されるのではなく `InvalidParams` で拒否されるようになりました 渡した `Properties` は、シークレットかどうかに関わらず監査ログ・完了通知・コマンドの記録で伏せられ、失敗理由の文も伏せられる。呼び出し側への応答は変わらない。拒否の文は送った値を引用せず、プロパティ・型やフラグ・足りない Capability の名前だけを示す。プロパティが受け付けなかった値は、シークレットかどうかに関わらずプロパティ名だけを示す固定の 1 文（`Property 'X' cannot be written: the value was not accepted for this property.`）で断るため、エンジンの取り込み処理が何に不満だったかは出ない。`DryRun` では、シークレットプロパティの変更前・変更後の値が `***` と `IsMasked: true` になる（以前は `null`）。変更の一覧は値を読まないので、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティは、中身に関わらず伏せられ、そのプロパティの拒否の文も値を引用しない。`IncludeSecretValues` は `DryRun` の平文を返す。`DryRun` なしの応答には値が含まれないので何もしない。`DryRun` のシークレットの欄が 64 件を超えるときは、同じ `Properties` に、応答の `NextSecretValuesOffset` を値にした `SecretValuesOffset` を付けて送り直すと残りを読める（不正な offset は `InvalidParams`） — [シークレット値の読み取り](#reading-secret-values)を参照。プロパティが宣言する `ClampMin` / `ClampMax` の外の数値は、詳細パネルと同じく `DryRun` の有無にかかわらず `InvalidParams` で拒否される。文はプロパティ名と範囲を示し、値は含まない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `SaveSettings` | `ISettingsSection::Save()` 経由で設定を ini ファイルに書き出す。`ConfigSettingsSave` 必要。PIE 中および `bDisableSave` 設定時は実行不可 |
-| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsReset` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない |
+| `SetSettingsValues` | `Properties` マップを `ImportText` 経由で設定オブジェクトにマージ。`DryRun`（検証のみ・適用なし）に対応。`ConfigSettingsEdit` 必要。PIE 中は実行不可。値はエンジンのテキスト形式のみを受け取るため、参照・コンテナ・組み込みカタログ外の構造体は **どの Capability を付与しても拒否されます** — これらは同じ設定オブジェクトへ届き `ValueJson` を受け取る `SetProjectSetting` で書いてください。途中までしか解釈できない値は、断片が適用されるのではなく `InvalidParams` で拒否されるようになりました 渡した `Properties` は、シークレットかどうかに関わらず監査ログ・完了通知・コマンドの記録で伏せられ、失敗理由の文も伏せられる。呼び出し側への応答は変わらない。拒否の文は送った値を引用せず、プロパティ・型やフラグ・足りない Capability の名前だけを示す。プロパティが受け付けなかった値は、シークレットかどうかに関わらずプロパティ名だけを示す固定の 1 文（`Property 'X' cannot be written: the value was not accepted for this property.`）で断るため、エンジンの取り込み処理が何に不満だったかは出ない。`DryRun` では、シークレットプロパティの変更前・変更後の値が `***` と `IsMasked: true` になる（以前は `null`）。変更の一覧は値を読まないので、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティは、中身に関わらず伏せられ、そのプロパティの拒否の文も値を引用しない。`IncludeSecretValues` は `DryRun` の平文を返す。`DryRun` なしの応答には値が含まれないので何もしない。`DryRun` のシークレットの欄が 64 件を超えるときは、同じ `Properties` に、応答の `NextSecretValuesOffset` を値にした `SecretValuesOffset` を付けて送り直すと残りを読める（不正な offset は `InvalidParams`） — [シークレット値の読み取り](#reading-secret-values)を参照。プロパティが宣言する `ClampMin` / `ClampMax` の外の数値は、詳細パネルと同じく `DryRun` の有無にかかわらず `InvalidParams` で拒否される。文はプロパティ名と範囲を示し、値は含まない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `SaveSettings` | `ISettingsSection::Save()` 経由で設定を ini ファイルに書き出す。`ConfigSettingsSave` 必要。PIE 中および `bDisableSave` 設定時は実行不可。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsReset` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+
+<a id="settings-write-requirements"></a>
+### 設定の書き込み: 何が断られ、何が要るか
+
+設定オブジェクトを書く・保存する・リセットするコマンドに当てはまります: `SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults`・`UAIP.Editor.Property.SetProjectSetting`、および Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults`。`DryRun` も本番の呼び出しと同じ判定を受けます。断られた呼び出しは何も変えません（値・ファイル・通知のどれも）。
+
+**書き込みの判定の順序。** 引数、次に `DisableSave`（ディスクに書くコマンド）、次にこれまでもあったエディタの状態のガード、次に書き込み先、次にそのセクションが編集・保存・リセットできるか、最後に追加の Capability の順です。Capability では解けない拒否が、解ける拒否より先に出ます。この結果、`SaveSettings` は `DisableSave` をエディタの状態のガードより先に判定するようになり、`DisableSave` が有効なままプレイ中に保存すると、以前の `NotAllowed` ではなく `PolicyViolation` を返します。
+
+**セッションが何を持っていても断られるもの** — `PolicyViolation`。`Result.Reason` と、ファイルが関わるときは `Result.Path`（プロジェクトからの相対パス、または場所の種類とファイル名だけ。ユーザー名を含む完全なパスは返しません）を返します:
+
+| `Reason` | 条件 |
+|---|---|
+| `UAIPConfig` | 書き込み先が UAIP 自身の ini ファイル（プラットフォーム別・ユーザー別のものを含む）、または設定クラスがそこに保存される |
+| `OutsideProject` | 書き込み先がエンジンのディレクトリなど、プロジェクトの外 |
+| `NoSettingsObject` | 設定オブジェクトを持たないセクションの保存またはリセット。そうしたセクションへの値の書き込みは、従来どおり `ExecutionFailed` |
+| `CustomSaveHandler` / `CustomResetHandler` | セクションが独自の保存・リセット処理を持ち、UAIP が書き込み先を確かめられない。エディタのキーボードショートカットのリセットはこれで断られる（保存は断られない。次の見出しを参照） |
+| `Unverifiable` | 保存先のファイルを特定できなかった |
+| `UnexpectedDestination` | 保存先が `Saved/Config/` の下だが、実行中のエディタの保存先ではない（たとえば別のプラットフォームのフォルダ） |
+
+編集・保存・リセットできないセクション（下のレポートの `CannotEdit`・`CannotSave`・`CannotReset`）は、Capability を見る前に `NotAllowed` で断られ、Capability の名前は挙げません。
+
+**追加の Capability が要る設定。** `ConfigSettingsEdit`・`ConfigSettingsSave`・`ConfigSettingsReset` に加えて要ります:
+
+| Capability | 要るとき | `Reason` |
+|---|---|---|
+| `ConfigExecutionSettingsEdit` | その設定がコードを実行する・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める、のいずれかに届く。クラス全体が対象のもの（たとえば Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定と、Game Features のプラグインのテンプレート）はどのプロパティでも要る。汎用のクラスでは、リストにある危険なプロパティだけが対象（たとえば Play In Editor の追加の起動パラメーターと Play From Here のプレイヤースタートのクラス、`GameSingletonClassName`・`AssetManagerClassName` のようにエンジンと AI システムが読み込んで生成するクラスの名前、パッケージ化の設定のカスタムビルド、Movie Render Graph がレンダーの後に起動するプレイヤー） | `ExecutionReachingSetting` |
+| `ConfigUserGlobalSettingsEdit` | その設定がユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される: エディタの個人設定（コンテンツブラウザー・パフォーマンス・キーボードショートカットなど）と、グローバルなユーザー設定 | `UserGlobalConfig`（両方なら `ExecutionReachingSetting+UserGlobalConfig`） |
+
+この拒否の `Reason` は `ExecutionReachingSetting`・`UserGlobalConfig`・`ExecutionReachingSetting+UserGlobalConfig`（両方に当たるとき）のどれかです。どちらの Capability も DefaultDenied で、デモ版には含まれません。要る Capability が付与されていない書き込みは `CapabilityNotAvailable` で断られ、`MissingCapabilities` に不足しているものをすべて並べます（書く値の型が要る `PropertyStructuredEdit` なども含め、1 回の応答で挙げます）。ポリシーの `DeniedCapabilities` に挙がっている Capability があれば `PolicyViolation` で、`Result.DeniedCapabilities` に載り、メッセージは付与を勧めません。セッションが無い呼び出しは、名前を挙げない `CapabilityNotAvailable` です。拒否には `SettingsClass`・`Properties`（クラス全体のときは省略）・`Basis`、ユーザーごとのファイルのときは `Path` も付きます。
+
+**`ConfigExecutionSettingsEdit` のリストにあるもの。** 汎用のクラスの設定は、値の行き先で選んでいます。例を挙げます（`クラス.プロパティ`。エンジンのバージョンによって無いものや、プラグインが有効なときだけあるものを含みます）:
+
+| 種類 | 例 |
+|---|---|
+| パッケージ化・署名・ビルドの引数 | `ProjectPackagingSettings.PackageAdditionalCompressionOptions`、`ProjectPackagingSettings.CustomStageCopyHandler`、`AndroidRuntimeSettings.KeyStore`、`IOSRuntimeSettings.AdditionalLinkerFlags`、`XcodeProjectSettings.AppStoreConnectKeyPath` |
+| 外部のプログラムとライブラリ、渡す引数、読み込むモジュール、実行するコンソールコマンド | `EditorLoadingSavingSettings.TextDiffToolPath`、`CaptureManagerSettings.ThirdPartyEncoder`、`UsdProjectSettings.AdditionalPluginDirectories`、`AudioEditorSettings.AudioMixerModuleName`、`NetworkPredictionSettingsObject.DevHUDs` |
+| エンジンやエディタが生成するクラスの名前（入力・UI・レベル・収録・レンダリング） | `InputSettings.DefaultPlayerInputClass`、`UserInterfaceSettings.CustomScalingRuleClass`、`WorldPartitionSettings.RuntimeHashDefaultClass`、`TakePresetSettings.TargetRecordClass`、`MovieRenderPipelineProjectSettings.DefaultLocalExecutor` |
+| 接続先のホスト・ポート・アドレス | `ConcertClientConfig.DefaultServerURL`、`MQTTClientSettings.DefaultURL`、`ADMSpatializationSettings.IPAddress` |
+| 待ち受けやサーバーを開く切り替えとポート（起動時、またはパッケージ後のビルドで） | `AndroidFileServerRuntimeSettings.bAllowExternalStartInShipping`、`StageMonitoringSettings.MonitorSettings`、`DMXProtocolSettings.InputPortConfigs` |
+| UE 5.9 で新しく入ったプラグインの設定（マーキングメニュー・Unreal Canvas・ModularTestFramework・C2PA の来歴） | `MarkingMenuUserSettings.Menus`、`UnrealCanvasBridgeSettings`（クラス全体）、`UnrealCanvasProjectSettings.ProjectTarget`、`UnrealCanvasProjectSettings.ExtensionCatalog`、`ModularTestFrameworkProjectSettings.ServerWorkerExtraArgs`、`ProvenanceSettingsPerUserC2PA.SigningSettings` |
+
+リストにあるクラスを継承したクラスも、同じ行で判定します。この表は例だけです。また、UAIP が使うリストは、実行に届きうる設定をすべて含むことを保証しません。個々の設定に何が要るかは `WriteRequirements` で調べてください（下の「書く前に必要なものを読む」を参照）。
+
+次の設定は意図して外してあり、基本の Capability だけで書けます: 起動マップ・既定のゲームモード・ゲームインスタンスのクラス（`GameMapsSettings.GameInstanceClass`）、Interchange の取り込みのパイプライン、ソースコードエディタの選択、プロジェクトの会社名・プロジェクト名・著作権表示。マップを指すだけの設定（自動テスト・性能テスト・テンプレート・HLOD の作成・ワールドのブックマーク・MetaHuman の照明のプリセット）も、起動マップと同じ扱いです。マップを開いても、起動マップの設定でできること以上のことはできないためです。値を読み込むだけ、データとして読むだけ、照合や表示に使うだけの設定も、リストにありません。
+
+`Basis` は Capability が要る理由を示します: `WholeClass`、`PropertyWritten`（書くプロパティがリストにある）、`DiffersFromFile`（保存で、リストにあるプロパティがディスク上の値と違う）、`DiffersFromReset`（リセットで、リストにあるプロパティが変わる）、`PendingInFile`（下を参照）、`Unverifiable`（比較できないので Capability を要求する）。書いて保存する操作は 2 つを `+` でつなぎます（たとえば `PropertyWritten+DiffersFromFile`）。
+
+**保存とリセットは値を比べます。** 汎用クラスの保存・リセットで `ConfigExecutionSettingsEdit` が要るのは、リストにあるプロパティの値がディスク上の値（リセットなら戻した後の値）と違うときだけです。リストにあるプロパティが変わっていなければ、同じクラスのほかのプロパティを変えて保存する操作は、この Capability なしで通ります。文字列は、大文字と小文字だけの違いも「違う」とみなします。どの ini にも書かれていないプロパティは、UAIP が組み込みの既定値を把握していれば、その値と比べます。比べられないプロパティがあるクラスの保存・リセットには、ほかのプロパティだけを変えるときも Capability が要ります（たとえば Live Link の設定。下の表を参照）。`SetProjectSetting` と `SetSectionProperties` は書き込みと保存を 1 段で行うので、書かないプロパティにも保存の規則を当てます。エディタがメモリ上にだけ持つ値は「違う」とみなします。共有の `Config/Default*.ini` に保存するクラスで、手元の `Saved/Config/` や `Config/User*.ini` にだけある値も同じです。エンジンは保存やリセットで ini ファイル全体を書き出すので、メモリ上にだけある別のリスト内クラスの値（`PendingInFile`。クラスは `Result.PendingClasses` に載る）や、保留中のユーザーごとの値があっても Capability が要ります。
+
+**リストにあるプロパティを変えていなくても、保存に Capability が要るクラス。** 誤りではありません。値が同じだと UAIP が確かめられないか、エディタの値が実際にファイルと違うためです。代表例を挙げます（すべてではありません。使うクラスは `WriteRequirements` で調べてください）:
+
+| いつ | クラス（プロパティ） | リセット |
+|---|---|---|
+| 比べる ini ファイルに、そのプロパティの値が無い間 | `CaptureManagerSettings`（`DefaultUploadHostName` と、独自のコマンド引数）、`CaptureManagerEditorSettings`（`bLaunchIngestServerOnLiveLinkHubConnection`）、`AndroidFileServerRuntimeSettings`（`SecurityToken`）、生成した Web API クライアントの設定クラス（`WebAPIDeveloperSettings` を継承したもの。ホストと URL）、`PixelStreaming2PluginSettings`（`ConnectionURL`・`AutoStartStream` など） | できない |
+| 同上 | `AvaMediaSettings`（`bAutoStartWebServer`・`HttpServerPort`・`LocalPlaybackServerSettings`） | できる（Capability が要る） |
+| いつも（プロパティの型のため） | `LiveLinkSettings`（`DefaultRoleSettings`）、`NetworkPredictionSettingsObject`（`Settings`）、`SlateRHIRendererSettings`（`SlatePostSettings`）、`MetaHumanCharacterPaletteProjectSettings`（既定のキャラクターのパイプライン）、`InstancedActorsProjectSettings`（`DefaultConfig`）、`MetaHumanCharacterUAFProjectSettings`（`Blueprints`） | できない |
+| 同上 | `CreateWidgetToolSettings`（`CreateWidgetStacks`） | できる（Capability が要る） |
+| そのプロパティに値を入れて保存した後 | `UserInterfaceSettings`（`SoftwareCursors`。古いバージョンのエンジンで設定したカーソルが ini に残っているときも）、`WaveformEditorTransformationsSettings`（`LaunchTransformations`）、`LiveLinkComponentSettings`（`DefaultControllerForRole`） | できない |
+| 同上 | `AnimationModifierSettings`（`DefaultAnimationModifiers`）、`LiveLinkSequencerSettings`（`DefaultTrackRecordersForController`） | できる（Capability が要る） |
+| エンジンやプラグインが起動後に入れた値が、ファイルと違う間 | `NavigationSystemV1`（`SupportedAgents`） | できない |
+| 同上 | `VRModeSettings`（`ModeClass`） | できる（Capability が要る） |
+| プロジェクトに、保存先の `Config/Default<名前>.ini` がまだ無い間（`SetProjectSetting` では当たらない） | `UsdProjectSettings`（`AdditionalPluginDirectories`）、`PerformanceCaptureSettings`（`DatabaseHelperClass`・`ViewModelClass`・`MocapManagerUI`）、`MVVMDeveloperProjectSettings`（`DefaultResolverValue`） | できない |
+| その名前の ini ファイルが 1 つも無い間（`SetProjectSetting` でも当たる） | `ADMSpatializationSettings`（`IPAddress`・`IPPort`） | できない |
+
+「できない」は、何を付与しても、エンジンがそのセクションのリセットを許さないことを表します。どの ini ファイルと比べるかはコマンドによって違います。`SetProjectSetting` はこの PC の `Saved/Config/` も見ますが、セクションを扱うコマンドは、保存先のファイルまでの層だけを見ます。そのため、答えがコマンドによって違うことがあります（たとえば `CaptureManagerEditorSettings`）。
+
+保存先のファイルがまだ無い設定は、Capability のあるセッションで 1 回保存するとファイルができ、その後は値を比べられるようになります。
+
+次の場合も同じことが起こりえます:
+
+- **手で書いた ini や、別のバージョンのエンジンが書いた ini。** 今のエンジンが書く形と違う値（一部のメンバーを省いた構造体や、古い名前のクラスなど）は、比べられないことがあります。Capability のあるセッションで 1 回保存すると、今の形に書き直されます。
+- **UMG エディタの設定のコンパイラオプション。** `UMGEditorProjectSettings` のプロパティを変えるたびに、エンジンは `DirectoryCompilerOptions` をフォルダ名の順に並べ替えます。ini の並びが違うと、次の保存で「違う」とみなされます。
+- **Enhanced Input を使い、`DefaultInput.ini` が読み取り専用のとき。** Enhanced Input は、既定の入力のクラスをメモリ上で自分のクラスに替えます。それをファイルに書けない間は、`InputSettings` の保存に Capability が要ることがあります。
+- **別の設定クラスの、保存していない変更。** リストにあるプロパティをメモリ上で変えて保存していないと、同じファイルに保存されるすべてのクラスの保存・リセットに Capability が要ります。リストにあるプロパティを持たないクラスも同じです（`PendingInFile`）。
+- **パッケージ化の設定の `bBuildHttpChunkInstallData`。** 有効にすると、リストにある `HttpChunkInstallDataDirectory` と `HttpChunkInstallDataVersion` が空なら、エンジンが値を入れます。`SetProjectSetting` と `SetSectionProperties` はこれを認め、上の場合に当たらなければ、入った値ごと保存します。`SetSettingsValues`（メモリのみ）で有効にした場合は、エンジンは値を入れないので、2 つは空のまま残り、後の保存にも Capability は要りません。人がエディタの設定画面で有効にして、まだ保存していない間は、入った値がファイルと違うので、保存に Capability が要ります。
+
+**メモリだけの書き込み。** `SetSettingsValues` はメモリにだけ書くので `DisableSave` では止まりませんが、上の Capability の規則は当てはまります。判定は、後で保存したときの書き込み先で行います。エンジン自身がその値を後で保存することは、UAIP では止められません。
+
+**制御文字。** `SetProjectSetting`・`SetSettingsValues`・`SetSectionProperties` は、改行やタブなどの制御文字を含む値を `InvalidParams` で断ります。配列や構造体の中の値も同じです。`\n` のようなエスケープの書き方も、プロパティが制御文字に戻すものは断ります。エンジンがこのような値を ini ファイルに正しく保存できないことがあるためで、解禁する Capability はありません。ローカライズできるテキスト（`FText`）には、`INVTEXT("...")` などのテキスト形式を受け付けるコマンドなら、その中に `\n` と書いて、今までどおり改行を入れられます。
+
+**キーボードショートカット。** エディタのキーボードショートカット設定の保存には `ConfigUserGlobalSettingsEdit` が要り、その効果はエンジンの「既定として設定」と同じです。まず利用者が変えたショートカットをすべて消すので、すべてのプロジェクトでショートカットが既定に戻ります。リセットは `CustomResetHandler` で断られます。
+
+**Toolset ブリッジ。** `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` は、Toolset を呼ぶ前に同じ規則で判定されます。さらに、`ContainerName`・`CategoryName`・`SectionName` の欠け・空・長すぎる値を `InvalidParams` で断り、`DisableSave` の間のディスクへの書き込みを断り、編集・保存・リセットできないセクションを断ります（従来は Toolset に任せていました）。ほかのオブジェクトを指すプロパティの中身を書くときは、その書き込み自体が要る Capability に加えて、どの設定クラスでも `ConfigExecutionSettingsEdit` が要ります。
+
+**書く前に必要なものを読む。** `GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、同じ判定を事前に返します（Toolset ブリッジの読み取りは返しません）:
+
+| 欄 | 意味 |
+|---|---|
+| `WriteRequirements` | `GetProjectSetting` は、設定オブジェクトについて [書き込みに何が必要かを知る](#書き込みに何が必要かを知る) の共通のレポートを返す。`ListSettingsSections` と `GetSettingsSchema` はセクションごとに、操作別の項目を持つオブジェクトを返す: `Write`（メモリのみ、`SetSettingsValues`）、`PersistedWrite`（書いて保存、`SetSectionProperties`）、`Save`、`Reset` |
+| `IsWritable` / `RefusalReason` | 何を付与してもその操作が成功しうるか。`RefusalReason` は `CannotEdit`・`CannotSave`・`CannotReset` か、上の拒否の表の値 |
+| `AdditionalRequiredCapabilities` | 基本の Capability に加えて要るもの。`ConfigExecutionSettingsEdit` と `ConfigUserGlobalSettingsEdit` |
+| `RequirementScope` | `None`、`Section`（セクション全体）、`Properties`（一部のプロパティだけ。このセクションの保存・リセットは今の値で判定するので、後で書くと答えが変わりうる） |
+| `MissingCapabilities` / `DeniedCapabilities` | セッションに足りないもの、明示的に拒否されているもの |
+| `UnavailableDetail` | その Capability がこのエディションに無いとき `NotInThisEdition`（不足としては挙げない） |
+| `Basis` / `PendingClasses` / `Path` | 拒否のときと同じ |
+
+`GetSettingsSchema` は各プロパティに `RequiresAdditionalCapability` も付けます。これらの答えは書き込みと同じ規則で出るので、レポートが可能と示す書き込みが、これらの理由で断られることはありません。
+
+**同じ値の書き込み。** `SetProjectSetting` は値に関係なく権限と書き込み先を判定しますが、値が変わらないときは変更通知も保存もしません。秘密の設定は例外で、書く前の値を読まないので、通知も保存もこれまでどおり行います。
+
+**保存がファイルに届かないとき。** `SetProjectSetting` は保存の後に、エンジンがファイルに書かない節の設定が、保存先のファイルに届いたかを確かめます。エンジンは一部のファイルの一部の節しか書きません（たとえば Engine ファイルは、自分が載せた節だけを書き、Python の設定の節はその中にありません）。そのため `SaveConfig()` が普通に戻っても、値はメモリにだけ残り、エディタを再起動すると失われます。このときは成功とせず `ExecutionFailed` で失敗します。`Result` には `SettingsClass`・`PropertyPath`・`Section`・`Path`（上で説明した形のファイル）・`MemoryValueKept: true` が入ります。メモリ上の値は、エディタを再起動するか値を戻すまで変わったままだからです。失敗のときは artifact を保存しません。エンジンが書く節はこの判定の対象外です。エンジンは既定の層と違うキーだけを保存するので、既定と同じ値のキーがファイルに無いのは正しい結果です。確かめるのはキーの有無だけで、値は比べません。エンジンが書かない節でも、同じキーが前からファイルに在れば、ファイルの値が古いままでも成功になります。値が変わらないとき（保存もしないとき）は何も確かめません。
 
 ### Toolset ブリッジ — ConfigSettings（8 コマンド）🧩
 
@@ -752,9 +887,9 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | `Toolset.ConfigSettings.ListSections` | カテゴリ内の設定セクションを一覧表示 |
 | `Toolset.ConfigSettings.GetSectionSchema` | セクションのプロパティスキーマを取得 |
 | `Toolset.ConfigSettings.GetSectionPropertyValues` | 指定したプロパティの現在値を取得。`PropertyNames`（1 つ以上のプロパティ名の配列）が必須。`Result` は JSON 文字列で、シークレットプロパティは `***`。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)と[型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 |
-| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `Toolset.ConfigSettings.SaveSection` | 現在のメモリ上の設定をセクションの ini ファイルに書き出す（`ConfigSettingsSave` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 |
-| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsReset` 必要） |
+| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.SaveSection` | 現在のメモリ上の設定をセクションの ini ファイルに書き出す（`ConfigSettingsSave` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsReset` 必要）。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 
 <a id="toolset-bridges--configsettings-typed-values-and-masked-results"></a>
 ### Toolset ブリッジ — ConfigSettings：型どおりの値とマスクされた結果
@@ -922,13 +1057,13 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 
 ## UAIP.Editor.Observation
 
-スクリーンショットとエディタ状態ダンプ（すべて読み取り専用）。
+スクリーンショットとエディタ状態ダンプ（`CaptureEditorTabImage` と `CaptureGraphViewportImage` を除いて読み取り専用）。この 2 つは撮る前に対象のタブを前面に出し（各行の ⚠️ を参照）、元に戻さないため書き込みとして扱われ、安全ポリシーが `ReadOnly` のときは拒否される。`ReadOnly` のときは `CaptureActiveWindowImage` を使う。
 
 | コマンド | 説明 |
 |---|---|
 | 🆓 `CaptureActiveWindowImage` | アクティブな最上位ウィンドウのスクリーンショット（PNG Artifact）。エディタがフォアグラウンドである必要はない — アクティブなウィンドウがない場合はメインウィンドウを撮影し、どちらを撮ったかを `Result.CapturedWindow`（`"ActiveWindow"` / `"MainWindow"`）で返す。フォールバックはメインウィンドウにしか届かないため、フローティングのアセットエディタやモーダルダイアログは `CaptureEditorTabImage` を使う。対象が描かれない状態（ウィンドウが最小化・非表示、モーダルが開いている、など）のときは、空の画像を返さずに、`Reason` を付けて `NotAllowed` または `PreconditionFailed` で拒否する（[キャプチャが断られるとき](#キャプチャが断られるとき)） |
-| 🆓 `CaptureEditorTabImage` | 指定エディタタブのウィジェット領域のスクリーンショット。Slate レイアウト識別子で指定するため、`DumpEditorState` が返す `ActiveTabId` をそのまま渡せる。エディタが背面でも動作する。⚠️ 撮影前に対象タブを前面へ出すため（背面のタブは描画されておらず空の画像になる）、それを収めた外側のエディタのタブ（たとえばブループリントエディタが手前にあるときのレベルエディタのタブ）ごと前に出る。**ユーザーに見えているタブが切り替わり**、タブが点滅する。エディタの OS ウィンドウは他のアプリの前には出さない。タブを前に出したときは、描かれるのを最長 2 秒待ってから撮る。すでに前にあるタブはすぐ撮る。それでも描かれないときは、文がユーザーにタブを前に出してもらうよう案内する。対象が描かれない状態（ウィンドウが最小化・非表示、モーダルが開いている、など）のときは、空の画像を返さずに、`Reason` を付けて `NotAllowed` または `PreconditionFailed` で拒否する（[キャプチャが断られるとき](#キャプチャが断られるとき)） |
-| 🆓 `CaptureGraphViewportImage` | SGraphEditor ビューポートのスクリーンショット。対象が描かれない状態（ウィンドウが最小化・非表示、モーダルが開いている、など）のときは、空の画像を返さずに、`Reason` を付けて `NotAllowed` または `PreconditionFailed` で拒否する（[キャプチャが断られるとき](#キャプチャが断られるとき)） （`TabId` は、開いているアセットの `/` で始まる完全なアセットパス〔レベル Blueprint のパスを含む〕も受け付け、完全一致で照合する。`/` で始まる値が開いているどのグラフエディタにも解決できない場合〔アセットが開いていない、またはグラフのタブが無い〕は従来どおり `InvalidParams`、`/` を含まない値が見つからない場合は `NotFound`） |
+| 🆓 `CaptureEditorTabImage` | 指定エディタタブのウィジェット領域のスクリーンショット。Slate レイアウト識別子で指定するため、`DumpEditorState` が返す `ActiveTabId` をそのまま渡せる。エディタが背面でも動作する。⚠️ 撮影前に対象タブを前面へ出すため（背面のタブは描画されておらず空の画像になる）、それを収めた外側のエディタのタブ（たとえばブループリントエディタが手前にあるときのレベルエディタのタブ）ごと前に出る。**ユーザーに見えているタブが切り替わり**、タブが点滅する。エディタの OS ウィンドウは他のアプリの前には出さない。⚠️ 対象のタブが別のタブの後ろにあり、それを収めたウィンドウ（またはその上のウィンドウ）が最小化されているときは、前に出すとそのウィンドウの最小化が解けるので、セッションが `EditorWindowStateControl`（DefaultDenied。それ以外でコマンドの実行には不要）を持つときだけ前に出す。持たないときは、タブに触れる前に `NotAllowed`・`Reason: Minimized` で拒否する（タブは切り替えず、ウィンドウは最小化のままで、成果物も保存しない）。すでに前にあるタブが最小化されたウィンドウの中にあるときは、capability の有無によらず `Minimized` で拒否する。タブを前に出したときは、描かれるのを最長 2 秒待ってから撮る。すでに前にあるタブはすぐ撮る。待機では最低 1 回エディタのフレームが進むので、応答はコマンドを受けたフレームのうちには返らない。待機中にエディタが終了処理に入ったときは、撮らずに `ExecutionFailed` を返す。それでも描かれないときは、文がユーザーにタブを前に出してもらうよう案内する。対象が描かれない状態（ウィンドウが最小化・非表示、モーダルが開いている、など）のときは、空の画像を返さずに、`Reason` を付けて `NotAllowed` または `PreconditionFailed` で拒否する（[キャプチャが断られるとき](#キャプチャが断られるとき)） |
+| 🆓 `CaptureGraphViewportImage` | SGraphEditor ビューポートのスクリーンショット。⚠️ グラフエディタを収めたタブが別のタブの後ろにあるときは、撮る前にそのタブを、それを収めるエディタのタブ（レベルエディタの後ろにあるアセットエディタなど）ごと前に出すので、撮影でユーザーに見えるタブが切り替わり、タブが点滅する。前に出したタブは撮影後も元に戻さない。エディタの OS ウィンドウは他のアプリの前へ出さない。⚠️ 対象のタブが別のタブの後ろにあり、それを収めたウィンドウ（またはその上のウィンドウ）が最小化されているときは、前に出すとそのウィンドウの最小化が解けるので、セッションが `EditorWindowStateControl`（DefaultDenied。それ以外でコマンドの実行には不要）を持つときだけ前に出す。持たないときは、タブに触れる前に `NotAllowed`・`Reason: Minimized` で拒否する（タブは切り替えず、ウィンドウは最小化のままで、成果物も保存しない）。すでに前にあるグラフエディタが最小化されたウィンドウの中にあるときは、capability の有無によらず `Minimized` で拒否する。タブを前に出した場合は、エディタが描くのを待ってから撮る（通常は数フレーム、最大 2 秒）。タブが既に前面にあるグラフエディタは、タブを動かさず直ちに撮る。待ってもグラフが描かれなければ、ユーザーにタブを前に出すよう頼むメッセージを返す。待機中にタブが閉じられた、タブからグラフが無くなった、またはエディタが終了処理に入ったときは `ExecutionFailed` を返し、成果物は保存しない。ReadOnly ポリシーの下では、既に前面のタブでも `PolicyViolation` で拒否される（代わりに `CaptureActiveWindowImage` を使う）。対象が描かれない状態（ウィンドウが最小化・非表示、モーダルが開いている、など）のときは、空の画像を返さずに、`Reason` を付けて `NotAllowed` または `PreconditionFailed` で拒否する（[キャプチャが断られるとき](#キャプチャが断られるとき)） （`TabId` は、開いているアセットの `/` で始まる完全なアセットパス〔レベル Blueprint のパスを含む〕も受け付け、完全一致で照合する。`/` で始まる値が開いているどのグラフエディタにも解決できない場合〔アセットが開いていない、またはグラフのタブが無い〕は従来どおり `InvalidParams`、`/` を含まない値が見つからない場合は `NotFound`） |
 | 🆓 `DumpEditorState` | アクティブタブ・開いているアセット・ウィンドウサイズ等（JSON）。あわせてプレイセッションの状態を `IsPIERunning` / `IsPIEPaused` / `IsSimulatingInEditor` の 3 つの真偽値で返す。編集系コマンドの多くはセッション実行中に拒否され、その間に取ったワールドのダンプはエディタワールドではなくプレイワールドを表すため、変更を加える前にここを読む。3 つとも常に存在するので「何も再生されていない」と「報告されていない」を区別できる。`MainWindowSize` は最初の最上位ウィンドウの大きさで、メインフレームとは限らない。メインフレームそのものは `MainWindowState` で読む。`MainWindowState` は `State`（`Normal` / `Minimized` / `Maximized` / `Hidden` / `NoWindow`。一度も表示されていないウィンドウは `Hidden`）・`Size` と `RestoredSize`（どちらも `Width` と `Height` を持つオブジェクト。ウィンドウが無いときは 0）・`CaptureBlocker`（キャプチャが撮れるときは `None`、そうでなければキャプチャが拒否される[`Reason`](#キャプチャが断られるとき)）を持つ。このコマンドは読み取りだけで同期はしないので、キャプチャや `SetEditorWindowState` なら自動で直る食い違いでも、`CaptureBlocker` が `WindowSizeMismatch` になりうる。`MainWindowState` には `SizeCheck`（`NotQueryable` / `Minimized` / `Matched` / `Mismatched`）・`SizeMismatched`（bool または null）・`OsClientSize` と `SlateSize`（どちらも `Width` / `Height`。`SizeCheck` が `Matched` / `Mismatched` 以外のときは null）もある。ルートには `WindowMessageRecording` がある: `RecordingEnabled`・`RecordingActive`・`RecordingStatus`（`Disabled` / `NotRegistered` / `WaitingForMessages` / `Recording`）・`TotalRecordedCount`・`Capacity`（64。優先でないウィンドウが共有するリングの容量）・`PriorityWindowCapacity`（64。優先ウィンドウ 1 つあたり）・`MaxPriorityWindowCount`（8）・`PriorityMessageCount`・`SharedMessageCount`（この 2 つの合計が `RecentMessages` の件数）・`RecentMessages`（古い順。1 件は `Kind`・`WindowHandle`・`IsPriorityWindow`・`SizeType`・`MessageSize`・`MessageSizeMeaning`・`WindowPosFlags`・`ClientStateAtArrival`・`TimeSeconds`・`SequenceNumber`）。Slate の通常のウィンドウ（メインウィンドウ、別ウィンドウになったフローティングタブやアセットエディタ、モーダルダイアログ）のメッセージは優先として扱われ、ウィンドウごとに専用のリングで直近 64 件を保持する（最大 8 ウィンドウ。9 つ目が送ってきたら、最後のメッセージが最も古いウィンドウが記録ごと外れる）。数百件のメッセージを送る通知トーストやメニューは優先ウィンドウではないため、これらを押し出さない。それ以外のウィンドウのメッセージも、共有の 1 つのリング（直近 64 件）に記録される。一覧は合計で最大 576 件になりうる。どちらの記録かは `IsPriorityWindow` で分かる。`MessageSizeMeaning` は `MessageSize` が何の大きさかを示す: `ClientArea`（`WM_SIZE`）・`WholeWindow`（`WM_WINDOWPOSCHANGED`。クライアント領域ではなくウィンドウ全体なので、`ClientArea` とそのまま比べない）・`ProposedWholeWindow`（`WM_NCCALCSIZE`）。メッセージが大きさを持たなかったときは `MessageSize` が null、`WM_SIZE` 以外では `SizeType` が null、OS にウィンドウの状態を問い合わせられなかったときは `ClientStateAtArrival` が null になる。記録の有無は [`RecordWindowMessages`](config.md#uaipruntimeobservation--ウィンドウサイズメッセージの記録と-hud-描画統計) で切り替える |
 | 🆓 `DumpSelectionState` | 現在の選択状態（JSON）。`SelectedActors` / `SelectedObjects` は常に返る。`TabId` が開いているグラフエディタタブを指す場合に限り `SelectedNodes`（ノードごとに `NodeId` / `NodeClass` / `NodeTitle` / `Position`）も返る — 解決方法は `CaptureGraphViewportImage` の `TabId` と同じ（Slate タブへの完全一致、続いて開いているアセットの名前への大小文字を区別しない部分一致。`/` で始まる値は開いているアセットの完全なアセットパス〔レベル Blueprint のパスを含む〕で、完全一致で照合される。それ以外の値は `/` を含められない）。`TabId` がどのタブにも一致しない場合は `SelectedNodes` を空にして成功させるのではなく `NotFound` を返す。ただし `/` で始まる値が開いているどのグラフエディタにも解決できない場合（アセットが開いていない、またはグラフのタブが無い）は、アセットパスを受け付ける前と同じく `InvalidParams` を返す。`TabId` を省略した場合の挙動は変更なし — `SelectedNodes` は空のままで、アクター/オブジェクトの選択は従来どおり返る |
 | 🆓 `DumpOpenTabs` | 開いているアセットエディタタブ一覧（JSON） |
@@ -948,21 +1083,21 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 
 | `Reason` | ErrorCode | 意味 | 対処 |
 |---|---|---|---|
-| `NoWindow` | `PreconditionFailed` | Slate が未初期化、対象がウィンドウを持たない、またはウィンドウのネイティブウィンドウがまだ無い | ウィンドウが現れるのを待ってから呼び直す。対象が別のタブの後ろに回ったタブの中にある場合（判定が拾えないことがある）は、待っても直らない。`OpenTabById`（`EditorTabSpawn` が必要）でタブを前に出すか、ユーザーに頼む |
+| `NoWindow` | `PreconditionFailed` | Slate が未初期化、対象がウィンドウを持たない、またはウィンドウのネイティブウィンドウがまだ無い | ウィンドウが現れるのを待ってから呼び直す。対象が別のタブの後ろに回ったタブの中にある場合（判定が拾えないことがある）は、待っても直らない。`OpenTabById`（`EditorTabSpawn` が必要）でタブを前に出すか、ユーザーに頼む。`CaptureEditorTabImage` と `CaptureGraphViewportImage` は、別のタブの後ろに回ったタブを自分で前に出す。前に出す手順を経ない `NoWindow`（たとえばパネルドロワー）には、この案内がそのまま当てはまる |
 | `Headless` | `NotAllowed` | このプロセスでは Slate がウィジェットを描かない（描画デバイスが無い、コマンドレット、専用サーバー）。描画デバイスが無い場合は、文でもそう伝える | 描画デバイスのある環境でエディタを起動し直す。別の原因で、アセット・タブ・コンテンツブラウザの 7 つのコマンドも `NotAllowed`（`Reason: Headless`）を返す — [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照 |
 | `DebuggerPaused` | `NotAllowed` | ブループリントのデバッガのブレークポイントが、フレームの途中でゲームスレッドを止めている | 実行を再開してから撮り直す |
 | `NotInVisibleTree` | `NotAllowed` | ウィンドウからウィジェットまでの経路が無い（ウィジェットまたは祖先が折りたたまれている、隠されている） | その部分を表示させてから撮り直す |
 | `BlockedByModal` | `NotAllowed` | モーダルウィンドウが開いていて、描かれるのはモーダル・その子・ツールチップ・通知だけ | モーダルを閉じてから撮り直す |
-| `Minimized` | `NotAllowed` | ウィンドウ、または先に描かれるはずの祖先のウィンドウが最小化されている | 復元する。エディタのメインウィンドウなら、`SetEditorWindowState` を `State: Restored` で呼ぶ（`EditorWindowStateControl` が必要）か、ユーザーに戻してもらう |
+| `Minimized` | `NotAllowed` | ウィンドウ、または先に描かれるはずの祖先のウィンドウが最小化されている | 復元する。エディタのメインウィンドウなら、`SetEditorWindowState` を `State: Restored` で呼ぶ（`EditorWindowStateControl` が必要）か、ユーザーに戻してもらう。`CaptureEditorTabImage` と `CaptureGraphViewportImage` は、対象のタブが別のタブの後ろにあり、それを収めたウィンドウ（またはその上のウィンドウ）が最小化されていて、セッションが `EditorWindowStateControl` を持たないときにも、この `Reason` で拒否する（前に出すとウィンドウが復元されてしまうため、前に出す前に断る）。コマンド自身にウィンドウを復元させるなら capability を許可し、そうでなければ先にウィンドウを戻す |
 | `Hidden` | `NotAllowed` | ウィンドウ、または祖先のウィンドウのネイティブウィンドウが見えない状態。作られたがまだ一度も表示されていないウィンドウも、エンジンが両者を区別できないので同じ扱い | ウィンドウを表示させる。起動直後なら、表示し終わってから呼び直す |
 | `NotRenderable` | `PreconditionFailed` | レンダラーがそのウィンドウのビューポートを持たない、またはビューポートの大きさが 0 | ウィンドウの表示が終わるのを待ってから呼び直す |
-| `InBackgroundTab` | `NotAllowed` | 対象が、別のタブの後ろに回ったドッキングタブの中、または別のエディタのタブの後ろに回ったエディタのタブの中（たとえばブループリントエディタを開いたあとのレベルエディタのビューポート）にあり、描かれない。確認は、Slate 未初期化の `NoWindow` の直後に行う | タブを前に出す。`OpenTabById`（`EditorTabSpawn` が必要。開いているタブも、それを収めたエディタのタブごと前に出る）を使うか、ユーザーに頼む。`OpenTabById` は `TabId` と `OwnerTabId` の両方を取る。`OwnerTabId` は対象を収めたエディタのタブ（レベルエディタなら `LevelEditor`）で、有効な組み合わせは `ListSpawnableTabs` が一覧する。待っても変わらない。`CaptureEditorTabImage` は自分で前に出す |
+| `InBackgroundTab` | `NotAllowed` | 対象が、別のタブの後ろに回ったドッキングタブの中、または別のエディタのタブの後ろに回ったエディタのタブの中（たとえばブループリントエディタを開いたあとのレベルエディタのビューポート）にあり、描かれない。確認は、Slate 未初期化の `NoWindow` の直後に行う | タブを前に出す。`OpenTabById`（`EditorTabSpawn` が必要。開いているタブも、それを収めたエディタのタブごと前に出る）を使うか、ユーザーに頼む。`OpenTabById` は `TabId` と `OwnerTabId` の両方を取る。`OwnerTabId` は対象を収めたエディタのタブ（レベルエディタなら `LevelEditor`）で、有効な組み合わせは `ListSpawnableTabs` が一覧する。待っても変わらない。`CaptureEditorTabImage` と `CaptureGraphViewportImage` は、別のタブの後ろに回ったタブを自分で前に出す。前に出したあとでもこの拒否が返るときは、前に出しても描かれなかったということで、ユーザーにタブを前に出すよう頼む文面になる |
 | `WindowSizeMismatch` | `NotAllowed` | Slate が持つウィンドウの大きさが OS の報告する大きさと食い違い、撮る前に試みる同期でも直らなかったため、撮ると壊れた画像になる。全てのキャプチャのコマンドが、撮る前に両者を比べる。最小化されたウィンドウは比べない。確認は `Minimized` / `Hidden` の後、`NotRenderable` の前に行う | エディタのメインウィンドウなら、`SetEditorWindowState` で `Minimized` にしてから `Restored` に戻し（`EditorWindowStateControl` が必要）、もう一度キャプチャする。それでも直らなければ、ユーザーにウィンドウの大きさを手で変えてもらう。メインウィンドウ以外は、ユーザーに大きさを変えてもらう |
 
 - **`InBackgroundTab` だけは表の順と違う**: `Headless` と Slate 未初期化の `NoWindow` の後、ほかのウィンドウの確認より前に確認する。表の末尾近くにあるのは、後から足したため。`WindowSizeMismatch` は `Minimized` / `Hidden` の後、`NotRenderable` の前に確認する。
 - **`NoWindow` と `NotRenderable` は `PreconditionFailed`**: 土台がまだ無く、待てば直る。シナリオのステップに `RetryCount` があれば再試行される。
 - **それ以外の `Reason` は `NotAllowed`**: 既にあるウィンドウの状態がキャプチャを許さない。シナリオの `RetryCount` は `NotAllowed` を**再試行しない**。以前は最小化されたウィンドウに `ExecutionFailed` が返っていたため再試行の対象だったステップも、今は 1 回で失敗する。表のとおり、先に状態を変える。
-- **親のウィンドウが最小化または非表示の子ウィンドウは、対象にエディタの 3D ビューポートが含まれない限り撮れる。** スクリーンショットはグラフ・Slate ウィジェット・通常のタブやウィンドウを自力で描き直すため、親が描かれていなくても画像は現在の内容を映す。そのため、親の状態を理由には拒否しない。エディタの 3D ビューポートは例外で、フレームループでしか更新されず、親が最小化または非表示のあいだはそのループが回らない。3D ビューポートを含むタブやウィンドウ（レベルエディタのビューポート、Blueprint やメッシュのプレビューのビューポートなど）を撮ると古い画像が返るため、子自身が最小化されていなくても、親の状態（`Minimized` または `Hidden`）で拒否される。親のウィンドウを戻してから撮り直す。`CaptureViewportImageAnnotated` はレベルエディタのビューポートを撮るので、常にこちらの組に入る。対象のウィンドウ自身が最小化または非表示なら、どちらの組でも拒否される。
+- **親のウィンドウが最小化または非表示の子ウィンドウは、対象にエディタの 3D ビューポートが含まれない限り撮れる。** スクリーンショットはグラフ・Slate ウィジェット・通常のタブやウィンドウを自力で描き直すため、親が描かれていなくても画像は現在の内容を映す。そのため、親の状態を理由には拒否しない。エディタの 3D ビューポートは例外で、フレームループでしか更新されず、親が最小化または非表示のあいだはそのループが回らない。3D ビューポートを含むタブやウィンドウ（レベルエディタのビューポート、Blueprint やメッシュのプレビューのビューポートなど）を撮ると古い画像が返るため、子自身が最小化されていなくても、親の状態（`Minimized` または `Hidden`）で拒否される。親のウィンドウを戻してから撮り直す。`CaptureViewportImageAnnotated` はレベルエディタのビューポートを撮るので、常にこちらの組に入る。対象のウィンドウ自身が最小化または非表示なら、どちらの組でも拒否される。もう 1 つ例外がある。`CaptureEditorTabImage` と `CaptureGraphViewportImage` の対象が、別のタブの後ろにあるタブで、それを収めたウィンドウの親（祖先）が最小化されているときは、3D ビューポートを含まなくても、前に出すとそのウィンドウが復元されるため、セッションが `EditorWindowStateControl` を持たなければ `Minimized` で拒否される（タブは切り替えない）。前にあるタブは、これまでどおり親の状態を理由に拒否されない。
 - モーダルが開いている間は、モーダル・その子・ツールチップ・通知だけが撮れる。3D ビューポートを含むかどうかにかかわらずこれは変わらず、親が描かれていても、モーダルの外の対象は通常は拒否される。
 - 撮れる状態のはずが撮影に失敗した場合（エンジンが画像を返さない、画像が空、PNG への変換に失敗）は、`Reason` なしの `ExecutionFailed` で、文がどの段階の失敗かを言う。
 
@@ -1014,7 +1149,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 **ゲームビューポートのコマンドも同じように断る。** `CaptureViewportImage`（`UAIP.Runtime.Observation`）は、撮る前にゲームビューポートが描かれる状態かを確かめる。描かれない状態（ビューポートを持つウィンドウが最小化・非表示、モーダルが開いている、など）なら、撮らずに拒否する。`Reason`・エラーコード・`Result.Reason` は上の表と同じで、エラー文が直し方を言う。最小化されたウィンドウがエディタのメインウィンドウ（そこに収まった Play In Editor のウィンドウ）なら `SetEditorWindowState` の案内、別ウィンドウの PIE やスタンドアロンのゲームなら、そのウィンドウを戻してもらう案内になる。撮れる状態のはずが撮影に失敗した場合は、従来どおり `Reason` なしの `ExecutionFailed`。別ウィンドウのゲームビューポートは、その親のウィンドウが最小化または非表示でも撮れる（ゲームが描き続けるため）。ただし、ビューポートを持つウィンドウ自身は描かれている必要がある。
 
 - **`CheckpointCapture` は拒否をそのまま引き継ぐ。** 最初に `CaptureViewportImage` で撮るため、それが拒否されると、チェックポイントも同じ `NotAllowed` または `PreconditionFailed` で拒否し、`Reason` を自分の `Result.Reason` にコピーする。エラー文は `CheckpointCapture: CaptureViewportImage failed: ` に `CaptureViewportImage` の文が続く形。組み合わせている 2 つのコマンドのそれ以外の失敗は `ExecutionFailed` のまま。
-- **ゲームビューポートの UI 操作は、ホストウィンドウの状態で拒否される。** `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText` は、何かを送る前にゲームを載せているウィンドウを確かめ、`Reason: HostWindowUnavailable` で拒否する。`NoWindow`（ゲームビューポートのウィンドウがまだ無い）は `PreconditionFailed`（`The game viewport has no window yet. Retry after the game window has been created.`）、`Hidden` と `Minimized` は `NotAllowed`（`The window that hosts the game is not visible, so nothing in it is laid out.` / `The window that hosts the game is minimized, so nothing in it is laid out.`）。最小化は `PreconditionFailed` ではなく `NotAllowed` なので、シナリオの `RetryCount` は再試行しない。先にウィンドウを戻す。
+- **ゲームビューポートの UI 操作は、ホストウィンドウの状態で拒否される。** `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText` は、何かを送る前にゲームを載せているウィンドウを確かめ、`Reason: HostWindowUnavailable` で拒否する。`NoWindow`（ゲームビューポートのウィンドウがまだ無い）は `PreconditionFailed`（`The game viewport has no window yet. Retry after the game window has been created.`）、ゲームビューポートが別のタブの後ろにあるタブの中にあるときも `PreconditionFailed` だが、文は「待っても変わらない」ことと、タブを前に出す方法（`EditorTabSpawn` が要る `OpenTabById` か、ユーザーの操作）を述べる、`Hidden` と `Minimized` は `NotAllowed`（`The window that hosts the game is not visible, so nothing in it is laid out.` / `The window that hosts the game is minimized, so nothing in it is laid out.`）。最小化は `PreconditionFailed` ではなく `NotAllowed` なので、シナリオの `RetryCount` は再試行しない。先にウィンドウを戻す。
 
 ---
 
@@ -1031,14 +1166,16 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | `GetAutomationTestStatus` | Automation Test マネージャの現在状態を返す（既定はインライン） |
 | `StopAutomationTests` | 実行中の Automation Test バッチのキャンセルを要求 |
 | `RunEditorPythonScript` 🧩 | インライン Python スクリプトまたは `.py` ファイルを実行（`PythonScriptPlugin` 必須） |
-| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行 |
+| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行。`EditorExecution` と `EditorExecutionUtilityBlueprintExecute` が必要。後者は DefaultDenied で、付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照） |
 | `RunNamedEditorCommand` | `GUnrealEd->Exec` 経由で名前付き Editor コンソールコマンドを実行 |
 
-> **`RunEditorPythonScript` は、長引いたスクリプトを打ち切れます。** 省略可能な `AbortAfterSeconds` は `0`〜`1800` の整数です。`0` は打ち切らない意味で、省略するか `null` を渡すと ini の既定（`[UAIP.Python] DefaultAbortAfterSeconds`、これ自体の既定は `0`。[設定](config.md#uaippython--runeditorpythonscript-の既定の打ち切り期限) を参照）が使われます。期限が過ぎると、ゲームスレッド上でスクリプトの中に例外が送られ、スクリプトが止まるまで 1 秒ごとに送り直されます。
+> **`RunEditorPythonScript` は、長引いたスクリプトを打ち切れます。** 省略可能な `AbortAfterSeconds` は `0`〜`1800` の整数です。`0` は打ち切らない意味で、省略するか `null` を渡すと ini の既定（`[UAIP.Python] DefaultAbortAfterSeconds`、これ自体の既定は `0`。[設定](config.md#uaippython--runeditorpythonscript-の既定の打ち切り期限) を参照）が使われます。期限が過ぎると、ゲームスレッド上でスクリプトの中に例外が送られ、スクリプトが止まるまで 1 秒ごとに送り直されます。UE 5.9 では `AbortAfterSeconds` を使えません。[UE 5.9 での違い](#ue-59-での違い) を参照。
 >
 > **これは best effort です。** 例外が届くのは Python のバイトコードの合間だけなので、ネイティブ呼び出し（`time.sleep` や長いエンジン呼び出しなど）の途中にいるスクリプトは、その呼び出しが戻った時点で初めて止まります。打ち切り前に行われた編集は**残ります**。例外を握りつぶすスクリプトは止まらず（1 秒ごとに送り直されます）、繰り返し送られる例外がスクリプト自身の後始末を中断することもあります。期限後は、同じスレッドで動く他の Python に例外が届くこともあります。スクリプトが起動したスレッドは止まりません。打ち切りは Python 3.11 のビルドでだけ使え、他の版では打ち切りを求めた呼び出しが `AbilityUnavailable` で拒否されます。
 >
 > **打ち切られた呼び出し**は `Timeout` を返し、`Data.Aborted: true`・`Data.NotExecuted: false`（スクリプトは部分的に実行済み。再実行の前にエディタの状態を確認してください）が付きます。`Data` には `AbortAfterSeconds`、`AbortSource`（`Argument` または `Config`）、`DeadlineExceeded`、`Aborted`、`AbortSignalsSent`、`ElapsedSeconds` が載り、該当する場合に限り `NotExecuted`、`AbortDrainFailed`、`AbortInjectionFailed` も載ります。引数で `0` を明示した場合は `AbortAfterSeconds` と `AbortSource` の 2 キーだけ、ini 由来の `0` では `Data` は付きません。
+>
+> **スクリプトからマテリアルの親を書く場合。** スクリプトは、マテリアルインスタンス・マテリアル関数インスタンスの親や、関数呼び出しのノードの関数を、`SetAssetProperty` なら断られる値に書けてしまいます。`set_editor_property` は戻され（値は元に戻り、理由はエディタのログに出て `LogOutput` には載りません）、`unreal.MaterialEditingLibrary.set_material_instance_parent` は `RuntimeError` になります。Python の属性代入と `notify_mode=NEVER` は防げません。詳しくは[マテリアルインスタンス・マテリアル関数インスタンスの `Parent` の書き込み](#material-parent-refusals)を参照してください。
 >
 > **拒否:** ゲームスレッド上の別の Python 実行の中から呼ぶと `NotAllowed`、Python の初期化前または終了処理中は `PreconditionFailed` になります。
 >
@@ -1097,7 +1234,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | 🆓 `CancelDialog` | アクティブなモーダルダイアログをキャンセルする。Cancel、No、Close、Abort をこの順に探して押すか、`ButtonLabel` で指定したボタンを押す（その名前のボタンが無いときは、この順で探す）。窓が閉じたことを確かめてから成功を返す。`ExpectedDialogId` を受け取り、`BlockedCommand` を返す。[書き込みが開いたモーダルダイアログ](#書き込みが開いたモーダルダイアログ)を参照 |
 | 🆓 `GetActiveDialog` | いま開いているモーダルダイアログの内容（`Title`・`Body`・`Buttons`）と、呼び出したセッションが答えられるか、そのセッション自身の書き込みがダイアログで止まった状態と最終結果を読む。読み取り専用（`EditorUIAutomation` が必要）で、ダイアログが開いている間も実行できる数少ないコマンドの 1 つ。[書き込みが開いたモーダルダイアログ](#書き込みが開いたモーダルダイアログ)を参照 |
 | 🆓 `InvokeContextMenuAction` | 指定対象を右クリックしてコンテキストメニューから項目を実行 |
-| 🆓 `HoverWidget` | ウィジェットに OnMouseEnter をシミュレート |
+| 🆓 `HoverWidget` | ウィジェットに OnMouseEnter をシミュレート。マウスの使用中は `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否（表の下の注記を参照） |
 | 🆓 `PressKey` | 修飾キー対応のキー入力をシミュレート（危険ショートカットブラックリスト付き）。メニューを閉じるには `DismissMenus` を使う（Escape は受け取ったウィジェットが消費しうる） |
 | 🆓 `WaitForWidget` | `SnapshotUI` の `WidgetRef` で識別したウィジェットが期待状態になるまでポーリング |
 | 🆓 `FillForm` | フォームウィジェットへの一括入力を逐次 state machine で実行 欄の種類は `textbox` / `checkbox` / `combobox` です。パスワード欄は `AllowPasswordFieldWrite=True` でなければ断られます。パスワード欄かを調べるのは、種類が `checkbox` と `combobox` 以外のすべての欄（種類の指定が無い欄・知らない種類の欄を含む）です。書く直前の確認で断るときも、受け付けのときと同じ文言（`Target widget is a password field; write not allowed by SafetyPolicy.`）です。 |
@@ -1105,6 +1242,12 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | 🆓 `DismissMenus` | 開いているメニューやポップアップ（すべて、または指定したウィジェットを含むメニューとそのサブメニュー）を閉じ、消えるまで待つ |
 | 🆓 `OpenPasswordTestWindow` | パスワード用 `SEditableTextBox` を持つ小さな単独のテストウィンドウを開く（`InputText` やパスワードフィールドのポリシーが、パスワード欄をどう扱うかを確かめるためのターゲット）。アセット・設定・保存済みの状態は何も変更しない。窓を開くだけなので、製品版だけでなくデモ版にも含まれる |
 
+> **操作のコマンドの Capability。** `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、ブリッジ版の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm`（合わせて 15 のコマンド）は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` を要ります。`EditorUIAutomationExecute` は DefaultDenied で、付与すると任意の処理の実行を許すことと同じです（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、呼び出しは `CapabilityNotAvailable` で拒否されます（明示的に禁止しているときは `PolicyViolation`）。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`（独自の `EditorKeyboardInput` を要る）、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません。付与するには、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足します。
+>
+> **ブリッジ版 `InputText` の `Submit`。** `Toolset.Editor.SlateInspector.InputText` の `Submit: true` は入力の後に Enter を押すので、`PressKey` と同じく `EditorKeyboardInput` と `AllowKeyboardInput=True` も要ります（`AllowKeyboardInput` はエディタの起動時に読まれます）。拒否されるのは `Submit: true` の呼び出しだけで、何も入力される前に断ります。`EditorKeyboardInput` を明示的に禁止しているときと `AllowKeyboardInput` が `False` のときは `PolicyViolation`、セッションが Capability を持たないとき（付与していないか、ロールで外れている）は `CapabilityNotAvailable` で、`Result.MissingCapabilities` に名前が載ります。`Submit` を省けば、文字だけを入力できます。`Submit` が真偽値でないときは `InvalidParams` で拒否されます。条件が複数欠けているときは、拒否は 1 つずつ、次の順に返ります: すべての呼び出しに要る UI の操作の Capability（`EditorUIAutomation` と `EditorUIAutomationExecute`）→ `EditorKeyboardInput` → `AllowKeyboardInput`。1 つを直すと次の拒否が見えることがあります。
+>
+> **マウスの使用中。** `HoverWidget`（ネイティブとブリッジの両方）と `SelectAnimNotify` は、マシンの前の人がマウスを使っている間（ボタンが押されている、スライダー・ビューポート・実行中のゲームなどがマウスを捕まえている、ドラッグ中）、`TooManyRequests` と `Result.Reason: OperationInProgress` で拒否され、何も送られません。操作が終わってから、同じ要求を送り直してください。誰もマウスを触っていないのに拒否が続くときは、ボタンを離したことが届いていません。直前に使ったボタン（左とは限りません）をエディタの上で押して離してから、要求を送り直してください。ドラッグ中は、ネイティブの `HoverWidget` はこれまでどおり `PolicyViolation`（`DragInProgress`）を返します。ブリッジ版は `TooManyRequests` を返します。
+>
 > **Note**: ウィジェットを対象にするコマンドは、ウィジェットパスではなく `SnapshotUI` が返す `WidgetRef` を受け取ります。先に `SnapshotUI` を呼び、対象ウィジェットの `WidgetRef` を渡してください。
 >
 > **`OpenPasswordTestWindow` — 成功時の `Result`。** 開いたウィンドウのタイトル `WindowTitle`（`Password Test Window`）を返します。`SnapshotUI` の `WindowTitle` 引数と同じ綴りなので、後続のコマンドでそのウィンドウを指定できます。
@@ -1123,6 +1266,8 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 > 挙動が変わるのは 1 点です。`ClickWidget`・`AcceptDialog`・`CancelDialog` で、押した操作そのものでモーダルが開いた場合、以前は離す操作がモーダルを閉じた後（応答を返した後）に届いていました。これからは離す操作を送らず、応答は押下を送ったこととして `ModalOpened` と `PartialDelivery: DownOnly` を添えて返ります（ゲームビューポートの UI のクリックと同じです）。
 
 ### 書き込みが開いたモーダルダイアログ
+
+**ダイアログに答えるには付与が要ります。** `AcceptDialog` と `CancelDialog` は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）を要るので、`StarvedTickAllowList` に載せるだけでは足りなくなりました。付与が無いと、`CanAnswer` はどのセッションでも `false` になり、エディタは起動時に、そのコマンドの名前を挙げた警告をログに出します。書き込みが開いたダイアログは、人が答えるまで待ちます（`HandleDialogsOpenedByWrites` が `true` のときは、Material の Apply と `Undo` / `Redo` の確認は、表示されずに中止されます）。付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照）。ダイアログを人に任せるなら、2 つのコマンドを `StarvedTickAllowList` から外してください。
 
 この節は `[UAIP.ModalDialog] HandleDialogsOpenedByWrites` が `true` のときの扱いです（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。**既定は `false` で、1.2.0 の扱いのままです。** どの経路でも、ダイアログは表示されたままになり、呼び出し側は書き込みの最終結果を待ちます。`ModalDialogPending` は返らず、他のセッションの要求はダイアログが閉じるまで待ってから実行されます（`HealthCheck`、`GetActiveDialog`、`ShutdownEditor`、ダイアログに答えるコマンドは、開いている間も応答します）。ダイアログに答えるのは、人か、`EditorDialogCrossSessionAnswer` を持つ別のセッションです（[Safety & Capabilities](safety.md#別のセッションのモーダルダイアログへの回答)を参照）。例外は、Material のコマンドの途中で Material エディタの Apply が出す確認です。1.2.0 では出なかったので、既定では表示せずに中止を選んだ扱いにし、コマンドは `ApplyDeferredReason: ApplyCanceled` を付けて成功します（下の **答えられない確認** を参照）。以下は、断りがない限り、設定が `true` のときだけの説明です。**実行のタイミングは設定に依りません。** HTTP と MCP では、設定がどちらの値でも Editor の書き込みをフレームの終わりで実行します（下の「実行のタイミングが変わります」を参照）。
 
@@ -1216,7 +1361,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 > - **モーダルダイアログの中から。** モーダルダイアログが開いている間、`StarvedTickAllowList` に無いコマンドはその場で `NotAllowed`（メッセージは `[StarvedTick]` で始まります）で断られ、何も閉じません。ダイアログが閉じてから送り直してください。コマンドポンプを有効にしている場合（`uaip.Command.PumpedExecution=1`）だけは、断られずにキューで待ち、ダイアログが閉じてから実行されます。その間に呼び出し側の Transport がタイムアウトすることがあります。モーダルの中から開いたピッカーを閉じるには、`StarvedTickAllowList` に `UAIP.Editor.UIAutomation.DismissMenus` を足して、エディタを再起動します（このリストは起動時に 1 回だけ読まれます。コマンドポンプの有効化は不要です）。閉じるのはピッカーだけで、モーダルダイアログは開いたまま残ります。[`[UAIP.CommandPump]`](config.md#uaipcommandpump--モーダル表示中のコマンド実行既定で無効) を参照してください。
 > - `PressKey` で Escape を送ることはできますが、キーを受け取ったウィジェット（メニューの検索欄など）が消費すると、メニューは閉じません。メニューを閉じるには `DismissMenus` を使ってください。
 >
-> **操作が拒否された理由の確認。** `ClickWidget`・`HoverWidget`・`PressKey` は、ドラッグ中（`DragInProgress`）、モーダルが開いていて対象がその外にあるとき（`ModalActive`）、メニューが開いていて対象がその外にあるとき（`ForeignMenuActive`）に、`PolicyViolation` で拒否されます。`ErrorMessage` はその理由です。応答の `Result` と保存される報告の両方に `GuardDiagnostics` オブジェクトが付くので、artifact を開かなくても原因が分かります。
+> **操作が拒否された理由の確認。** `ClickWidget`・`HoverWidget`・`PressKey` は、ドラッグ中（`DragInProgress`）、モーダルが開いていて対象がその外にあるとき（`ModalActive`）、メニューが開いていて対象がその外にあるとき（`ForeignMenuActive`）に、`PolicyViolation` で拒否されます。`ErrorMessage` はその理由です。マウスの使用中は、`HoverWidget`（両方の版）と `SelectAnimNotify` が、代わりに `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否されます（上の注記を参照）。応答の `Result` と保存される報告の両方に `GuardDiagnostics` オブジェクトが付くので、artifact を開かなくても原因が分かります。
 >
 > | 欄 | 内容 |
 > |---|---|
@@ -1244,9 +1389,9 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | `Toolset.Editor.SlateInspector.ObserveWidget` | ⚠️ **呼び出せません** — 委譲先が存在しない。下の注記を参照 |
 | `Toolset.Editor.SlateInspector.UnobserveWidget` | ⚠️ **呼び出せません** — 委譲先が存在しない。下の注記を参照 |
 | `Toolset.Editor.SlateInspector.ListObservers` | 現在有効なウィジェット observer を列挙 |
-| `Toolset.Editor.SlateInspector.ClickWidget` | 指定 ref のウィジェットへのマウスクリックをシミュレート |
-| `Toolset.Editor.SlateInspector.HoverWidget` | 指定 ref のウィジェット上へカーソルを移動 |
-| `Toolset.Editor.SlateInspector.InputText` | 指定 ref のウィジェットにテキストを入力 `AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 |
+| `Toolset.Editor.SlateInspector.ClickWidget` | 指定 ref のウィジェットへのマウスクリックをシミュレート。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
+| `Toolset.Editor.SlateInspector.HoverWidget` | 指定 ref のウィジェット上へカーソルを移動。マウスの使用中は、カーソルを動かす前に `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否 |
+| `Toolset.Editor.SlateInspector.InputText` | 指定 ref のウィジェットにテキストを入力します。`AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 `Submit: true` は Enter を押すので、`EditorKeyboardInput` と `AllowKeyboardInput=True` も要ります。無いときに拒否されるのはその呼び出しだけです（上の注記を参照）。`Submit` を省けば文字だけを入力できます。 |
 | `Toolset.Editor.SlateInspector.PressKey` | キー入力を送信（`Ctrl+S` のような修飾キープレフィックス対応）。メニューを閉じるには `DismissMenus` を使う（Escape は受け取ったウィジェットが消費しうる） |
 | `Toolset.Editor.SlateInspector.SetComboSelection` | コンボボックスウィジェットの項目を選択 |
 | `Toolset.Editor.SlateInspector.FillForm` | 複数のフォームフィールドを 1 回の呼び出しで入力 `AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 1 欄でも断られればフォーム全体を断ります。チェックされるのは、種類が `checkbox` と `combobox` 以外のすべての欄（種類の指定が無い欄・知らない種類の欄を含む）です。受け付ける種類は `textbox` / `checkbox` / `combobox` です。⚠️ 以前のスキーマの説明は `text` / `combo` でしたが、`combo` で送った欄は知らない種類として扱われ、チェックされます（`AllowPasswordFieldWrite=False` の間はフォーム全体が断られます）。 |
@@ -1268,11 +1413,11 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | コマンド | 説明 |
 |---|---|
 | `OpenAsset` | 指定アセットをエディタで開く。エディタ状態の成果物は、フォーカス中のエディタのアセットを `ActiveAssetPath` として返す。⚠️ **非推奨のフィールド:** 同じ成果物の `ActiveTabId` もそのアセットのパスを持つ（`DumpEditorState` が同じ名前で返す Slate レイアウト識別子ではない）。2.0.0 でレイアウト識別子に切り替わるため、`ActiveAssetPath` を読むこと。成果物の `DeprecatedFields` 配列が同じことを機械可読な形で示す。エディタを `-uaip-active-tab-id-as-layout-id` 付きで起動すると、切り替え後の意味を先行して試せる（1.x の間だけ提供し、2.0.0 で削除）。UE 5.8 未満の、描画しないエディタでは、アセットエディタをメインウィンドウの中に開き、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、`Result.Skipped` を付けて成功することもある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
-| `CloseAsset` | 指定アセットの全エディタを閉じる。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
+| `CloseAsset` | 指定アセットの全エディタを閉じる。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 ⚠️ アセットエディタが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed` と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断る。これまでは閉じていないのに成功と答えていた。閉じたエディタは閉じたままになる（下の `Result` を参照）。変更を適用するか破棄してから（Blueprint なら実行を続けてから）、もう一度呼ぶ |
 | `SaveAsset` | 名指ししたアセットだけをディスクへ書き込む（`AssetMutate` 必要）。確認ダイアログを出さないため非対話でも完結する。World Partition のマップでは、そのマップの未保存の外部アクターのパッケージも一緒に書き込み、それらが未保存だったことを `Result.Warnings` で伝える |
 | 🆓 `ListDirtyPackages` | 未保存の変更を持つパッケージを列挙する（保存前の事前確認用） |
 | 🆓 `SearchAssets` | パス・クラス・タグでアセットを検索 |
-| `CreateAsset` | 指定クラスの新規アセットを作成。`AssetPath` に既にアセットがある場合（保存済みかどうか・クラスを問わない）は `InvalidParams` で断り、何も作らず既存のアセットにも触れず、上書き確認ダイアログも出ません。先に削除するか別のパスを指定してください。レジストリが既存アセットを把握している場合は、応答の `Result` にそのクラスが `ExistingClassName` として入ります。Factory が `ClassName` と違うクラスのアセットを作った場合、またはアセット種別ごとの後処理に失敗した場合は、作成したアセットを破棄してからエラーを返します。破棄できなかったときはエラーにその旨が書かれ、`Result.RemainingAssetPath` が残っている場所を示します。要求した種類を無視して常に普通の Blueprint を作る汎用の Blueprint Factory は、特定の種類の Blueprint では候補から外れます（`/Script/Engine.Blueprint` 自体では今までどおり使えます）。`/Script/Engine.Blueprint` を指定した次の 2 つの要求は、何も作る前に `InvalidParams` で断ります。汎用の Factory は、そのままだと別の種類のアセットを、その種類に必要な検査を通さずに作ってしまうためです。エンジンが専用の Blueprint の種類を対応付けている `FactoryParams.ParentClass`（Animation Instance の派生は Animation Blueprint、User Widget の派生は Widget Blueprint など）には、代わりに使うクラスをメッセージと `Result.RequiredClassName` で返します（例: `/Script/Engine.AnimBlueprint`。そのクラスの Factory と受け取る `FactoryParams` は `ListFactoriesForClass` で調べられます）。`UControlRig` の派生を `ParentClass` に渡した場合は、使うべき Control Rig のクラスを挙げるメッセージで断ります（`Result.RequiredClassName` は付きません）。Actor など専用の種類が要らない親と、`ParentClass` の省略は、今までどおり作れます。Control Rig については [Control Rig アセットの形式](#control-rig-アセットの形式) を参照 |
+| `CreateAsset` | 指定クラスの新規アセットを作成。`AssetPath` に既にアセットがある場合（保存済みかどうか・クラスを問わない）は `InvalidParams` で断り、何も作らず既存のアセットにも触れず、上書き確認ダイアログも出ません。先に削除するか別のパスを指定してください。レジストリが既存アセットを把握している場合は、応答の `Result` にそのクラスが `ExistingClassName` として入ります。Factory が `ClassName` と違うクラスのアセットを作った場合、またはアセット種別ごとの後処理に失敗した場合は、作成したアセットを破棄してからエラーを返します。破棄できなかったときはエラーにその旨が書かれ、`Result.RemainingAssetPath` が残っている場所を示します。要求した種類を無視して常に普通の Blueprint を作る汎用の Blueprint Factory は、特定の種類の Blueprint では候補から外れます（`/Script/Engine.Blueprint` 自体では今までどおり使えます）。`/Script/Engine.Blueprint` を指定した次の 2 つの要求は、何も作る前に `InvalidParams` で断ります。汎用の Factory は、そのままだと別の種類のアセットを、その種類に必要な検査を通さずに作ってしまうためです。エンジンが専用の Blueprint の種類を対応付けている `FactoryParams.ParentClass`（Animation Instance の派生は Animation Blueprint、User Widget の派生は Widget Blueprint など）には、代わりに使うクラスをメッセージと `Result.RequiredClassName` で返します（例: `/Script/Engine.AnimBlueprint`。そのクラスの Factory と受け取る `FactoryParams` は `ListFactoriesForClass` で調べられます）。`UControlRig` の派生を `ParentClass` に渡した場合は、使うべき Control Rig のクラスを挙げるメッセージで断ります（`Result.RequiredClassName` は付きません）。Actor など専用の種類が要らない親と、`ParentClass` の省略は、今までどおり作れます。Control Rig については [Control Rig アセットの形式](#control-rig-アセットの形式) を参照。親を指定した MaterialInstanceConstant の作成で、親の鎖が循環している（または読み込み済みの別のマテリアルインスタンスに循環がある）場合は、`Result.Reason` なしの `InvalidParams` で断り、何も残しません — [マテリアルインスタンスの `Parent` の書き込み](#material-parent-refusals) を参照 |
 | 🆓 `ListCreatableAssetClasses` | `CreateAsset` が作成可能な全 UClass をFactory数・デフォルトFactory付きで返す（重い呼び出し） |
 | 🆓 `ListFactoriesForClass` | 指定 `ClassName` に対応する Factory 候補と各 `FactoryParams` スキーマを返す。汎用の Blueprint Factory は、特定の種類の Blueprint では一覧に出なくなりました（`CreateAsset` を参照） |
 | `DuplicateAsset` | 既存アセットを複製 |
@@ -1332,7 +1477,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 >
 > **`ApplyValidationFix` との関係**: バリデータが提供する修正が `FAutoSavingFixer` で包まれていても、UAIP 経由の適用では**ディスクへ書き込まれない**。エンジンの自動保存が人間の確認を求めるモーダルダイアログ経由であり、応答する人がいない非対話実行では成立しないため。この場合 `ApplyValidationFix` は `Applied: true` と `AssetSaved: false` を返すので、**`AssetSaved` が `false` なら `SaveAsset` で明示的に保存する**こと。
 >
-> **`CloseAsset` — 成功時の `Result`。** `AssetPath`（要求の `AssetPath`）と `ClosedEditorCount`（整数）を返します。`ClosedEditorCount` は、閉じる前に開いていたそのアセットのエディタの数です。`0` は、そのアセットのエディタが開いていなかった（何も閉じていない）ことを表し、このときも成功です。
+> **`CloseAsset` — 成功時の `Result`。** `AssetPath`（要求の `AssetPath`）と `ClosedEditorCount`（整数）を返します。`ClosedEditorCount` は、実際に閉じたエディタの数です。⚠️ これまでは呼び出しの前に開いていたそのアセットのエディタの数でした。すべて閉じたときの値は今までと同じです。`0` は、そのアセットのエディタが開いていなかった（何も閉じていない）ことを表し、このときも成功です。エディタが閉じるのを断ったときは `NotAllowed` で断り、`Result` に `Reason`（`AssetEditorRefusedToClose`）・`AssetEditorsStillOpen`（エディタが開いたままのアセットと、その中のオブジェクトのパス）・`ClosedEditorCount`（断られる前に閉じたエディタの数）が載ります。
 
 > **Note — `FactoryParams` で名指しするクラス自体が Capability を要求することがあります。** 一部のドメインは、ここで名指しされたクラスを、そのドメインの編集コマンドと同じポリシーで審査します — 現時点では StateTree の `FactoryParams.SchemaClass` と ControlRig の `FactoryParams.ParentClass` が該当します。Blueprint 自身の `FactoryParams.ParentClass`（省略可能、既定は `AActor`）と Anim Blueprint の `FactoryParams.TargetSkeleton`（必須）は**この対象ではなく**、`AssetCreate` 以外の Capability を要求しません。どちらもオンデマンドには読み込まれなくなりました。すでにメモリ上にないクラスは、呼び出し側がその名前を指定できるかを判定するためだけに読み込まれることなく、未解決として拒否されます。名指しされたクラスが要求する Capability をセッションが持っていない場合、`CreateAsset` は **`CapabilityNotAvailable`** を返し、不足している Capability 名はメッセージ本文に入ります — 他の経路と同じ扱いです。詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。
 
@@ -1419,9 +1564,9 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 |---|---|
 | `Toolset.Editor.Toolset.Level.GetSelectedActors` | Level Editor ビューポートで現在選択中のアクターを返す |
 | `Toolset.Editor.Toolset.Level.SelectActors` | Level Editor で指定アクターを選択（`EditorActorEdit` 必要） |
-| `Toolset.Editor.Toolset.Level.GetCameraTransform` | アクティブビューポートのカメラトランスフォームを取得 |
+| `Toolset.Editor.Toolset.Level.GetCameraTransform` | アクティブビューポートのカメラトランスフォームを取得。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.Editor.Toolset.Level.SetCameraTransform` | アクティブビューポートのカメラトランスフォームを設定（`EditorViewportControl` 必要） |
-| `Toolset.Editor.Toolset.Level.FocusOnActors` | 指定アクターにビューポートをフォーカス（`EditorViewportControl` 必要） |
+| `Toolset.Editor.Toolset.Level.FocusOnActors` | 指定アクターにビューポートをフォーカス（UE 5.8 以前は `EditorInspect`、UE 5.9 では `EditorViewportControl` が必要）。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.Editor.Toolset.Level.GetVisibleActors` | アクティブビューポートに表示されているアクターの一覧 |
 | `Toolset.Editor.Toolset.Level.WorldPosToScreenCoords` | ワールド位置をスクリーン空間に投影 |
 | `Toolset.Editor.Toolset.Level.ScreenCoordsToWorld` | スクリーン座標をワールド空間に投影（`EditorInspect` 必要） |
@@ -1442,8 +1587,8 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 | `SetAssetProperty` | アセットのプロパティを設定し `MarkPackageDirty` を呼ぶ `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。対象が Blueprint アセットのときの後処理と「コンパイルしていない」警告は、書く前に行った比較で決まるので、`Changed: false` でも出ることがあります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `PropertyPath` は `Instanced` プロパティが持つオブジェクトの中まで続けられます（例: `SensesConfig[0].SightRadius`）。[Instanced サブオブジェクトへのプロパティパス](#instanced-subobject-paths)を参照してください。  書き込み先が、専用のコマンドが書き込む Blueprint の中のオブジェクトのときは、`InvalidParams` と `Result.Reason: BlueprintSubobjectHasDedicatedCommands` で断ります。`Result.SuggestedCommand` に使う専用のコマンドが入り（複数あるときはカンマ区切り）、書き込みは起きません。 |
 | 🆓 `GetBlueprintDefault` | Blueprint CDO のプロパティ値を取得 `IncludeSecretValues` を取る。PIE や Simulate の間も読める |
 | `SetBlueprintDefault` | Blueprint CDO のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る（以前は `ExecutionFailed`）。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| 🆓 `GetProjectSetting` | `UDeveloperSettings` CDO のプロパティ値を取得 `IncludeSecretValues` を取る |
-| `SetProjectSetting` | `UDeveloperSettings` CDO のプロパティを設定し `SaveConfig()` を呼ぶ。`DisableSave` が有効なときは `PolicyViolation` で拒否します（以前は `ExecutionFailed` と "Save operations are disabled by safety policy." でした）。`IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 書く前の値は常に伏せられます。印は `***` と `IsMasked: true` になりました（以前は `***REDACTED***`）。`IsMasked` が指すのは `PreviousValue` だけです。`NewValue` は書いた後に読み直した平文の値です（秘密の設定のときだけ `***`）— [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| 🆓 `GetProjectSetting` | `UDeveloperSettings` CDO のプロパティ値を取得 `IncludeSecretValues` を取る。`WriteRequirements` に `SetProjectSetting` の拒否と追加の Capability も示す — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `SetProjectSetting` | `UDeveloperSettings` CDO のプロパティを設定し `SaveConfig()` を呼ぶ。エンジンがその節をファイルに書かず、ファイルに同じキーも無いときは `ExecutionFailed` で失敗し、値はメモリ上で変わったままになる（`Result.MemoryValueKept: true`）。`DisableSave` が有効なときは `PolicyViolation` で拒否します（以前は `ExecutionFailed` と "Save operations are disabled by safety policy." でした）。`IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 書く前の値は常に伏せられます。印は `***` と `IsMasked: true` になりました（以前は `***REDACTED***`）。`IsMasked` が指すのは `PreviousValue` だけです。`NewValue` は書いた後に読み直した平文の値です（秘密の設定のときだけ `***`）— [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | 🆓 `GetDataTableRow` | DataTable 行のプロパティ値を取得 `IncludeSecretValues` を取る |
 | `SetDataTableRow` | DataTable 行のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 
@@ -1477,6 +1622,34 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 - アニメーション BP の `TargetSkeleton` を書くと、警告がもう 1 つ加わります: `TargetSkeleton was changed without updating the animations this Animation Blueprint references; they can break until they are retargeted or replaced.` 別の資産への参照なので、`PropertyReferenceEdit` も要ります。`bEnableLinkedAnimLayerInstanceSharing` には `PropertyDefaultsOnlyEdit` も要ります。
 - 専用のコマンドがある設定は、今までと同じ `ErrorCode` で断ります。メッセージの末尾に使うべきコマンドが付くようになりました（例: Widget Blueprint の `Bindings` では `Use UAIP.Editor.UMG.AddPropertyBinding, UAIP.Editor.UMG.RemovePropertyBinding instead.`）。断りの文が秘密の値用の汎用の文になる場合や、範囲外の添字など先の検査で止まる場合も同じです。`ReparentWidgetBlueprint` を案内するのは Widget Blueprint だけで、通常の Blueprint には案内しません。編集できず専用のコマンドも無い設定（`ImportedNamespaces` など）は、今までと同じ文で断ります。
 - **⚠️ 親クラスが非推奨のとき、`bDeprecate` は外せません。** `true` の書き込みは、親クラスが既に強いている値なので通ります。`false` の書き込みは `NotAllowed` で断られ、何も変わりません: `The parent class is deprecated, so this Blueprint stays deprecated and bDeprecate cannot be changed. Remove the deprecation from the parent class instead.` boolean として読めない値は、ほかの boolean のプロパティと同じく `InvalidParams` で断られます。書いても次のコンパイルで書き戻され、エディタの UI でも変えられないため、この断りを解く Capability はありません。
+
+<a id="material-parent-refusals"></a>
+### マテリアルインスタンス・マテリアル関数インスタンスの `Parent` の書き込み
+
+`SetAssetProperty` は、エディタを止める・落とす値や、エンジンが受け付けない値を `Parent` に書こうとすると、何も書く前に `InvalidParams` で断ります。親は変わらず、パッケージも変更ありになりません。`Result.Reason` は次の 5 値のどれかです。
+
+| Reason | 対象 | 意味 |
+|---|---|---|
+| `ParentIsSelf` | マテリアルインスタンス、マテリアル関数インスタンス、関数呼び出しのノード、マテリアルレイヤーのノード | 新しい親が書き込み先のアセット自身（ノードでは、ノードに書く関数がそのノードを含むマテリアル関数自身）。今の親が既に自分自身のアセットへの書き戻しも断ります |
+| `ParentIsDescendant` | マテリアルインスタンス、マテリアル関数インスタンス、関数呼び出しのノード、マテリアルレイヤーのノード | 新しい親から親をたどると、書き込み先のアセットに着く。マテリアル関数インスタンスでは、新しい親のグラフの関数呼び出しをたどって着く場合も含みます。関数呼び出しのノード（`MaterialFunction`）とマテリアルレイヤーのノード（`DefaultLayers`。レイヤーとブレンド）では、ノードに書く関数が、関数呼び出しとレイヤーをたどると、そのノードを含むマテリアル関数に依存する場合です |
+| `ParentChainCyclic` | マテリアルインスタンス、マテリアル関数インスタンス、関数呼び出しのノード、マテリアルレイヤーのノード | 新しい親の鎖（マテリアル関数インスタンスとノードでは依存）が、書き込み先に着く前に循環している、64 段より深い、または途中の参照が解決されておらず確かめられない。書き込み先（またはそれを持つアセット）の親の鎖が既に循環していて `Parent` 以外の欄を書いた場合や、読み込み済みの別のマテリアルインスタンス・マテリアル関数インスタンス・マテリアル関数に循環があり、エンジンの後処理が止まる・落ちる場合にも返します。メッセージに、循環しているアセットと直し方が載ります |
+| `ParentTypeNotAllowed` | マテリアルインスタンス | 新しい親が `UMaterial` でも `UMaterialInstanceConstant` でもない（MaterialInstanceDynamic など）。今の親が既にそのような種類のときの書き戻しも断ります |
+| `ParentRequired` | マテリアル関数インスタンス | `Parent` に null を書いた。今の親が既に null のインスタンスへの書き戻しも断ります |
+
+- マテリアルインスタンスの親には null を書けます。詳細パネルで親をクリアしたときと同じく、パラメーターの上書きはすべて外れます。今の親と同じ値の書き込みは、アセットが健全なら `Changed: false` の成功になります。
+- **⚠️ マテリアルインスタンスへの書き込みは、読み込み済みの別のアセットも検査されます。** マテリアルインスタンスへの書き込み（`Parent` の付け替え・ほかの欄・今の値の書き戻しのどれも）は、読み込み済みの別のマテリアルインスタンスの親の鎖が循環しているとき、またはそのインスタンスが使う関数（レイヤー・ブレンド・基のマテリアルのグラフの関数）の依存が循環しているときに、`ParentChainCyclic` で断られます。エディタは書き込みの後に読み込み済みのアセットの描画をすべて作り直すので、循環したアセットで止まる・落ちることがあるためです。このような循環は前の版の不具合でしかメモリに残りません。循環したアセットの `Parent` を循環しない値に書き直してから、書き込みをやり直してください。
+- メモリにある循環したアセットは、循環しない `Parent` を書けば直せます。それまでは、ほかの欄の書き込みはすべて `ParentChainCyclic` で断られます。マテリアル関数インスタンスを直すとき、ほかの循環したアセットが読み込まれたままなら、再コンパイルを行わずに成功を返します（残っているアセットは UAIP のログの警告に出ます）。残りを直してから、その関数を使うマテリアルを `CompileMaterial` で再コンパイルしてください。直した書き込みを Undo すると循環が戻ります。
+- **⚠️ `Parent` の書き込みが成功したあと、エディタの公式の後処理が走るようになりました。** Python のスクリプト API で親を変えたときと同じ手順を通ります。マテリアルインスタンスではシェーダーが準備され、新しい親に無いパラメーターの上書きが外れます（新しい親にもある上書きは通常、値ごと残ります。マテリアルレイヤーと静的パラメーターは新しい親に合わせて作り直され、物理マテリアルなどパラメーター以外の欄は変わりません）。外れた上書きは応答に出ないので、残ったものはパラメーターを読み直して確かめてください。エンジンの制限モード（静的順列の制限）が有効だと、エンジンが新しい親を受け付けずに親を外すことがあり、成功を返したうえで読み直した親は `null`、上書きもすべて外れます。マテリアル関数インスタンスでは、関数の種類と基になる関数が付け直され、その関数を使うマテリアルが再コンパイルされます。シェーダーのコンパイルで応答に時間がかかることがあります。
+- **⚠️ サブオブジェクトをまたぐパスで書いたときも、たどり着いた欄に登録された後処理が走ります**（`SetActorComponentProperty` と同じ）。応答の形は変わらず、後処理を通ったことは UAIP のログに出ます。サブオブジェクトを持つアセットが親の鎖の循環したマテリアルインスタンス・マテリアル関数インスタンスなら `ParentChainCyclic` で断られ、マテリアルインスタンスなら上の「読み込み済みの別のアセットの検査」も受けます。
+- 共有のプロパティ書き込み経路を通るコマンドのうち、後処理を通すのは `SetAssetProperty` と `SetActorComponentProperty` だけです。ほかのコマンドも同じ値を `InvalidParams` と `ErrorMessage` だけで断り（`Result.Reason` は付きません）、成功したときは今までと同じ状態のままです。
+- **⚠️ 関数呼び出しのノードとマテリアルレイヤーのノードに書く関数も検査されます。** `AssetPath` にノードのオブジェクトパス（例: `/Game/Materials/MF_Blend.MF_Blend:MaterialExpressionMaterialFunctionCall_0`）、`PropertyPath` に `MaterialFunction`（または `DefaultLayers`）を渡します。ノードを含むマテリアル関数が自分自身に依存することになる関数は、`ParentIsSelf`・`ParentIsDescendant`・`ParentChainCyclic`（依存が循環している・64 段より深い・解決できない）で断られ、ノードは前の関数のままです。null は受け付けます。マテリアル直下に置いたノードも対象です。ノードを含むマテリアル関数が既に循環しているときは、そのノードのほかの欄の書き込みは `ParentChainCyclic` で断られます。ただし、循環を直す `MaterialFunction` / `DefaultLayers` の書き込みは通ります。これまでは、エンジンが値を消してピンと接続を取り除いたうえで、呼び出しは成功を返していました。
+- **⚠️ ほかの経路からの書き込みは、断られずに戻されます。** スクリプト（`RunEditorPythonScript`）・詳細パネル・ほかのプラグインが、上の検査なら断られる `Parent`（マテリアルインスタンス・マテリアル関数インスタンス）・`MaterialFunction`・`DefaultLayers` を書き、その書き込みがエディタの変更の通知を出すときは、UAIP が書く前の値に戻します。呼び出し側に例外は出ず、読み直すと元の値です。関数呼び出しのノードではピンも元の関数から作り直しますが、新しい関数にその名前のピンが無いためにエンジンが先に外した接続は戻りません。理由はエディタのログの Error（カテゴリ `LogUAIPEditorMaterial`。対象・値・理由）に出て、`DumpOutputLog` / `GetLogEntries` で読めます。`RunEditorPythonScript` の `LogOutput` には**載りません**。`SetAssetProperty` の応答が関わらないので、`Result.Reason` もありません。例外として、関数呼び出しのノードの `MaterialFunction` に、ノードを含むマテリアル関数自身やその関数に依存する関数を書いたときは、エンジン自身の循環の検査が先に働き、循環した依存になる旨を知らせて値を null にします。UAIP は null（断らない値）を受け取るので戻さず、読み直すと前の関数ではなく null です。循環は作られず、UAIP の Error も出ません。
+- **`unreal.MaterialEditingLibrary.set_material_instance_parent` は、`SetAssetProperty` なら断られる親を渡すと、エディタを止める代わりに `RuntimeError` になります。** 公式の `MaterialInstanceToolset` の `SetParent` はこの関数を呼ぶので、同じ親を断り、親は変わりません（UAIP にこの Toolset の橋渡しコマンドは無く、スクリプトか UAIP を通らない経路から届きます）。ただし Python の例外にはなりません。Toolset のラッパーがツールの中の例外を捕まえてスクリプトのエラーに変えるためです。Toolset のレジストリ（`unreal.ToolsetRegistry.execute_tool`）から呼ぶとツールのエラーとして断りの文面が返り、ラッパーのクラスを Python から直接呼ぶと同じ文面が `LogScript` の警告に出ます。正しい親は今までどおり付け替わります。Blueprint（Editor Utility など）から呼んだときは、エラーがログに出て親は変わりませんが、Blueprint の実行は続きます。`-FATALSCRIPTWARNINGS` を付けて起動したエディタでは、断ったときにスクリプトのエラーが Fatal になってエディタが終了します。`LogScriptCore` を抑えている環境では、例外にならないまま断られます（親は変わりません）。MaterialEditor のモジュールが読み直されると、差し替えた関数が元に戻って断らなくなります。通知つきの書き込みを戻す挙動は残ります。
+- **外側のトランザクションの中で呼んだ `set_material_instance_parent` は Undo で戻せます。** Python や Blueprint から、トランザクションが既に開いている間（`unreal.ScopedEditorTransaction` の中など）に呼び、親が受け付けられたときは、親と静的パラメーターの付け替えが Undo 履歴に積まれます。Undo で親と静的パラメーターが付け替える前に戻り、Undo / Redo の後はそのマテリアルインスタンスのシェーダーが作り直されて、見た目も戻ります。トランザクションが開いていなければ今までと変わらず（エンジンの関数は何も記録しません）、断られた親では何も記録しません。これまでは Undo で付け替えが戻りませんでした。
+- **エディタを開いているマテリアルインスタンスの親を付け替えると、エディタが更新されます。** エディタで開いているマテリアルインスタンスに `SetAssetProperty` か `unreal.MaterialEditingLibrary.set_material_instance_parent` で親を付け替えると、詳細欄がすぐ新しい親の状態になります。Undo / Redo の後は詳細欄もインスタンスと一緒に戻り、付け替える前の古い上書きがインスタンスへ書き戻されることはありません（これまではエディタが古い状態を持ったまま残り、Redo の後に古い上書きが戻りました）。`SetAssetProperty` では新しい親に無い静的スイッチの上書きが外れ、インスタンスの親と値の最終結果はエディタを開いていても閉じていても同じです。`set_material_instance_parent` はエンジンの関数のもともとの挙動どおり、新しい親に無い上書きを残します。エディタを開いたまま Undo / Redo すると、エディタが詳細欄の値をインスタンスへ書き戻すので、その残った上書きは消えます（閉じていれば残ります。新しい親に無いパラメーターなので見た目は変わりません）。エディタを開いていなければ何もしません。マテリアル関数インスタンスのエディタは対象外です。
+- **変更の通知を出さない書き込みは防げません。** Python の属性代入（`expression.material_function = f`）は既定で通知を出さないので戻されません（既定で通知を出す `set_editor_property` は戻されます）。`set_editor_property(..., notify_mode=NEVER)`、ほかのプラグインの C++ からの直接の代入、ディスクに循環したまま保存された親（読み込み中にエディタが止まります）も同じです。`RunEditorPythonScript` で実行した任意のコードの判断も UAIP はしません。`SetAssetProperty` か、`notify_mode` を付けない `set_editor_property` を使ってください。
+
+親を指定した MaterialInstanceConstant の `CreateAsset` は、親を付ける前に鎖を確かめます。親の鎖が循環している（64 段より深い、確かめられない場合を含む）、読み込み済みの別のマテリアルインスタンスの親の鎖が循環している、そのインスタンスが使う関数が循環している場合は `InvalidParams` で断り、作りかけのアセットは捨てます。メッセージに循環しているアセットのパスが載りますが、`Result.Reason` は付きません。MaterialInstanceDynamic などを親に指定したときの扱いは今までと同じです。
 
 <a id="write-read-back"></a>
 ### 書き込みの応答: `NewValue`・`Changed`・`NewValueObserved`・`ReadBackError`
@@ -1575,6 +1748,18 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 **秘密のプロパティ。** 断りは同じく `NotAllowed` ですが、拒否文は書き込みが許されない旨だけを述べる固定の文です。他の秘密のプロパティの断りと同じく、理由も代わりの手段も述べません。
 
 **書き込み要件も同じ答えを返します。** `GetActorProperty` と、書き込み要件を返す Behavior Tree・UMG・StateTree・Enhanced Input のコマンドは、こうしたプロパティを、どの Capability でも開かないものとして報告します。`IsWritable` は `false` で、`RefusalReason` に断りと同じ理由と代わりの手段が入ります。要件が Capability の不足として挙げているなら、挙がったものを全て許可すればその書き込みは通ります。
+
+<a id="defaults-delivered-to-instances"></a>
+### Blueprint の既定値は置いたインスタンスへ届く
+
+`SetBlueprintComponentProperty`・`SetBlueprintDefault`・`SetBlueprintVariableDefault` は、詳細パネルと同じく、新しい値をその Blueprint のインスタンスへ届けます。開いているレベルに置いたアクターと、派生した Blueprint（そこから置いたアクターにも届きます）が対象です。以前は Blueprint だけが変わり、置いたアクターは古い値のままでした。
+
+- **個別に上書きしたインスタンスは今の値を保ちます。** 新しい値が届くのは、書く前の既定値と同じ値を持っているインスタンスだけです（詳細パネルと同じ判定）。新しい既定値がたまたまインスタンスの個別の値と同じになったときは、その値は個別の値ではなくなります（詳細パネルの「元に戻す」矢印が消えます）。
+- **コンストラクションスクリプトとコンパイル。** 置いたアクターのコンストラクションスクリプトが再実行されます。`SetBlueprintComponentProperty` と `SetBlueprintVariableDefault` は、`SkipCompile` が `true` でなければ、続けて Blueprint をコンパイルします。コンパイルを省いても置いたアクターへ値は届き、後のコンパイルの後も残ります。`SetBlueprintDefault` は今までどおりコンパイルしません。`Instanced` のオブジェクトの中の欄（知覚の設定の中の半径など）も届きます。オブジェクトそのものの差し替えと、`Instanced` のオブジェクトの配列への要素の追加・削除・全消去は、詳細パネルと同じく Blueprint の既定値だけが変わります。
+- **`Result.DirtiedPackages`。** 3 コマンドは、この書き込みで新しく未保存の印が付いたパッケージの名前を返します。書き込み前から未保存だったパッケージと、書き込み先の Blueprint 自身は載りません（書き込んだことは `Changed` で分かります）。配列は成功のたびに載り、新しく印が付いたものが無ければ空です。拒否や失敗の応答には載りません。既定のエディタ設定（「既定値の変更で全インスタンスを変更ありにしない」）では、新しい値を受け継いでいるアクターのレベルにも、個別の値を保つアクターのレベルにも、詳細パネルと同じく通常は印が付きません。載るのは、個別の値がたまたま新しい既定値と同じになり、そのアクターが受け継ぎに戻ったレベルだけです。この設定が無効なら、インスタンスを持つレベルと派生 Blueprint がすべて載ります。印の付かなかったレベルは保存しなくて構いません。開き直せば同じ値になります。ただし Blueprint 自身が保存されているか、エディタのメモリ上に残っていることが前提です。Blueprint を保存せずにエディタを再起動すると、Blueprint もアクターも古い既定値に戻ります。
+- **書き込み可能なルートの外の届け先。** 届け先のインスタンスが、`/Game/` と運用者が `AdditionalContentRoots` で足したルートの外のパッケージにあると、Capability `PropertyDefaultValuePropagationOutsideContentRootsEdit` を持たない限り、3 コマンドは書き込み全体を断り、何も変えません。断りは `CapabilityNotAvailable`（`Result.MissingCapabilities` つき）で、Capability が明示的に禁止されているときは `PolicyViolation`（`Result.DeniedCapabilities` つき）です。どちらにも `Result.PackagesOutsideWritableRoots` が載ります。この判定は値の検証より先に行います。Capability については [Safety](safety.md) を参照してください。
+- **Undo。** `SetBlueprintDefault` は Undo の履歴に残るようになりました。Undo 1 回で、Blueprint の既定値と値を届けた置いたアクターが書く前の値に戻ります（コンパイルの後でも同じ）。Redo で両方が書いた後の値に戻ります。
+- **届かないもの。** 読み込まれていないレベルは、開いたときに新しい既定値を受け取ります。Blueprint エディタのプレビューのアクターには届きますが、保存されないので `DirtiedPackages` には載りません。PIE 中は今までどおり断ります。子アクターのテンプレートのオブジェクトは対象外です。
 
 ---
 
@@ -1874,7 +2059,7 @@ Widget Blueprint 編集 — ツリー・変数・アニメーション・バイ�
 > **新規 — `GetWidgetProperties` / `SetWidgetProperties` は、ウィジェットそのもののプロパティを読み書きします**（TextBlock の Text、SpinBox の Min / Max / Value、ComboBoxString の選択肢など）。Designer の詳細パネルと同じ操作です。ウィジェットの名前は先に `GetWidgets` で調べてください。
 >
 > - **`SetWidgetProperties` が返すもの。** `Result` と artifact は `AppliedPropertyNames`、`ChangedPropertyNames`、`PreviousValues`（書き込み前の値。秘密の値は `***`）、`MaskedFields`、`bRequiresFollowupCompile`、`Warnings` を持ちます。書き込んだ値は返さず、UAIP が残す記録の中では `Properties` 引数をマスクします。
-> - **コンパイル。** コンパイルが失敗しても書き込みは取り消しません。呼び出しは成功し、`Warnings` が失敗を伝え、`bRequiresFollowupCompile` が `true` になります。`bSkipCompile: true` のときは Widget Blueprint に変更済みの印を付けるだけで、`bRequiresFollowupCompile` は `true` になり、実行中のウィジェットに値が届くのはコンパイル（`CompileWidgetBlueprint`）の後です。Undo はエディタ上の値を 1 回で戻します。実行時に作られるウィジェットに戻した値が出るのは、次のコンパイルの後です。
+> - **コンパイル。** コンパイルが失敗しても書き込みは取り消しません。呼び出しは成功し、`Warnings` が失敗を伝え、`bRequiresFollowupCompile` が `true` になります。`bSkipCompile: true` のときは Widget Blueprint に変更済みの印を付けるだけで、`bRequiresFollowupCompile` は `true` になり、実行中のウィジェットに値が届くのはコンパイル（`CompileWidgetBlueprint`）の後です。開いている Widget Blueprint エディタのデザイナーのプレビューはその場で作り直すので、書いた値と表示が食い違いません（エディタが開いていなければ何もしません）。Undo はエディタ上の値を 1 回で戻します。実行時に作られるウィジェットに戻した値が出るのは、次のコンパイルの後です。
 > - **すべてか、何もしないか。** 1 つでも書けないプロパティがあれば、どれも書かず、アセットの未保存の印も元に戻します。ウィジェットが宣言していない名前は `InvalidParams`（`'<name>' does not exist`）です。次のプロパティは `PolicyViolation` で断り、使うべきコマンドがあればその名前を示します: `Slot`（`UAIP.Editor.UMG.SetSlotProperties`）、変数フラグ `bIsVariable`（`UAIP.Editor.UMG.SetWidgetAsVariable`）、デリゲート（`UAIP.Editor.UMG.AddPropertyBinding`、`UAIP.Editor.UMG.RemovePropertyBinding`）、`Navigation` のようなインスタンス化されたサブオブジェクト（作ると値の代入ではなくオブジェクトの構造を変えるため）。そもそも書いてはいけないプロパティも `PolicyViolation` です。64 個を超えるプロパティ、32 KiB を超える値、空の `Properties` は `InvalidParams` です。
 > - **Capability。** 常に `WidgetPropertyEdit`。参照である値・参照を含む値には `PropertyReferenceEdit`（参照先は UAIP が書き込んでよいコンテンツに限る）。単純な値の集合に入らない構造体とコンテナには `PropertyStructuredEdit`。後の 2 つは書き込みの最中に各プロパティの型から決まるので、`RequiredCapabilities` には現れません。`GetWidgetProperties` の `PropertyWriteRequirements` がプロパティごとに示します。
 > - **パスワード欄。** パスワード欄の `IsPassword` を true から false にするには、そのテキストを平文で読むのと同じ許可 — 安全ポリシーの設定 `AllowSecretValueRead` と Capability `SecretValueRead` — が要り、無ければ `PolicyViolation` で断ります。欄を普通の欄に変えて読み戻せないようにするためです。
@@ -1918,7 +2103,7 @@ Material グラフ編集とパラメータ管理。
 > - **書き込みはエディタの作業中の内容へ入る**ので、追加したノードがその場で画面に出ます。書き込みの後に作業中の内容をコンパイルし、**コンパイルが終わるのを待ちます**。妨げるものが無ければエディタの Apply を行い、変更がアセット本体にも届きます。Apply は作業中の内容を丸ごと写すので（Apply ボタンと同じ。保存はしません）、コマンドを始める前にエディタが持っていた変更も確定してしまいます。そのため、エディタにまだ適用していない変更があったときは、セッションが `MaterialUnappliedEditorChangesApply`（既定で拒否。[Safety & Capabilities](safety.md#マテリアル編集) を参照）を持たない限り、Apply を行いません。待つため、エディタを閉じているときより応答が遅くなることがあります。エディタを閉じているときは、従来どおりアセットに対して動きます
 > - **読み取りは、エディタを開いている間、作業中の内容を返します**（まだ Apply していない編集も含む）
 > - **書き込み 7 コマンドの応答に `Result.EditorSync` が付きます。** `EditorOpen`（bool）と、エディタを開いているときの `Applied`（bool。Apply しない `RefreshMaterial` は返しません）です。`Applied` が `false` のときは `ApplyDeferredReason` が理由を示します。`CompileErrors`（コンパイルの後も作業中の内容にエラーがあるので Apply を保留した。そのまま Apply すると閉じられないダイアログが出るため。書き込み自体は成功して画面に出ている。`UnappliedEditorChanges` より優先される。変更は作業中の内容に残るので、次の書き込みは、人がエディタで Apply するまで `UnappliedEditorChanges` で保留される）、`UnappliedEditorChanges`（コマンドを始めたとき、エディタにまだ適用していない変更があった。人の編集のことも、先の書き込みが作業中の内容に残ったもののこともある。Apply はその変更まで確定してしまうので、コマンドの結果は作業中の内容に残し、エディタで適用したときにまとめてアセットへ届く。呼び出しは `Success` のままで、`WorkingCopyOnly` は `true`。付与すれば Apply が進むときは、`EditorSync.ApplyRequiredCapability` に `MaterialUnappliedEditorChangesApply` が載る。その Capability が意図して拒否されている（`DeniedCapabilities`）ときは載らない。付与があれば Apply が走り、その変更もコマンドの結果と一緒に確定する。コンパイルエラーがあれば `CompileErrors` で保留される。対象は Apply する書き込み 5 コマンド（`AddMaterialNode`・`DeleteMaterialNode`・`ConnectMaterialPins`・`DisconnectMaterialPins`・`SetMaterialParameterValue`）と `CompileMaterial` で、`ArrangeMaterialGraph` と `RefreshMaterial` は Apply しない）、`ApplyNotExecuted`（エディタが Apply を実行しなかった）、`ApplyCanceled`（Apply は走ったが、コンパイルエラーのダイアログで人が Abort を選んだので、アセットは変わっていない。確認が表示されずに中止を選んだ扱いになったときもこの値になる。`[UAIP.ModalDialog] HandleDialogsOpenedByWrites` が `false`（既定）のときは常にこの扱いで、`true` のときはダイアログに答えるコマンドを使えない環境でこの扱いになる。統計パネルの派生マテリアルインスタンスのエラーなど、事前に調べられないエラーではこのダイアログが出ることがある）、`CompileSkipped`（呼び出しが `bSkipCompile` を指定したので、コンパイルも Apply もしなかった）、`NoChange`（既につながっている線をつなぐなど、コマンドが何も変えなかった。前の保留はそのまま残る）。エディタを閉じているときの `EditorSync` は `{ "EditorOpen": false }` です。**`WorkingCopyOnly: true`** は、変更が開いているエディタの作業コピーに残り、アセット本体に届かなかったときだけ `EditorSync` に付きます。対象は `CompileSkipped`・`CompileErrors`・`UnappliedEditorChanges`・`ApplyCanceled`・`ApplyNotExecuted` の後です（どれかは `ApplyDeferredReason` が示します）。`CompileMaterial` では、エディタに未適用の変更があったとき（`UnappliedEditorChanges`）に付きます。Capability が無ければ `CompileMaterial` はそれを適用しません。`RefreshMaterial` はアセットそのものに対して動くので、付けません。変更がアセットに届いたとき、何も変えなかったとき（`NoChange`）、エディタを閉じているときは、このキーはありません。キーがあれば、アセットは更新されていません。呼び出しは `Success` のままです
-> - Apply を保留している間にアセットを保存すると、前の内容が保存されます。エディタを閉じようとすると反映するかの確認が出ます（`ShutdownEditor` は `PreconditionFailed` と `AssetEditorsStillOpen` で断ります）。統計パネルでプラットフォーム統計を表示していると、UAIP が事前に調べられないエラーでダイアログが出ることがあります（Material のエラーを直した直後の書き込みでも出ます）
+> - Apply を保留している間にアセットを保存すると、前の内容が保存されます。エディタを閉じようとすると反映するかの確認が出ます（`ShutdownEditor`・`CloseAsset`・`CloseEditorTab` は `NotAllowed` と `Reason: AssetEditorRefusedToClose`、`AssetEditorsStillOpen` で断ります）。統計パネルでプラットフォーム統計を表示していると、UAIP が事前に調べられないエラーでダイアログが出ることがあります（Material のエラーを直した直後の書き込みでも出ます）
 > - **ノードの ID は、エディタを閉じていても、開いていても、開き直しても同じです。** **出力ノード**の ID は、どの Material でも固定値 `4d415445-5249-414c-524f-4f5400000001` になりました（以前はエディタを開くたびに変わっていました）。`ListMaterialNodes` など出力ノードを返すコマンドはこの値を返し、出力ノードの ID を受け取るコマンドは、以前の出力ノードの `NodeGuid` も引き続き受け付けます。以前に取った ID は使えます。保存した出力ノードの ID と比べている呼び出し側では、この 1 つの値だけが変わって見えます
 > - **Material エディタを開いている間、`Undo` / `Redo` が断られる場合があります。** [`UAIP.Editor.Workspace`](#uaipeditorworkspace) を参照してください。Material エディタは Undo / Redo のたびに Apply を行い、作業中の内容にコンパイルエラーがあるとダイアログで止まるためです
 > - `ArrangeMaterialGraph`（上）はコンパイルも Apply もせず、作業中の内容とアセット本体の両方に位置を書きます
@@ -2166,6 +2351,10 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 >
 > **⚠️ 挙動変更 — 解決できない型は、float に置き換えられず拒否されます。** 両コマンドは以前、解決できない型を指定されるとエントリを `float` として作ったうえで成功を返していました。気付く手段は読み戻して要求と違う型を見つけることだけでした。現在は拒否した型名を添えて `InvalidParams` を返します。`AddSetParametersModule` はモジュールを作る前に拒否するため、2 件目のパラメータが解決できない要求で「解決できた分だけを持つモジュール」が残ることはありません。`ParsedAsDefault` / `ParsedAsDefaultArray` は「型が解決できなかった」という意味を含まなくなり、値が型の既定へ落ちたことだけを表します。
 >
+> **⚠️ 挙動変更（1.3.1）— 読めない数値・真偽値は、0 として保存されずに拒否されます。** `float`・`int32`・`bool` のパラメータで、`DefaultValue` の全体がその型の値 1 つとして読めないときは `InvalidParams` で拒否し、何も追加しません。`AddSetParametersModule` はパラメータ名を添えて拒否し、モジュールを作りません。受け付けるのは、`float` は float の範囲の 10 進数 1 つ（`0.5`・`-1`・`1e-3`・`1.0f`）、`int32` は int32 の範囲の 10 進整数 1 つ、`bool` は `true`・`false`・`1`・`0` です。前後の空白は無視します。以前は、`abc` は 0、`12abc` は `12`、`int32` の `1.5` は `1`、`bool` のほかの語は `false` になり、いずれも成功を返していました。`DefaultValue` が空または省略のときは、これまでどおり型の既定値になり、`ParsedAsDefault` が `true` になるのはこのときだけです。
+>
+> **⚠️ 挙動変更（1.3.1）— `bool` の既定値が UE 5.8 以降でも保存されるようになりました。** 以前は捨てられていました（`ParsedAsDefault: false` で成功を返しながら、既定値の無いエントリが作られていました）。
+>
 > 書き込んだ既定値は**読み戻せます**。`GetStackInputData` が各入力の現在値を返すため、Set Parameters エントリへの書き込みは確認できます。
 >
 > **Note — `AddSetParameterEntry` と `AddSetParametersModule` の `TypePath` が、どのエンジンバージョンでも読み取りが返すベア型名も受け付けるようになりました。** これまで `TypePath` は短縮形（`float`、`Vector3f`）か完全なオブジェクトパス（`/Script/Niagara.NiagaraFloat`）しか解決していませんでした。現在は読み取り系の `Type` フィールドが元から報告しているベア型名 — `NiagaraFloat`、`ENiagaraCoordinateSpace`、`NiagaraDataInterfaceCurve`、`Quat4f` など — も解決します。これにより、`GetModuleTopology`・`GetEmitterTopology`・`GetScriptStackTopology`・`GetStackInputTopology`・`GetStackInputSchema`・`GetModuleSchema`・`GetDynamicInputSchema`・`GetDynamicInputSchemaFromAsset`・`GetModuleSchemaFromAsset` のいずれかで読み取った型名を、そのまま `TypePath` へ渡せます（これまで存在しなかった往復が成立するようになりました）。**`TypePath` が受け付ける型の集合は変わっていません** — ベア名も、登録済みの Niagara 型一覧を経由したうえで、他の2つの綴りと同じ許可リストを通ります。到達できるようになった型は1つもなく、綴りが広がっただけです。従来の2つの綴りはこれまでどおり解決でき、解決できない名前は引き続き拒否した型名を添えて `InvalidParams` を返します。
@@ -2205,6 +2394,7 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 > - **次の 5 つの引数の要素の形を宣言するようになりました:** `AddUserVariables`（`VariablesToAdd`）・`RemoveUserVariables`（`VariablesToRemove`）・`AddSetParametersModule`（`Parameters`）・`AddSetParameterEntry`（`Entry`）・`SetStackInputData`（`InputData`）。以前は検査しない値の配列、または開いたオブジェクトで受けていました。
 >   - 変数は `Name`（文字列、必須）と `Type.ClassStructOrEnum`（必須。パス文字列または `{"refPath": ...}`。Toolset へは `{"refPath": ...}` で送ります）です。`AddUserVariables` は `Description`（文字列、既定値 `""`）も取ります。`AddSetParametersModule` では同じ 2 つが `Variable` の下（`Variable.Name`・`Variable.Type.ClassStructOrEnum`）に、`AddSetParameterEntry` では `Entry.Variable` の下にあります。`RemoveUserVariables` は、Toolset が名前と型の両方でパラメータを探すため、どちらも必要です。
 >   - `DefaultValue`（`VariablesToAdd` の要素、`Parameters` の要素、`Entry` の中）は省略可能で、`Struct`（パス文字列または `{"refPath": ...}`）と `value`（中身が構造体ごとに違い、検査しないオブジェクト）の 2 メンバーを持ちます。両方を渡すか、両方とも渡さないかにしてください。片方だけはスキーマを通りますが、Toolset が断ります。`DefaultValue` を省略した呼び出しは従来どおり動きます。
+>   - ⚠️（1.3.1）`AddSetParameterEntry` と `AddSetParametersModule` で、`Struct` が `NiagaraFloat`・`NiagaraInt32`・`NiagaraBool` のどれかで、`value.Value` が Toolset がその数値として読めない文字列のときは、Toolset を呼ぶ前に `InvalidParams` で拒否します。これまで Toolset は 0 を、整数の欄（`NiagaraInt32` と `NiagaraBool`）では先頭の数字だけを保存して（`12abc` は `12`）、成功を返していました。`***`・`12abc`・空文字列のほか、float の `1e-3` と `1.0f`、bool の `true` も該当します。JSON の数値で渡してください。bool は `-1` が true、`0` が false です。
 >   - `SetStackInputData` は `InputData.Struct`（必須。パス文字列または `{"refPath": ...}`）と `InputData.value`（必須のオブジェクト）を取ります。`value` は Toolset が読む綴りで、`GetStackInputData` が返す綴りでもある小文字なので、結果をそのまま渡せます。
 >   - これらの形の要素や、その中のどの階層でも、宣言していないメンバーは受け付けて無視します（従来どおり Toolset へは送りません）。裸の文字列の要素と、`Name`・型・`Struct`・`value` の欠落は、Toolset も断っていたので `InvalidParams` で断ります。上に挙げたスタック項目の参照（`ModuleRef` など）の中も同じで、断るのは `System` の欠落とメンバーの型違いだけです。
 
@@ -2738,7 +2928,7 @@ ViewModel Blueprint のプロパティ管理、View Binding / Event の作成、
 | `Toolset.MVVM.ListViewModels` | ViewModel クラスを列挙する（クラス型フィルタ方式） |
 | `Toolset.MVVM.ListWidgetViewModels` | WidgetBlueprint に接続済みの ViewModel を列挙する |
 | `Toolset.MVVM.AddViewModelToWidget` | WidgetBlueprint に ViewModel を接続する |
-| `Toolset.MVVM.ListWidgetViewBindings` | WidgetBlueprint の View Binding 一覧を返す |
+| `Toolset.MVVM.ListWidgetViewBindings` | WidgetBlueprint の View Binding 一覧を返す。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.MVVM.RemoveWidgetViewBinding` | WidgetBlueprint から View Binding を削除する |
 | `Toolset.MVVM.CreateViewBinding` | WidgetBlueprint に View Binding を作成する |
 | `Toolset.MVVM.ListConversionFunctions` | 利用可能な変換関数を列挙する |
@@ -3317,7 +3507,7 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 | `GetPCGNodeDataView` 🧩 | PCG ノードの実行データビューを取得（`PCGNodeInspect` 必須。`PCG_PROFILING_ENABLED=0` 時は CapabilityNotAvailable） |
 | `RunPCGInstantGraph` 🧩 | アクター / コンポーネント不要の fire-and-forget PCG グラフ実行（`PCGGraphExecute` 必須） |
 | `DrawPCGSpline` 🧩 | レベルビューポートで人間がスプラインを描き終える対話を開始し、待たずに `InteractionId` を返す（`IsInteractive: true`）。`GetPendingInteractionStatus` でポーリング、`WaitForPendingInteraction` で短時間ブロック、`CancelPendingInteraction` でキャンセルできる。`PCGSplineDraw` と `SafetyPolicy.AllowUserInteractionPrompt`（別ゲート）が必須。ビューポートを保持できる対話は同時に 1 件のみ |
-| `ArrangePCGGraph` 🧩 | PCG グラフを左→右にデータが流れるよう並べ直す。`AssetPath`（`/Game/` のみ）と共通の引数を取る。`NodeIds` は `GetPCGGraphInfo` の `NodePath`。`NodeIds` を指定しなければ、グラフの入力・出力ノードも並べる。ノードを囲むコメントボックスは中身と一緒に動く。ノードとコメントの大きさは、PCG エディタで一度開いたグラフなら実測し、そうでなければ推定する。エディタを開いているかに関係なく位置を書き（エディタ用のグラフにも届くので、後で開いても新しい位置で出る）、位置だけを変えて再生成はしない。`Method=Auto` は常に自前の整列。**`Method=Engine` は UE 5.8 のみ**（5.7 では `InvalidParams`）で、PCG エディタ自身の Auto Layout を実行する。グラフがそれ自身の PCG エディタで開かれ、タブが表示されていて、別のグラフのタブにフォーカスが無いことが必要で、満たさなければ `PreconditionFailed`。そのエディタでノードを選んでいれば選んだノードだけが並ぶ。自前の結果が ±100000 を超えるときは何も書く前に `ExecutionFailed`。`PCGGraphEdit` 必須。[グラフの自動整列](#グラフの自動整列) を参照 |
+| `ArrangePCGGraph` 🧩 | PCG グラフを左→右にデータが流れるよう並べ直す。`AssetPath`（`/Game/` のみ）と共通の引数を取る。`NodeIds` は `GetPCGGraphInfo` の `NodePath`。`NodeIds` を指定しなければ、グラフの入力・出力ノードも並べる。ノードを囲むコメントボックスは中身と一緒に動く。ノードとコメントの大きさは、PCG エディタで一度開いたグラフなら実測し、そうでなければ推定する。エディタを開いているかに関係なく位置を書き（エディタ用のグラフにも届くので、後で開いても新しい位置で出る）、位置だけを変えて再生成はしない。`Method=Auto` は常に自前の整列。**`Method=Engine` は UE 5.8 以降**（5.7 では `InvalidParams`）で、PCG エディタ自身の Auto Layout を実行する。グラフがそれ自身の PCG エディタで開かれ、タブが表示されていて、別のグラフのタブにフォーカスが無いことが必要で、満たさなければ `PreconditionFailed`。そのエディタでノードを選んでいれば選んだノードだけが並ぶ。自前の結果が ±100000 を超えるときは何も書く前に `ExecutionFailed`。`PCGGraphEdit` 必須。[グラフの自動整列](#グラフの自動整列) を参照 |
 
 ### Toolset ブリッジ — PCG（31 件）🧩
 
@@ -3373,7 +3563,7 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 | `Toolset.Editor.PCG.GetGraphInstanceParams` 🧩 | インスタンスのパラメータオーバーライドを取得 |
 | `Toolset.Editor.PCG.SetGraphInstanceParams` 🧩 | インスタンスパラメータを上書き（`PCGGraphEdit` 必須） `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `Toolset.Editor.PCG.ResetGraphInstanceParams` 🧩 | インスタンスパラメータをリセット（`PCGGraphEdit` 必須） |
-| `Toolset.Editor.PCG.ListNativeNodes` 🧩 | 登録済みネイティブ PCG ノードクラスを一覧 |
+| `Toolset.Editor.PCG.ListNativeNodes` 🧩 | 登録済みネイティブ PCG ノードクラスを一覧。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.Editor.PCG.ListAvailableSubgraphs` 🧩 | サブグラフとして利用可能な PCG アセットを一覧 |
 | `Toolset.Editor.PCG.GetNativeNodeSchema` 🧩 | ネイティブノードクラスのパラメータスキーマを取得 |
 | `Toolset.Editor.PCG.AddNode` 🧩 | ネイティブノードを追加（`PCGGraphEdit` + `PCGToolsetUnsafeNodeAdd` 必須；Allowlist バイパス） `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
@@ -3383,7 +3573,7 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 | `Toolset.Editor.PCG.GetNodeInfo` 🧩 | 特定ノードの情報を取得 |
 | `Toolset.Editor.PCG.RepositionNode` 🧩 | グラフキャンバス上のノードを移動（`PCGGraphEdit` 必須） |
 | `Toolset.Editor.PCG.RemoveNode` 🧩 | ノードを削除（`PCGGraphEdit` 必須） |
-| `Toolset.Editor.PCG.GetNodeDataView` 🧩 | ノードの最終実行データビューを取得（`PCGNodeInspect` 必須） |
+| `Toolset.Editor.PCG.GetNodeDataView` 🧩 | ノードの最終実行データビューを取得（`PCGNodeInspect` 必須）。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `Toolset.Editor.PCG.ConnectNodePins` 🧩 | 2 つのノードピンを接続（`PCGGraphEdit` 必須） |
 | `Toolset.Editor.PCG.DisconnectNodePins` 🧩 | ノードピンを切断（`PCGGraphEdit` 必須） |
 | `Toolset.Editor.PCG.AddCommentBox` 🧩 | コメントボックスを追加（`PCGGraphEdit` 必須） |
@@ -3730,7 +3920,7 @@ ControlRig ヒエラルキー上の `ControlRigDynamics` コンポーネント�
 
 | コマンド | 説明 |
 |---|---|
-| `GetDynamicsSolverSettings` | `FRigDynamicsSolverComponent` の `Settings`・`SpaceMotion`・`TeleportDetection`。`Particles` / `Colliders` / `Constraints` / `ConeLimits` / `Confiners` の参照配列はここでは返らない — `GetComponent` で読む |
+| `GetDynamicsSolverSettings` | `FRigDynamicsSolverComponent` の `Settings`・`SpaceMotion`・`TeleportDetection`。`Particles` / `Colliders` / `Constraints` / `ConeLimits` / `Confiners` の参照配列はここでは返らない — `GetComponent` で読む。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `GetDynamicsParticleProperties` | `FRigDynamicsParticleComponent` の `ParticleProperties` |
 | `GetDynamicsColliderShapes` | `FRigDynamicsColliderComponent` の `Shapes`（`Boxes`・`Capsules`・`Planes`）。`SetDynamicsColliderShapes` がそのまま受け取れる形状 |
 | `GetDynamicsConstraintSettings` | `FRigDynamicsConstraintComponent` の `ConstraintType`・`Strength`・`DampingRatio`・`ExtraDamping`・`bAccelerationMode`・`LengthMultiplier`・`ExtraLength`。トポロジのキーはここでは返らない |
@@ -3741,7 +3931,7 @@ ControlRig ヒエラルキー上の `ControlRigDynamics` コンポーネント�
 
 | コマンド | 説明 |
 |---|---|
-| `SetDynamicsSolverSettings` | `Settings`・`SpaceMotion`・`TeleportDetection` を置き換える。ソルバーの参照配列はここでは変更できない — `AddComponentToDynamicsSolver` / `RemoveComponentFromDynamicsSolver` を使う |
+| `SetDynamicsSolverSettings` | `Settings`・`SpaceMotion`・`TeleportDetection` を置き換える。ソルバーの参照配列はここでは変更できない — `AddComponentToDynamicsSolver` / `RemoveComponentFromDynamicsSolver` を使う。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `SetDynamicsParticleProperties` | `ParticleProperties` の 1 つ以上の項目を置き換える。`Radius` と `Mass` は正、`Strength`・`DampingRatio`・`ExtraDamping`・`AngleLimit`・`AngleLimitStrength`・`Damping` は非負、`TargetMode` は 0.0〜1.0、`MovementType` は `Kinematic` か `Simulated` |
 | `SetDynamicsColliderShapes` | `Shapes` コレクション全体を置き換える。各トランスフォームは有限、ボックス／平面の extent は全軸で正、カプセルの半径は正、カプセルの長さは非負 |
 | `SetDynamicsConstraintSettings` | 1 つ以上の設定を置き換える。`ConstraintType` は `Hard` か `Soft`、`Strength`・`DampingRatio`・`ExtraDamping`・`LengthMultiplier` は非負、`ExtraLength` は有限であれば正負どちらでもよい。トポロジのキーはそのまま引き継がれる |
@@ -3786,7 +3976,7 @@ ControlRig ヒエラルキー上の `ControlRigPhysics` コンポーネント型
 
 | コマンド | 説明 |
 |---|---|
-| `GetPhysicsSolverSettings` | UE 5.8 では `FRigPhysicsSolverComponent` の `SolverSettings`・`SpaceMotion`・`TeleportDetection`（UE 5.7 では `SolverSettings` と `SimulationSpaceSettings`）。`SolverSettings.SpaceBone` はここでは返らない — `GetComponent` で読む |
+| `GetPhysicsSolverSettings` | UE 5.8 では `FRigPhysicsSolverComponent` の `SolverSettings`・`SpaceMotion`・`TeleportDetection`（UE 5.7 では `SolverSettings` と `SimulationSpaceSettings`）。`SolverSettings.SpaceBone` はここでは返らない — `GetComponent` で読む。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `GetPhysicsBodySettings` | `FRigPhysicsBodyComponent` の調整可能な設定（質量・慣性のオーバーライド、ダンピング、`MovementType`、`CollisionType`、`KinematicTargetSpace`、重力倍率、ブレンドウェイト、CCD ほか）をトップレベルで返す。トポロジ・コリジョン形状・キネマティックターゲットはここでは返らない |
 | `GetPhysicsJointSettings` | `FRigPhysicsJointComponent` の `JointData` と `DriveData` を JSON オブジェクトとして返す。親／子ボディのキーはここでは返らない |
 | `GetPhysicsControlSettings` | `FRigPhysicsControlComponent` の `ControlData`・`ControlMultiplier`・`ControlTarget`・`UseParentBodyAsDefault`。親／子ボディのキーはここでは返らない |
@@ -3795,7 +3985,7 @@ ControlRig ヒエラルキー上の `ControlRigPhysics` コンポーネント型
 
 | コマンド | 説明 |
 |---|---|
-| `SetPhysicsSolverSettings` | UE 5.8 では `SolverSettings`・`SpaceMotion`・`TeleportDetection` を置き換える（UE 5.7 では `SolverSettings` と `SimulationSpaceSettings`）。`SpaceBone` を指定した `SolverSettings` は拒否される |
+| `SetPhysicsSolverSettings` | UE 5.8 では `SolverSettings`・`SpaceMotion`・`TeleportDetection` を置き換える（UE 5.7 では `SolverSettings` と `SimulationSpaceSettings`）。`SpaceBone` を指定した `SolverSettings` は拒否される。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `SetPhysicsBodySettings` | 1 つ以上のボディ設定を置き換える。`MovementType` は `Static` / `Kinematic` / `Simulated` / `Default`、`CollisionType` は `NoCollision` / `QueryOnly` / `PhysicsOnly` / `QueryAndPhysics` / `ProbeOnly` / `QueryAndProbe`、`KinematicTargetSpace` は `World` / `Component` / `OffsetInBoneSpace` / `OffsetInWorldSpace`。`LinearDamping` と `AngularDamping` は非負。トポロジ・コリジョン形状・キネマティックターゲットはそのまま引き継がれる |
 | `SetPhysicsJointSettings` | `JointData` と `DriveData` を置き換える。`LinearProjectionAmount` と `AngularProjectionAmount` は 0.0〜1.0、`ParentInverseMassScale` は非負。親／子ボディのキーはここでは変更できない — `SetComponentContent` を使う |
 | `SetPhysicsControlSettings` | `ControlData`・`ControlMultiplier`・`ControlTarget`・`UseParentBodyAsDefault` を置き換える。負の強さ・ダンピング・倍率は拒否される。親／子ボディのキーはここでは変更できない — `SetComponentContent` を使う |
@@ -3865,7 +4055,7 @@ Enhanced Input アセット編集 — Input Action と Input Mapping Context。�
 
 ### Toolset ブリッジ（14）🧩
 
-`GASToolsets`（UE 5.8+）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.GAS.*`。グループ：Runtime 検査（6 件）— `GetAttributeValues` / `GetActiveEffects` / `GetGrantedAbilities` / `GetActiveTags` / `FindAttributeSetClasses` / `ListAttributes`、GameplayCue オーサリング（8 件）— `ListCues` / `GetCueInfo` / `FindCueNotifyAssets` / `FindCueTagsWithoutNotifies` / `ExecuteCueOnSelectedActor` / `CreateCueNotifyAsset` / `AddCueTag` / `RemoveCueTag`。
+`GASToolsets`（UE 5.8+）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.GAS.*`。グループ：Runtime 検査（6 件）— `GetAttributeValues` / `GetActiveEffects` / `GetGrantedAbilities` / `GetActiveTags` / `FindAttributeSetClasses` / `ListAttributes`、GameplayCue オーサリング（8 件）— `ListCues` / `GetCueInfo` / `FindCueNotifyAssets` / `FindCueTagsWithoutNotifies` / `ExecuteCueOnSelectedActor` / `CreateCueNotifyAsset` / `AddCueTag` / `RemoveCueTag`。UE 5.9 では `GetCueInfo` の `notifyType` を UAIP が埋め、`FindCueNotifyAssets` は使えません。[UE 5.9 での違い](#ue-59-での違い) を参照。
 
 ---
 
@@ -4031,7 +4221,7 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 | `GetPoseSearchDatabaseInfo` | `UPoseSearchDatabase` の構造情報を取得 — Schema/NormalizationSet 参照、PoseSearchMode、PCA/KDTree 設定、`AnimationAssets` の各エントリ（パス・クラス・有効フラグ・ミラーオプション・サンプリング範囲/グリッド）。Chooser 内包データベースは拒否。PIE や Simulate の間も読める |
 | `AddAnimationToPoseSearchDatabase`（要 `PoseSearchAssetEdit`） | アニメーションアセットを `InsertAt` に追加。任意のエントリ設定（有効フラグ・ミラーオプション・サンプリング範囲/グリッド）を指定可能。通常（非 BranchIn）エントリとしてすでに登録済みの場合は既定で冪等。`bAllowDuplicate: true` を指定するとこの判定を迂回し、常に新しいエントリを追加する |
 | `RemoveAnimationFromPoseSearchDatabase`（要 `PoseSearchAssetEdit`） | 指定アニメーションアセットを参照する全エントリを削除。全体成功/全体失敗方式 — 一致したエントリのいずれかが PoseSearchBranchIn アニメーション通知で作成されたものだった場合は失敗 |
-| `SetPoseSearchDatabaseAnimationSettings`（要 `PoseSearchAssetEdit`） | 既存の `AnimationAssets` エントリ 1 件の設定を部分更新。アニメーションパスで対象を解決し、必要な場合は `Index` で一意化。UE 5.8 限定（UE 5.7 では `Available: false`） |
+| `SetPoseSearchDatabaseAnimationSettings`（要 `PoseSearchAssetEdit`） | 既存の `AnimationAssets` エントリ 1 件の設定を部分更新。アニメーションパスで対象を解決し、必要な場合は `Index` で一意化。UE 5.8 以降（UE 5.7 では `Available: false`） |
 | `SetPoseSearchDatabaseSchema`（要 `PoseSearchAssetEdit`） | データベースの `Schema` 参照を設定。既存の Schema を差し替えるには `bAllowOverwrite` が必要 |
 | `SynchronizePoseSearchDatabase`（要 `PoseSearchAssetEdit`） | PoseSearchBranchIn アニメーション通知を持つ全 `UAnimSequenceBase` の `BranchInId != 0` エントリを、データベースの `AnimationAssets` へ明示的にマージする。エンジンにはこのマージが自動的に起きたことを観測できる確実な手段がないため、`PoseSearchBranchIn` 通知の追加・編集後（アニメーションアセットの保存後）、`GetPoseSearchDatabaseInfo` を読む前に本コマンドを呼ぶこと。⚠️ 保存と同じリクエスト内で呼ぶと 0 件になる場合がある — アセットレジストリの参照インデックスは保存後に非同期で再構築されるため、保存が落ち着いてから再実行すること。冪等 — マージ対象がなければデータベースは変更されない。Chooser 内包データベースは `NotAllowed` で拒否 |
 
@@ -4140,7 +4330,7 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 | `SetAnimNotifyEvent`（要 `AnimNotifyEdit`） | `NotifyGuid` で識別される通知のイベントフィールド（`StartTime` / `Duration` / `TrackName` / `NotifyName` / `MontageTickType` / トリガー・フィルタ設定）を部分更新する — 指定したフィールドのみが変更される。`Duration` は点通知に対しては拒否、`MontageTickType` は `UAnimMontage` 以外では拒否。PIE/SIE 実行中は `NotAllowed` で拒否 |
 | `SetAnimNotifyProperty`（要 `AnimNotifyEdit`。ハードなオブジェクト/クラス参照の書き込みは追加で `AnimNotifyReferenceEdit` が必要） | `NotifyGuid` で識別される通知インスタンスのトップレベルプロパティ 1 件を、`GetAnimNotifyClassSchema` が `DefaultValueText` として報告するのと同じテキストインポート形式で書き込む。新たに `FGameplayTag` / `FGameplayTagContainer` / `FGameplayCueTag`（未登録タグ、`Categories` / `GameplayTagFilter` の範囲外のタグ、コンテナ内の重複タグはいずれも `InvalidParams` で拒否）と `FBoneReference`（対象スケルトンに存在しないボーン名、または照合先スケルトンを解決できない場合は `InvalidParams` で拒否）も書き込み可能。ソフト/ウィーク/レイジー参照、マップ、セット、オプショナル、参照を含むものも含めたその他の構造体/配列は `ValueJson` で書き込み、コンテナの要素 1 つは `Operation` / `ElementIndex` / `ElementKeyJson` で指定する（[参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照）。ハード参照の値は**既にロード済み**のアセットを指すもので、書き込みが副作用でアセットをロードすることはない。PIE/SIE 実行中は `NotAllowed` で拒否 `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。秘密の対象の書いた値と `ElementKeyJson` は `***` と `IsMasked: true` になり、`Changed` は出ません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `FixupAnimNotifyGuids`（要 `AnimNotifyEdit`） | guid が現在無効な全通知に新しい guid を割り当てる。レガシー通知はこれを実行してアセットを保存するまで、リロードのたびに不安定な guid を持ち続ける。冪等 — 修復対象がない場合も `NumFixed: 0` で成功する。PIE/SIE 実行中は拒否 |
-| `SelectAnimNotify`（要 `EditorUIAutomation`） | `NotifyGuid` で識別される通知を、すでに開いているそのアセットのアニメーションエディタ内で選択し、そのエディタの Details パネルにプロパティが表示されるようにする — エンジンに該当 API が無いため、通知のタイムラインウィジェットへ人間が行うクリックをシミュレートする。アセットは変更しない。UE 5.8 以降専用: UE 5.7 では通知ウィジェットの型とそのノードオブジェクトインターフェースが Persona モジュール内部限定のため、任意の通知を選ぶのではなく `Available: false`（`UnavailableDetail: "EngineVersion"`）を返す — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) 参照。冪等 |
+| `SelectAnimNotify`（要 `EditorUIAutomation`） | `NotifyGuid` で識別される通知を、すでに開いているそのアセットのアニメーションエディタ内で選択し、そのエディタの Details パネルにプロパティが表示されるようにする — エンジンに該当 API が無いため、通知のタイムラインウィジェットへ人間が行うクリックをシミュレートする。アセットは変更しない。UE 5.8 以降専用: UE 5.7 では通知ウィジェットの型とそのノードオブジェクトインターフェースが Persona モジュール内部限定のため、任意の通知を選ぶのではなく `Available: false`（`UnavailableDetail: "EngineVersion"`）を返す — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) 参照。冪等。通知の中心が見えている必要があります。クリックは通知に届くときだけ送るので、タイムラインの表示範囲の外にスクロールされた通知や、別の通知やウィンドウに隠れた通知は、何も押さずに `ExecutionFailed` で拒否されます（ウィンドウが前に出ているので、もう一度呼ぶと選べることが多い）。マウスの使用中は `TooManyRequests` と `Result.Reason: OperationInProgress` で拒否されます。`EditorUIAutomationExecute` は要りません |
 
 ---
 
@@ -4261,7 +4451,7 @@ Subsonic オーディオイベントシステム向け `USubsonicEventCollection
 
 | コマンド | 説明 |
 |---|---|
-| `AddSubsonicParameter` | `Scope`（`Collection` または `Event`。`Event` の場合は `EventTag` が必須）で選択された `FInstancedPropertyBag` へ、`ParameterName` という名前のパラメータを追加する。`ParameterType` は `EPropertyBagPropertyType` の列挙子名（`Bool` / `Int32` / `Int64` / `Float` / `Double` / `Name` / `String` / `Enum` / `Object` / `Struct`）。`ValueTypePath` は `Enum` / `Object` / `Struct` でのみ必須で、それ以外では省略が必要 — struct 型の `ValueTypePath` はさらに `FGameplayTag`（現時点で書き込み可能な唯一の struct 型）に限定される。既存のパラメータ名を再度追加しようとした場合は、上書きではなく拒否される。プレイセッション実行中は拒否 |
+| `AddSubsonicParameter` | `Scope`（`Collection` または `Event`。`Event` の場合は `EventTag` が必須）で選択された `FInstancedPropertyBag` へ、`ParameterName` という名前のパラメータを追加する。`ParameterType` は `EPropertyBagPropertyType` の列挙子名（`Bool` / `Int32` / `Int64` / `Float` / `Double` / `Name` / `String` / `Enum` / `Object` / `Struct`）。`ValueTypePath` は `Enum` / `Object` / `Struct` でのみ必須で、それ以外では省略が必要 — struct 型の `ValueTypePath` はさらに `FGameplayTag`（現時点で書き込み可能な唯一の struct 型）に限定される。既存のパラメータ名を再度追加しようとした場合は、上書きではなく拒否される。プレイセッション実行中は拒否。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `RemoveSubsonicParameter` | 選択された `Scope` のバッグから `ParameterName` のパラメータを削除する。`UnboundPropertyCount` / `ReboundPropertyCount` は、そのパラメータにバインドされていた全アクションプロパティの結果を分類する — rebind されたプロパティは、同名かつ型互換の Collection レベルのパラメータが引き継いだために解決を維持できたもの（`Scope: "Event"` の場合のみ発生しうる）。選択したスコープに `ParameterName` のパラメータが無い場合は `NotFound` で失敗。`AffectedEvents` は、削除の前後で指紋が変わったイベントの一覧で、秘密のプロパティの値だけが変わったイベントは載りません。参考の情報で、書き込みの安全には関わらないので、正確な集合が要るときはイベントを読み直してください。プレイセッション実行中は拒否 |
 | `SetSubsonicParameterValue` | 選択された `Scope` のバッグにある既存パラメータ `ParameterName` の既定値を設定する。`Value` はアクションプロパティの setter と同じ許可リストで検証され、`Float` / `Double` の NaN/Inf も拒否される。`Value` は元から JSON 値のため `ValueJson` は無く、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる（[参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照）。構造体・コンテナにはさらに `PropertyStructuredEdit` が必要で、参照の値は**既にロード済み**のアセットを指す（参照先は暗黙にロードされなくなった）。選択したスコープに `ParameterName` のパラメータが無い場合は `NotFound` で失敗。プレイセッション実行中は拒否 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密のとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 
@@ -4461,6 +4651,51 @@ PIE セッションのライフサイクル。実行中ワールドの操作は 
 | 🆓 `GetPIEState` | 現在の PIE 状態を返す — `Running`・`Stopped`・`Paused`・`Simulating` |
 
 PIE の遷移中（`LoadMap`・`PausePIE`・`ResumePIE`・`StartPIE`・`StopPIE`）に届いた呼び出しは `PreconditionFailed` で断ります（以前は `ExecutionFailed`）。シナリオの `RetryCount` はこれを再試行します。セッションがすでに動いているときの `StartPIE` は `NotAllowed` で断り、再試行されません。
+
+`StartPIE` は、新しいプロセス（`LaunchType` が `NewProcess`）のコマンドラインに予約された起動引数が入る起動を `PolicyViolation` で断ります。調べるのは、エディタがそのコマンドラインに書き込む文字列です。レベル名、`EditorEngine.InEditorGameURLOptions`、`LevelEditorPlaySettings.ServerMapNameOverride`、`LevelEditorPlaySettings.AdditionalServerGameOptions`、`LevelEditorPlaySettings.AdditionalServerLaunchParameters`、`LevelEditorPlaySettings.AdditionalLaunchParameters`、ローカライズのプレビュー言語、プレビューのプラットフォームの指定、ネットワークのエミュレーションのプロファイル名、PIE のログインの資格情報が対象です。子プロセスが UAIP の起動フラグ（`-uaip-...`）、UAIP の ini の上書き（`-ini:UAIP:`）、別のファイルから引数や設定を読ませる指定（`-CmdLineFile=`、`-iniFile=`、`-CustomConfig=`、`IniBootstrap=`、`DEFUAIPINI=`、`UAIPINI=`、そのほか名前が `INI=` で終わる全てのスイッチ。例: `DEFENGINEINI=`）として読む引数が、予約された引数です。拒否の文には、それを含む設定の名前だけを示し、値は出しません。どの Capability でも解禁できず、PIE は起動せず、設定も変わりません。
+
+通すには、その設定から引数を外してください。安全の設定は `Config/DefaultUAIP.ini` に書きます（子プロセスは同じプロジェクトの Config を読みます）。エディタから PIE を手で起動しても回避にはなりません。`StartPIE` を経由しない起動も調べます。詳しくは [Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) を参照してください。`StartPIE` のほかの起動先は子プロセスを起動しないので、その設定は調べません。
+
+### `SelectedViewport` の `StartPIE` が始まる場所
+
+`LaunchType` が `SelectedViewport` のとき、または `LaunchType` を省略していてエディタの Play の設定がビューポートのとき、セッションはレベルビューポートで始まります。レベルエディタのタブが別のタブ（アセットエディタなど）の後ろにあると、そのビューポートを表示しているウィンドウが無いので、エディタの Play ボタンと同じく新しいウィンドウで始まります。前にあるタブは前のままです。このとき `Result` に `LaunchedInNewWindow: true` が載り、理由がログに出ます。このキーが載るのはこの場合だけです。ビューポートで始めるには、先にレベルエディタを前に出してください（`OpenTabById` か手で）。
+
+Simulate（`Simulate: true`）は、タブが別のタブの後ろにあっても、レベルビューポートを使います。
+
+### `NewProcess` の `StartPIE` の拒否 ⚠️
+
+予約された引数のほかにも、`StartPIE` は次の場合に断ります。どの場合も、何かを要求する前に決まります。PIE は起動せず、設定も変わりません。
+
+| 状況 | `ErrorCode` | 応答に載るもの |
+|---|---|---|
+| 予約された起動引数（上記） | `PolicyViolation` | それを含む設定。どの Capability でも解禁できません |
+| 設定が許可リストの外にある、またはエンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、別の `-ini:`、プラグイン、メッセージバスやリモートコントロールの入口）を含み、セッションが `RuntimePIELaunchArgumentExecute` を持っていない | `CapabilityNotAvailable` | `Result.MissingCapabilities` は `["RuntimePIELaunchArgumentExecute"]` です。メッセージには、設定の名前、許可リストで足りるときはそれを通す ini の行（`+AllowedPIELaunchArguments=` または `+AllowedPIEURLOptions=`）、Capability の名前を示します。値は出しません |
+| 上と同じで、`RuntimePIELaunchArgumentExecute` が明示的に拒否されている | `PolicyViolation` | `Result.DeniedCapabilities`。付与は案内しません |
+| エンジンがまだ処理していない PIE の起動要求を持っている（起動先は問わない） | `TooManyRequests` | 待っている要求は上書きしません（以前は上書きしていました）。その起動が終わってから送り直してください |
+| PIE が動いている、またはモーダルダイアログが開いている | `NotAllowed` | 変わりません |
+
+許可リストの中身と、設定ごとの判定のしかたは [Runtime PIE の起動引数](safety.md#runtime-pie-の起動引数) にあります。
+
+### `NewProcess` の `StartPIE` の応答 ⚠️
+
+応答は、子プロセスを作り終えた後に、起動の結果を載せて返ります。以前は `TimeoutSeconds` に達して、プロセスが起動していても失敗になっていました。成功したとき `Result` には次が載ります。
+
+| キー | 型 | 意味 |
+|---|---|---|
+| `LaunchedProcessCount` | integer | 起動した子プロセスの数 |
+| `FieldsAllowedByCapability` | string の配列 | 許可リストの外にある設定が、セッションが `RuntimePIELaunchArgumentExecute` を持っているために通ったときだけ載ります。その設定の名前で、値は載せません。同じ設定を別のセッションや人も書けるので、この Capability は「呼び出したセッションが、その時点にあったものを受け入れる」という意味になります。この一覧は、それが何だったかを示します |
+
+起動は失敗で終わることもあります。
+
+- `ExecutionFailed` — 未保存のマップの保存の確認が拒否された、要求が取り消された、別の PIE 要求が先に処理された、または子プロセスを 1 つ以上起動できなかった（ほかが起動していた場合も同じです。起動したものはそのまま動き続けます）。メッセージに何が起きたかを示し、一部だけ起動したときは起動した数と失敗した数を示します。シナリオの `RetryCount` はこれを再試行し、試行のたびに同じ確認が開きます。
+- 設定は、子プロセスを作る直前にもう一度調べます。要求からその時点までの間（次のフレームまで、または確認のダイアログが開いている間）に編集されうるためです。元に戻せる設定（URL オプション、引数の欄、サーバーマップの上書き、サーバーの URL オプション、呼び出しの時点で選ばれていたネットワークのエミュレーションのプロファイル名）は、調べた値へ戻して起動を続けます。元に戻せない設定（開いているマップ、プレビュー言語、プレビューのプラットフォーム、ログインの資格情報、呼び出しの時点で選ばれていなかったプロファイル名）や、その間に取り下げられた Capability があると起動は終わります。子プロセスは作った直後に全て終了させ、呼び出しは、場合を決めるコードで失敗します。`PolicyViolation`（予約された引数、または Capability が拒否されている）、または `Result.MissingCapabilities` を伴う `CapabilityNotAvailable`（付与されていない）です。メッセージには設定の名前と、子プロセスを終了させたことを示します。複数の設定が別々の理由で失敗したときは、予約された引数、拒否、未付与の順でコードを 1 つ選び、メッセージには全てを並べます。
+- 呼び出しの後に変えられた設定には `RuntimePIELaunchArgumentExecute` は効きません。誰が書いたかを示せないので、プロセス全体に付与される `RuntimePIEUnattributedLaunchArgumentExecute` で判定します。報告される不足の Capability は、実際に適用されたほうです。
+- `Result.ChildProcessesStillRunning`（boolean）は、そのような拒否のとき、終了させるはずだった子プロセスを終了できなければ `true` になり、エディタのログに Error を記録します。載っていなければ、子は全て止まっています。拒否のコードだけでは、何も起動しなかったとは言えません。
+- 呼び出しがすでに `Timeout` を返していても、要求が最終的に処理されるときにこの最後の確認は実行されます。結果は応答の代わりに、エディタのログへ Warning として書かれます。
+
+### `StartPIE` の時間切れ ⚠️
+
+起動が終わる前に `TimeoutSeconds` に達したとき（例: 保存の確認が開いたままのとき）、`StartPIE` は起動先を問わず `Timeout` を返します。以前は `ExecutionFailed` でした。シナリオの `RetryCount` は `Timeout` を再試行**しません**。この再試行に頼っていたシナリオのステップは失敗するようになるので、`TimeoutSeconds` を長くしてください。`NewProcess` では、要求がエンジンに残って後から起動することがあり、そのときも子プロセスを作る直前の確認は実行されます。
 
 ### Toolset ブリッジ（3 件）🧩
 
@@ -4716,9 +4951,9 @@ PIE / Standalone でのテスト実行。
 >
 > - **`& | < > % ^`**: `cmd.exe` が解釈してしまうためです。エラー文は Gauntlet のプロファイルファイルを案内し、Gauntlet はそのファイルをシェルを通さずに読むと伝えます（下記）。
 > - **`"`**: どの経路でも、文字としてはテストに届きません。エラー文はこの旨を別の文で伝え、プロファイルファイルは案内しません。`TestName` と値はどれも二重引用符の中に書かれるので、空白などをまとめる目的なら引用符は要りません。`&` を運ぶためだけに `"x&y"` と書いていた場合は、プロファイルファイルを使ってください。
-> - **常に**: `..`、`\`、制御文字（C0・DEL・C1）、U+2028、U+2029、双方向の制御文字（U+200E、U+200F、U+202A〜U+202E、U+2066〜U+2069）、孤立サロゲート、長さの上限。
+> - **常に**: 予約された起動引数（下の `GauntletArgumentReservedLaunchArgument`）、`..`、`\`、制御文字（C0・DEL・C1）、U+2028、U+2029、双方向の制御文字（U+200E、U+200F、U+202A〜U+202E、U+2066〜U+2069）、孤立サロゲート、長さの上限。
 >
-> **これらの拒否の `Reason`。** どれも `InvalidParams` と並べて `Result.Reason` を返すので、ほかの `InvalidParams` と見分けられます。`Reason` の値は `GauntletArgumentEmpty`、`GauntletArgumentTooLong`、`GauntletArgumentControlCharacter`、`GauntletArgumentInjectionCharacter`、`GauntletArgumentQuoteCharacter`、`GauntletArgumentBackslash`、`GauntletArgumentMalformedTestName`、`GauntletArgumentMalformedKey`、`GauntletArgumentDotDot` のいずれかです。最初に拒否された入力を示します（テスト名をパラメーターより先に、パラメーターはキーの順に判定します）。
+> **これらの拒否の `Reason`。** どれも `InvalidParams` と並べて `Result.Reason` を返すので、ほかの `InvalidParams` と見分けられます。`Reason` の値は `GauntletArgumentEmpty`、`GauntletArgumentTooLong`、`GauntletArgumentControlCharacter`、`GauntletArgumentInjectionCharacter`、`GauntletArgumentQuoteCharacter`、`GauntletArgumentBackslash`、`GauntletArgumentMalformedTestName`、`GauntletArgumentMalformedKey`、`GauntletArgumentDotDot`、`GauntletArgumentReservedLaunchArgument` のいずれかです。最初に拒否された入力を示します（テスト名をパラメーターより先に、パラメーターはキーの順に判定します）。
 >
 > | `Reason` | 最初に拒否された入力 |
 > |---|---|
@@ -4731,6 +4966,7 @@ PIE / Standalone でのテスト実行。
 > | `GauntletArgumentMalformedTestName` | テスト名が文法の外: 括弧の対応が崩れている、空の要素がある、閉じ括弧の後に文字がある |
 > | `GauntletArgumentMalformedKey` | パラメーターのキーに、許される文字の外の文字（非 ASCII の文字など）がある |
 > | `GauntletArgumentDotDot` | `..` がある |
+> | `GauntletArgumentReservedLaunchArgument` | テスト名・キー・値・組み立てた `-Key=Value` に、子プロセスが UAIP の起動フラグ（`-uaip-`）、UAIP の ini の上書き（`-ini:UAIP:`）、別のファイルから引数や設定を読ませる指定（`-CmdLineFile=`、`-iniFile=`、`-CustomConfig=`、`IniBootstrap=`、`DEFUAIPINI=`、`UAIPINI=`）として読む引数がある。文字列のどの位置でも判定し、どの Capability でも解禁できない（`GauntletUnrestrictedArguments` でも通らない）。子プロセスは同じプロジェクトの Config を読むので、UAIP の設定は `Config/DefaultUAIP.ini` に書く。拒否は値を出さない |
 >
 > `GauntletUnrestrictedArguments` だけで通せる引数は `CapabilityNotAvailable` で拒否され、これらの値は付きません。
 >
@@ -4923,7 +5159,7 @@ Runtime での入力注入と Enhanced Input 状態検査。PIE 必須。
 | ゲーム層がまだ無い | `PreconditionFailed`（再試行）。場所を特定できない場合は `NotAllowed` |
 | Capability が許可されていない | 名前を示した `CapabilityNotAvailable`（エディタ用に予約されたキーでは、当たったショートカットの名前と、ゲームパッドの「戻る」を使う案内も添えられます）。明示的に拒否している場合は `PolicyViolation` |
 | クリックでゲームビューポートがマウスを掴んでいる（入力モードがゲーム専用）、対象なしのキー・文字でフォーカスがゲームビューポートそのものにある、ドラッグ中、モーダルがどれか開いている、ゲームビューポートの外のメニューが開いている | `NotAllowed`。フォーカスとマウスキャプチャの状態が添えられます。入力モードは勝手に変えません（`SetInputMode` を使ってください）。ゲーム自身の UI のドロップダウンが開いているだけなら妨げになりません |
-| ゲームを載せているウィンドウが最小化または非表示（`Reason: HostWindowUnavailable`。[キャプチャが断られるとき](#キャプチャが断られるとき)を参照） | `NotAllowed`。ホストウィンドウがまだ無い場合は `PreconditionFailed` |
+| ゲームを載せているウィンドウが最小化または非表示（`Reason: HostWindowUnavailable`。[キャプチャが断られるとき](#キャプチャが断られるとき)を参照） | `NotAllowed`。ホストウィンドウがまだ無い場合と、ゲームビューポートが別のタブの後ろにある場合は `PreconditionFailed`（待って解消するのは前者だけ） |
 | 対象が無い、またはビューポートに追加されていない | `NotFound` |
 | 検索の後で画面が作り直された | `Conflict`（検索し直す） |
 | 対象が非表示または無効 | `NotAllowed` |
