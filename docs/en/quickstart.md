@@ -8,7 +8,7 @@ This page gets you from a fresh checkout to running your first UAIP command from
 
 ## What you need
 
-- **UE 5.7 or 5.8** project on Windows
+- **UE 5.7 / 5.8 / 5.9** project on Windows
 - One of: **Claude Code**, **Codex CLI**, **Cursor**, **Windsurf**, or **GitHub Copilot Chat** (any MCP-capable client works)
 
 ---

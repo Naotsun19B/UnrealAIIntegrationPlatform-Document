@@ -142,6 +142,8 @@ Layer 1.5（役割）も、役割を識別するトークン認証も、**事故
 
 Unreal Engine の `ModelContextProtocol` プラグインは、UAIP の MCP Bridge とは別にサーバーを起動します。**公式サーバーに送った要求には UAIP の Safety Policy が適用されません。** 使わない場合は停止し、次回起動しないように設定、起動引数、外部の起動元を見直してください。
 
+UE 5.9 では、公式サーバーが既定でエディタと一緒に始まり、認証が無く、同じ端末の別のクライアントがそこからシェルのコマンドに届きます。UAIP はこれを止められず、これのために新しい DefaultDenied の Capability は足していません。何が開いているかと止め方は [セキュリティモデル → UE 5.9 の公式の MCP サーバー](security.md#ue-59-の公式の-mcp-サーバー) を参照してください。
+
 ### Win64 の起動時警告
 
 この機能を組み込んだビルドでは、起動中に一度だけ同じプロセスの公式サーバーの状態を確認します。対象はゲーム（`-game` を含む）、専用サーバー、コマンドレット、描画できないプロセス（`-nullrhi` など）です。Server / Client でもエンジンの既定設定で公式プラグインが組み込まれることがあります。自動起動、明示的な起動、外部管理のいずれでも、次の条件に該当すると、自動テスト中も含めてプロセスごとに最大 1 件の Warning が `LogUAIPCore` に出ます。
@@ -537,7 +539,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 >
 > - どちらの行も任意の処理の実行を許すので、それが許される環境にだけ付与してください。UAIP に同梱の `DefaultUAIP.ini` はどちらも付与しておらず、コメントで案内しているだけです。`[UAIP.SafetyPolicy]` に行を足してからエディタを起動するか、足した後に `ReloadCapabilities` を呼んでください。
 > - **付与は、ロールで外していないすべてのセッションに届きます。** `[UAIP.Roles]` はロールが失うものだけを書くので、`+AllowedCapabilities` の行は、その Capability を `DeniedCapabilities` に書いていないロールのすべてのセッションに効きます。あるロールに UI の操作を許したくないときは、そのロールの `DeniedCapabilities` に `EditorUIAutomationExecute` を足してください。`EditorExecutionUtilityBlueprintExecute` も同じです。
-> - **`EditorKeyboardInput` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInput` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomation` を禁止します。
+> - **`EditorKeyboardInput` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInput` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomation` を禁止します。禁止を外すには、`+DeniedCapabilities` の行を消してエディタを起動し直してください。`ReloadCapabilities` では禁止は外れません。
 > - **1 つ禁止しても、すべての Editor Utility Blueprint が止まるわけではありません。** `RunEditorUtilityBlueprint` だけが実行の口ではありません。`OpenTabById`（`EditorTabSpawn`）は、開いたことのある Editor Utility Widget のタブを開き直せます。`ValidateAssets`（`AssetValidation`）は、プロジェクトが登録した検証用のもの（Editor Utility Blueprint のこともあります）を実行します。UI の操作・キー入力・コンソールコマンド・Python のどれかを許可しているセッションも、1 つ起動できます。`EditorExecutionUtilityBlueprintExecute` を禁止して止まるのは `RunEditorUtilityBlueprint` だけです。
 > - `AcceptDialog` と `CancelDialog` も `EditorUIAutomationExecute` を要るコマンドです。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
 

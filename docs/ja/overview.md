@@ -1,4 +1,4 @@
-![UE Version](https://img.shields.io/badge/Unreal%20Engine-5.7%20%2F%205.8-0e1128?logo=unrealengine&logoColor=white)
+![UE Version](https://img.shields.io/badge/Unreal%20Engine-5.7%20%2F%205.8%20%2F%205.9-0e1128?logo=unrealengine&logoColor=white)
 [![License: Fab Standard License (Fab EULA)](https://img.shields.io/badge/License-Fab%20Standard%20License%20%28Fab%20EULA%29-blue)](https://www.fab.com/ja/eula)
 [![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/Naotsun_UE?style=social)](https://twitter.com/Naotsun_UE)
 
@@ -39,7 +39,7 @@
 Claude Code・Codex CLI・Cursor・Windsurf・GitHub Copilot といった AI ツールが **Model Context Protocol (MCP)** 経由で接続し、意味レベルのコマンドを発行できます。座標クリックや壊れやすい UI スクリプトに頼る必要はありません。
 
 主な機能：
-- **Editor 操作** — アセットの開閉・保存、Blueprint 編集、アクター操作、Automation Test の実行、Sequencer の制御まで、1,300 以上の UAIP コマンド（公式 UE 5.8 [Toolset](glossary.md#toolset--toolset-bridge) への 420+ ブリッジコマンドを含め合計 1,700+）で Editor のほとんどの機能をカバー
+- **Editor 操作** — アセットの開閉・保存、Blueprint 編集、アクター操作、Automation Test の実行、Sequencer の制御まで、1,300 以上の UAIP コマンド（公式 UE 5.8 [Toolset](glossary.md#toolset--toolset-bridge) への 420+ ブリッジコマンドを含め合計 1,700+）で Editor のほとんどの機能をカバー。UE 5.9 では `Toolset.*` のうち 159 件が使えません（[一覧](ue59-unavailable-bridges.md)）
 - **視覚的・構造的な観測** — 任意の Editor タブやビューポートのスクリーンショット取得、ワールド状態 / Slate ウィジェットツリー / エディタ状態の JSON ダンプを [Artifact](glossary.md#artifactアーティファクト) として返却
 - **Runtime / [PIE](glossary.md#pieplay-in-editor) 制御** — PIE の開始と停止、アクターのスポーン、入力の注入、Gauntlet テストの実行、アクタープロパティのアサート
 - **Runtime の観測と診断** — 実行中のゲームで、AI キャラクターが何を知覚しているか、Behavior Tree・StateTree のどのノードを実行しているか、ナビゲーションの経路、アニメーションの状態、ネットワークのレプリケーション、Mass エンティティ、Chaos の破壊、稼働中のサブシステム、ゲームビューポートの UI を観測できる。SaveGame のスロットを用意・復元して、決まったセーブからテストを始めることもできる
@@ -68,7 +68,7 @@ MCP Bridge は AI クライアントからのツール呼び出しを、エデ�
 
 ## 動作環境
 
-対象バージョン : UE 5.7 / 5.8  
+対象バージョン : UE 5.7 / 5.8 / 5.9  
 対象プラットフォーム : Windows  
 Python : 3.10 以降（MCP Bridge に必要）
 
@@ -140,4 +140,4 @@ Fab で配布される製品版は [Fab Standard License (Fab EULA)](https://www
 
 ## 更新履歴
 
-**現在のバージョン**: 1.3.0（2026-11-26 リリース）― 製品版は [Fab で公開中](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff) です。詳細な更新履歴とバージョニング方針は [更新履歴](changelog.md) を参照してください。
+**現在のバージョン**: 1.3.1（2026-12-17 リリース）― 製品版は [Fab で公開中](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff) です。詳細な更新履歴とバージョニング方針は [更新履歴](changelog.md) を参照してください。

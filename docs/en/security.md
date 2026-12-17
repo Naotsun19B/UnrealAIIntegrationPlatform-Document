@@ -23,6 +23,37 @@ The threats it does **not** mitigate:
 - An attacker with shell access to the host can read `Saved/UAIP/EditorHttpAuthToken.txt` and impersonate the AI client. Treat the host as the trust boundary.
 - A malicious project on the same machine that loads UAIP itself can register arbitrary commands. Don't load untrusted UAIP-bearing projects.
 - Prompt-injection attacks against the AI client are out of scope for UAIP — they need to be addressed by the client itself.
+- The MCP server that comes with UE 5.9 is outside UAIP's capabilities and Safety Policy — see [UE 5.9 official MCP server](#ue-59-official-mcp-server).
+
+---
+
+## UE 5.9 official MCP server
+
+UE 5.9 comes with an MCP server of its own (the official MCP server). It is not part of UAIP.
+
+**UAIP's safety covers only what goes through UAIP.** The official MCP server and its tools (calling directly the official tools that the `Toolset.*` commands are built on) are outside UAIP's capabilities and Safety Policy. UAIP cannot stop them.
+
+**On UE 5.9 it listens without you doing anything.** Starting the editor starts it: the `ModelContextProtocol` plugin has `EnabledByDefault: true`, line 1025 of the engine's `Config/BaseEditorPerProjectUserSettings.ini` sets `bAutoStartServer=True`, the default address is `localhost:8000/mcp`, and there is no authentication.
+
+**It reaches shell commands.** `AllToolsets` (enabled by default) enables `ShellToolset` in the Win64 editor. In the default state of UE 5.9, another client on the same machine can therefore call `RunShellCommand` (which runs PowerShell with `-ExecutionPolicy Bypass`) through the official MCP server. The toolset is hidden only when the permission provider reports that it is restricted. This reaches arbitrary code execution, which UAIP denies by default, without going through UAIP. In the initial state of UE 5.8 the official plugin is disabled.
+
+**How to stop it.**
+
+- The editor shows a notification. "Turn Off" stops the server now and also sets it not to start next time.
+- By hand: the console command `ModelContextProtocol.StopServer`, and the setting `bAutoStartServer` (`UModelContextProtocolSettings`, stored in `EditorPerProjectUserSettings`; the section is `/Script/ModelContextProtocolEngine` on UE 5.8 and `/Script/ModelContextProtocol` on UE 5.9).
+- The launch argument `-ModelContextProtocolStartServer` (old name `-StartModelContextProtocolServer`) takes precedence over the setting. If the server is started by a launch argument or by the Unreal Canvas integration plugin, it starts again next time until you remove the argument or disable the plugin.
+
+**When there is no notification.** A launch that no person is watching (command line only, nothing drawn on screen, a dedicated server, a launch as a game) gets no notification. **On UE 5.9 the official MCP server also runs when the editor is started with `-game`, and nobody is told.**
+
+**Limits of the gate on presses by an AI.** An AI that works through UAIP cannot press the buttons of the notifications meant for people. The gate cannot tell the following apart from a person, and lets them through:
+
+- a press by an AI that does not go through UAIP (for example one connected to the official MCP server);
+- a press set up for a later tick by Python or other code run through UAIP (running scripts is denied by default);
+- a Space or Enter that a person presses for another purpose after an AI has only put the focus on the button with `PressKey`.
+
+A person who presses one of these buttons while an AI command is in progress (while a dialog it opened or the display of a long operation is shown) is refused; press it again once the command has finished. Whether an AI that can write the settings ini files may change how the notification appears is left to the settings write capabilities.
+
+UAIP adds no new DefaultDenied capability for the official MCP server.
 
 ---
 

@@ -101,6 +101,10 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 
 付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます。先に [Safety & Capabilities](safety.md#エディタ操作) を読んでください。`RunEditorUtilityBlueprint` も、`EditorExecutionUtilityBlueprintExecute` で同じ扱いです。
 
+### UAIP の安全の仕組みは、UE 5.9 の公式の MCP サーバーにも効きますか？
+
+効きません。UAIP の Capability と Safety Policy が効くのは、UAIP を通した操作だけです。UE 5.9 ではエディタが既定でエンジン自身の MCP サーバーを認証なしで始め、UAIP はそれを止められません。何が開いているかと止め方は [セキュリティモデル → UE 5.9 の公式の MCP サーバー](security.md#ue-59-の公式の-mcp-サーバー) を参照してください。
+
 ### AI に対して実質的に Read-Only として運用できますか？
 
 できます。`[UAIP.SafetyPolicy]` に `ReadOnly=True` を設定すれば、Capability セットに関係なく変更系コマンドが `PolicyViolation` を返すようになります。評価環境やサンドボックスとして使う場合に有効です。
@@ -162,7 +166,7 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 
 リポジトリの [Issue](../../issues) に、以下の情報を添えて起票してください：
 
-- UE バージョン（5.7 / 5.8 とマイナー番号）
+- UE バージョン（5.7 / 5.8 / 5.9 とマイナー番号）
 - デモ版か製品版か
 - 失敗したコマンド名とパラメータ
 - レスポンスの `ErrorCode` と `ErrorMessage`

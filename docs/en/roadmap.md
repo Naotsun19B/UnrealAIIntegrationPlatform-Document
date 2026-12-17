@@ -13,7 +13,7 @@ Items below are planned or under investigation. No specific release dates are co
 ## Engine Version Support
 
 ### Backward compatibility to UE 5.6 and earlier
-UAIP currently targets UE 5.7 and 5.8. Support for UE 5.6 and older versions is under evaluation for a future release. Demand for UE 5.5 and earlier will be assessed separately.
+UAIP currently targets UE 5.7, 5.8 and 5.9. Support for UE 5.6 and older versions is under evaluation for a future release. Demand for UE 5.5 and earlier will be assessed separately.
 
 ### Linux / macOS Support
 UAIP currently supports Windows (Win64) only. Linux and macOS support is under evaluation and will be considered when sufficient demand and a suitable test environment are available.

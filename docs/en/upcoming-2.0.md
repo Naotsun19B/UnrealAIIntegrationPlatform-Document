@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-11-27 (see "Update history" at the end)
+> Last updated: 2026-12-14 (see "Update history" at the end)
 
 ## About this page
 
@@ -233,9 +233,9 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a command that stops at its own deadline returns `Timeout`
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
-- **Now:** `WaitForShaderCompilation`, `RecompileGlobalShaders` and `CompileLiveCoding` succeed with `Status: "Timeout"` in their artifact. `WaitForCondition` and `RunFunctionalTest` return `ExecutionFailed` with `Data.TimedOut: true`. For example, `StartPIE`, `LoadMap`, `WaitForWidget`, `CompileNiagaraSystem` and `FillForm` also differ.
-- **2.0.0:** They return `Timeout`. The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
-- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move.
+- **Now:** `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding` and `FindGameplayTagReferencers` succeed when they run out of time: the first three with `Status: "Timeout"` (or `CompileState: "Timeout"`) in their artifact, and `FindGameplayTagReferencers` with `TimedOut: true` in its artifact. `FillForm` succeeds as well when the overall deadline is reached with fields it has not touched. `WaitForCondition` and `RunFunctionalTest` return `ExecutionFailed` with `Data.TimedOut: true`. For example, `StartPIE`, `LoadMap`, `WaitForWidget`, `CompileNiagaraSystem` and `FillForm` also differ.
+- **2.0.0:** They return `Timeout`, with `Success: false`. The five commands that succeeded now fail: `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding`, `FindGameplayTagReferencers` and `FillForm` (the last only when fields remain untouched at the overall deadline; it returns `Timeout` even if some of the fields it did process failed, and the result of each field stays in `FieldResults`). The artifact keeps `Status: "Timeout"` and `CompileState: "Timeout"`. `FindGameplayTagReferencers` returns the referencers it found so far in `Result`, so a call that missed some is not read as a success. `RecompileGlobalShaders` no longer keeps waiting for the compile after the deadline: it returns at the deadline and the compile goes on in the editor (read it with `WaitForShaderCompilation`). The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
+- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move. A script that treated a successful response of the five commands as "finished" has to check `ErrorCode: Timeout` as well.
 
 ### ⚠️ Breaking: the HTTP status of `Timeout` is 504
 - **Now:** `Timeout` is HTTP 408, as `api.md` documents.
@@ -246,11 +246,6 @@ Everything here already works in 1.3.0.
 - **Now:** A request that the queue does not accept while the engine is exiting returns `InternalError`.
 - **2.0.0:** It returns `NotAllowed` with `Reason: EngineExitRequested`.
 - **Migrate:** Treat it as a refusal, not an internal error.
-
-### ⚠️ Breaking: `CapabilityNotAvailable` is HTTP 403
-- **Now:** `CapabilityNotAvailable` is sent with HTTP 503, although `api.md` documents 403.
-- **2.0.0:** It is sent with HTTP 403, as documented.
-- **Migrate:** If your scripts read the HTTP status directly, accept 403.
 
 ### ⚠️ Breaking: a request refused by the origin restriction is `PolicyViolation`
 - **Now:** An HTTP request refused because of where it comes from returns an `ErrorCode` of `Forbidden`, which is not in the table of `ErrorCode` values.
@@ -279,8 +274,13 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a limit outside the allowed range is refused
 - **Now:** A command rounds a time limit into its range (for example `CompileNiagaraSystem`, the LiveLink discovery and the lower limit of `WaitForWidget`), or accepts a value that has no effect (the `TimeoutSec` of `RunEditorPythonScript`).
-- **2.0.0:** A value outside the allowed range returns `InvalidParams`.
+- **2.0.0:** A value outside the allowed range returns `InvalidParams`, and the command does not run. The range is declared in the schema (`Minimum`, `Maximum` and `ExclusiveMinimum`) and is read with `DescribeCommand`. A value that has a special meaning stays inside the range (the `AbortAfterSeconds` of `RunEditorPythonScript`: 0 means "do not abort"). For example, the ranges are `CompileNiagaraSystem` 5 to 110 seconds, `WaitForWidget` 0.05 to 30 seconds for the timeout and 0.05 to 5 seconds for the polling interval, `LoadMap` and `StartPIE` above 0 up to 120 seconds, the shader and Live Coding commands 5 to 300 seconds, and `DiscoverLiveLinkMessageBusProviders` 1 to 30 seconds for `DurationSeconds`.
 - **Migrate:** Send a value inside the range that `DescribeCommand` declares.
+
+### `CompileNiagaraSystem` measures its deadline by the clock on the wall
+- **Now:** The deadline is the sum of the editor's frame times, so a slow frame makes the call wait longer than the number of seconds you passed.
+- **2.0.0:** The deadline is measured by real elapsed time, so it ends at the number of seconds you passed, and a call can end sooner than in 1.x when the editor's frames are slow.
+- **Migrate:** Pass a deadline that is long enough for the compile, and do not rely on the extra wait.
 
 ### ⚠️ Breaking: a field of an AnimNotify that cannot be edited is `PolicyViolation`
 - **Now:** The generic property commands return `NotAllowed` for a field of an AnimNotify that cannot be edited.
@@ -451,7 +451,7 @@ Everything here already works in 1.3.0.
 - **Migrate:** Pass `AfterStateId` to keep the position you want.
 
 ### `DragGraphNode` and `ConnectGraphPins` are Deprecated
-- **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab.
+- **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab. From 1.3.1 they need `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`; granting it allows arbitrary code to run.
 - **2.0.0:** Deprecated in 2.0.0; the name keeps being accepted. Use the move and connect commands of each domain instead. Their parameters and response stay as they are in 1.x; the shared graph keys on this page (such as `NodeId`, `Output*` and `Input*`) and the new meaning of `TabId` do not apply to them. They become Deprecated in the release in which every domain has its own move and connect commands; until then they are not marked Deprecated. Once they are, the `DeprecationWarning` of a successful call names the command to use for each domain, and there is no single `MigrationTarget`.
 - **Migrate:** Calls written for 1.x keep working. Connect with the command of the domain (for example `ConnectBlueprintPins`). Move a node with `SetNodePosition` for Control Rig or `RepositionPCGNode` for PCG; the commands that move a node in the other domains are added in 2.0.0.
 
@@ -523,6 +523,21 @@ Everything here already works in 1.3.0.
 - **Now:** A command that stops at its deadline says so under keys of its own. `WaitForCondition` and `RunFunctionalTest` return `Data.TimedOut: true` (added in 1.3.0), `RunEditorPythonScript` returns `Data.Aborted: true` when it aborts, and a command whose wait in the queue ran out returns `NotExecuted: true`. Some commands say it only in the message, for example `AcquireItems`.
 - **2.0.0:** The three keys are removed. A deadline is read from `ErrorCode: Timeout` and `Result.WorkAfterTimeout`, which is `NotStarted` (nothing was started), `Stopped` (the work was stopped, or the command only waited) or `StillRunning` (the editor goes on). When it is `StillRunning` and a command can check the result later, `Result.SuggestedCommands` names it. Values observed before the deadline may be in `Result`. `WaitForPendingInteraction` is Deprecated and keeps its 1.x response; `UAIP.Core.WaitForJob` (added in 2.0.0) returns `WorkAfterTimeout` (see "The commands that ask about, cancel or wait for the jobs of one family are Deprecated").
 - **Migrate:** Branch on `ErrorCode`, then read `WorkAfterTimeout`. See also "ErrorCode and refusals".
+
+### ⚠️ Breaking: the keys that mark a deadline, and the elapsed-time keys of these commands, are replaced
+- **Now:** `RunFunctionalTest` writes `"TimedOut"` as the `Result` of a report that ran out of time. The artifacts of `WaitForCondition` and `FindGameplayTagReferencers` carry `TimedOut`, and the artifact of `WaitForWidget` carries `TerminationReason: "TimedOut"`. `RunEditorPythonScript` returns `Aborted` and `NotExecuted: false`, and a command whose wait in the queue ran out returns `NotExecuted: true`. The `ElapsedSeconds` of `FillForm` and `WaitForWidget` is a string, and other commands of this kind use `ElapsedMs`, `ElapsedSec`, `ExecutionTimeSec` or `WaitedSeconds` (for example `WaitSeconds`, `CompileLiveCoding`, the shader waits and `RunGauntletTest`).
+- **2.0.0:** The `Result` of the `RunFunctionalTest` report is `"Timeout"`. The `TimedOut` keys, `TerminationReason: "TimedOut"`, `Aborted` and `NotExecuted` are removed (the `TerminationReason: "Matched"` of a match stays). A command whose wait in the queue ran out returns `WorkAfterTimeout: NotStarted`. Every elapsed time is `ElapsedSeconds`, a number of seconds that can have a fraction. The time of a single test inside the report of `RunAutomationTest`, `RunAutomationSpec` and `RunRuntimeAutomationTest` does not change.
+- **Migrate:** Read `ErrorCode: Timeout` and `WorkAfterTimeout` instead of these keys, and read `ElapsedSeconds` as a number.
+
+### ⚠️ Breaking: the `Result` of a deadline of a Toolset command and of `LoadPrimaryAsset` is an object
+- **Now:** When a `Toolset.*` command or `LoadPrimaryAsset` runs out of time, `Result` is `null`.
+- **2.0.0:** `Result` is an object that carries `WorkAfterTimeout`. A deadline of a `Toolset.*` command is always `StillRunning`, and carries no `SuggestedCommands`.
+- **Migrate:** Do not treat a `null` `Result` as the sign of a deadline.
+
+### ⚠️ Breaking: a scenario no longer retries a step that ran out of time
+- **Now:** A step that ran out of time and returned `ExecutionFailed` (for example `LoadMap`, `CompileNiagaraSystem`, creating a GameFeature plugin and `WaitForCondition`) is retried when the step has a retry set.
+- **2.0.0:** These steps return `Timeout`, and a scenario does not retry a `Timeout`, whatever `WorkAfterTimeout` says. The step fails and the scenario stops. A step that succeeded before and now returns `Timeout` (for example `WaitForShaderCompilation`) fails the step in the same way. The reason is that a step that started something would run twice, and a retry would wait beyond the deadline the step declared.
+- **Migrate:** Give the step a longer deadline, or put a command that checks the state (the one named in `Result.SuggestedCommands`) in a later step.
 
 ### ⚠️ Breaking: a wait for a response that runs out is reported in the same form on every route
 - **Now:** The form depends on the route. HTTP returns 408 with `ErrorCode: ExecutionFailed`, MCP returns an HTTP 200 with a JSON-RPC error -32000 (the number of "rate limit exceeded"), and WebSocket sends `{"event":"CommandTimeout","requestId": …}` and drops the completion that arrives later.
@@ -709,6 +724,31 @@ Everything here already works in 1.3.0.
 - **2.0.0:** It is 504 (see "ErrorCode and refusals").
 - **Migrate:** If your own script decides `Timeout` from the HTTP status, decide it from `ErrorCode` instead.
 
+### ⚠️ Breaking: the bridge becomes one executable, and the way you register it changes
+- **Now:** The bridge is a Python program (`thin_proxy.py` with a `.venv`). The installer prints a registration snippet that starts it with the venv's Python and `thin_proxy.py` in `args`.
+- **2.0.0:** The bridge is a single executable, `uaip-mcp-bridge.exe`, and Python is no longer needed. You register the executable itself as `command`, with no `args`. `install` and `repair` of the executable replace the shell installers.
+- **Migrate:** After moving to 2.0.0, run `uaip-mcp-bridge.exe install` and register the snippet it prints in your AI client again. The old registration stops working because the Python files are removed. `install` reads `EngineAssociation` from your `.uproject`, looks for that engine's `UnrealEditor.exe` in the registry and the default install folder, and writes the path to `editor_path` in `config.json` only when it is still empty. If it finds no engine, `install` still succeeds and tells you to set `editor_path` (or `UAIP_UE_EDITOR_PATH`) yourself.
+
+### ⚠️ Breaking: a refused `uaip_reload_config` because of the launch arguments returns `PolicyViolation`
+- **Now:** When `uaip_reload_config` refuses the extra launch arguments (`EditorExtraArgs`) that the screening does not allow, it returns `InvalidParams`.
+- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument is never shown. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file is refused the same way, with `DeclineReason: CmdMetacharacter`. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now.
+- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument refusals.
+
+### A reload while the editor is starting is refused
+- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason.
+- **2.0.0:** The bridge refuses it, changing nothing, and records nothing in `LastReloadError`. While the launch or restart is in progress, the answer is `TooManyRequests` with `Result.DeclineReason: EditorLaunchInProgress`; try again after it finishes. When the wait for the launch has run out and the editor is still not verified, the answer is `NotAllowed` with `Result.DeclineReason: EditorLaunchUnverified`; wait for the editor to answer, or close it, then try again.
+- **Migrate:** If your client calls `uaip_reload_config` right after a tool call that starts the editor, retry on `TooManyRequests`.
+
+### The usage guides are no longer deployed; the AI reads them through `uaip_read_guide`
+- **Now:** The installer and `check-guides` copy the usage guides into `~/.claude/` (or another place) for the AI client to load.
+- **2.0.0:** The guides ship inside the plugin and the bridge serves them through the `uaip_read_guide` tool. `check-guides`, `install.ps1`, `install.sh` and `install.cmd` are gone, and nothing deploys guides.
+- **Migrate:** Remove the lines of your AI client's instructions that load the old copies (for example `@uaip/guides/index.md` in `~/.claude/CLAUDE.md`) and delete the copies. Tell the AI to call `uaip_read_guide` with `Name: "index"` first.
+
+### `allow_reload_bridge_code` is ignored, and the bridge is downloaded from a different place
+- **Now:** `allow_reload_bridge_code` lets the bridge reload its own Python code. The bridge is a zip in the Releases of the documentation repository.
+- **2.0.0:** The setting is accepted and ignored (the ignore is shown at start and in `Result.IgnoredSettings` of `uaip_get_editor_status`). A replaced executable is reported by `uaip_reload_config` and `uaip_get_editor_status`, and takes effect after you restart the AI client. The bridge is distributed as a release archive with a sha256 and a GitHub attestation. Windows may block the unsigned executable (Mark of the Web, Smart App Control); see [Troubleshooting](troubleshooting.md). The download address is announced with the 2.0.0 release.
+- **Migrate:** Remove `allow_reload_bridge_code` from your `config.json` (or let `install` / `repair` remove it), and take the 2.0.0 bridge from the new address.
+
 ## Changed since the 1.3.0 notice
 
 The 1.3.0 changelog gave notices that this page now states differently. Each item says what the 1.3.0 changelog said and what is true now. The changelog entries carry a note that points here. The 1.3.0 notices are under [UAIP Plugin 1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -735,3 +775,8 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-11-27: The basis of the ⚠️ mark in the [Versioning Policy](changelog.md#versioning-policy) of the changelog was changed. From the release after 1.3.0, it is the calls that succeeded in 1.3.0.
 - 2026-11-27: The [Deprecation policy](changelog.md#deprecation-policy-rarely-removed) of the changelog was rewritten. It now has two exceptions: removing a command when Epic removes an engine API, and removing an `Experimental` command that was announced beforehand.
 - 2026-11-27: How `DragGraphNode`, `ConnectGraphPins` and the job commands of one family stay in 2.0.0 was decided: they keep their 1.x form and become Deprecated when the commands that replace them exist. `UAIP.Core.WaitForJob` and the change from `ArtifactIds` to `Artifacts` in a scenario were added.
+- 2026-12-11: The `Now` line of `DragGraphNode` and `ConnectGraphPins` says that, from 1.3.1, they also need `EditorUIAutomationExecute`.
+- 2026-12-13: The item that `CapabilityNotAvailable` becomes HTTP 403 was removed. It was fixed in 1.3.1, so nothing changes in 2.0.0.
+- 2026-12-14: The deadline of a command was added in more detail: the commands that fail instead of succeeding when they run out of time, the ranges that are refused, the replaced keys, a `Result` that is an object, the scenario retry, and the wall clock of `CompileNiagaraSystem`.
+- 2026-12-14: Added the change of the MCP Bridge to a single executable, the end of guide deployment, and the change of where the bridge is downloaded.
+- 2026-12-14: Added the `PolicyViolation` code for refused launch arguments, the refusal of a reload while the editor is starting, and what `install` now does about `editor_path`.

@@ -65,7 +65,7 @@ To let the AI answer a dialog that a write opened (see [Modal dialogs opened by 
 - **`CancelDialog` alone cannot allow cancelling only.** The list is per command, and `ButtonLabel` lets it press any button, `Continue` included.
 - `GetActiveDialog` and `HealthCheck` are always allowed while a dialog is open and need no entry. With [`[UAIP.ModalDialog]`](#uaipmodaldialog--closing-a-dialog-nobody-answers-off-by-default) `HandleDialogsOpenedByWrites` set to `true`, without `AcceptDialog` or `CancelDialog` on the list, the Material Apply and `Undo` / `Redo` confirmations are treated as canceled instead of being shown. With it `false` (the default), the list does not change that: the Material Apply confirmation is always canceled without being shown, and the `Undo` / `Redo` confirmation is always shown.
 
-Answering also needs a grant: `AcceptDialog` and `CancelDialog` require `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`, so add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` too. Granting it allows arbitrary code to run and reaches every session that no role excludes (see [Safety & Capabilities](safety.md#editor-operations)). Without it the answering commands stay on the list but cannot answer, and the editor logs a warning at startup that names them. To leave dialogs to a person instead, remove the two commands from this list.
+Answering also needs a grant: `AcceptDialog` and `CancelDialog` require `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`, so add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` too. Granting it allows arbitrary code to run and reaches every session that no role excludes (see [Safety & Capabilities](safety.md#editor-operations)). Without it the answering commands stay on the list but cannot answer, and the editor logs a warning at startup that names them. To leave dialogs to a person instead, remove the two commands from this list. If you update to 1.3.1 with the two commands on the list and want to keep answering, add the grant line after replacing the plugin and before you first start the editor: a dialog that opens while the grant is missing cannot be answered, and neither editing the ini nor `ReloadCapabilities` helps once it is open.
 
 To close a menu that was opened from inside a modal dialog, add `UAIP.Editor.UIAutomation.DismissMenus` to this list (for example `StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`; the default entries must be kept in the value because the key replaces the default) and restart the editor; the command pump does not need to be on. Without it, `DismissMenus` is refused while the dialog is up (or, with the pump on, waits in the queue until the dialog is closed). Only this one UI command is meant to be added: it changes the state of Slate's menu stack and nothing else.
 
@@ -158,7 +158,7 @@ Controls whether session metadata (id, command log, key-value context) is persis
 | `MaxAllowedLifetimeHours` | float | `168.0` | `[1.0, 87600.0]` | Hard upper bound on total session lifetime even with renewals |
 | `MaxScanFiles` | int32 | `1000` | `[1, 100000]` | Max files scanned on startup when rehydrating persisted sessions |
 
-CLI equivalents: `-uaip-session-enabled` / `-uaip-session-sub-directory=...` / `-uaip-session-max-command-log-entries=N` / `-uaip-session-lifetime-hours=N` / `-uaip-session-max-allowed-lifetime-hours=N` / `-uaip-session-max-scan-files=N`.
+CLI equivalents: `-uaip-session-enabled=True` / `-uaip-session-sub-directory=...` / `-uaip-session-max-command-log-entries=N` / `-uaip-session-lifetime-hours=N` / `-uaip-session-max-allowed-lifetime-hours=N` / `-uaip-session-max-scan-files=N`.
 
 ### `[UAIP.Roles]` — Role-based capability downgrade
 
@@ -175,7 +175,7 @@ Periodic cleanup of old artifact files under the artifact root. Keeps `Saved/UAI
 | `MaxSessionCount` | int32 | `50` | `[1, 100000]` | When session count exceeds this, the oldest sessions are purged first |
 | `CleanupIntervalSeconds` | float | `3600.0` | `[60.0, 86400.0]` | Interval between GC passes |
 
-CLI equivalents: `-uaip-gc-enabled` / `-uaip-gc-max-age-hours=N` / `-uaip-gc-max-session-count=N` / `-uaip-gc-cleanup-interval-seconds=N`.
+CLI equivalents: `-uaip-gc-enabled=True` / `-uaip-gc-max-age-hours=N` / `-uaip-gc-max-session-count=N` / `-uaip-gc-cleanup-interval-seconds=N`.
 
 ### `[UAIP.PythonExtension]` — Python command extension (🧩 `PythonScriptPlugin`)
 
@@ -337,7 +337,7 @@ Lets a normally-launched editor (Epic Games Launcher, double-clicking the `.upro
 | `AutoStartPort` | int32 | `0` | `[0, 65535]` | First port to try. `0` means the transport's compiled-in default port (`8765`) |
 | `AutoStartPortScanCount` | int32 | `8` | `[1, 64]` | How many consecutive ports, starting at `AutoStartPort`, to try before giving up |
 
-CLI equivalents (a one-shot opt-in without editing the ini): `-uaip-auto-start-mcp` / `-uaip-auto-start-port=N` / `-uaip-auto-start-port-scan-count=N`.
+CLI equivalents (a one-shot opt-in without editing the ini): `-uaip-auto-start-mcp=True` / `-uaip-auto-start-port=N` / `-uaip-auto-start-port-scan-count=N`.
 
 A value outside the documented range is **not clamped** — it is rejected with a startup warning and the key keeps its default (same "warn and leave unchanged" behavior as every other ranged ini key UAIP reads). If `-uaip-mcp-enable` or `-uaip-http-enable` is present on the command line, this section is not read at all — an explicit flag always wins over auto-start.
 
@@ -398,11 +398,31 @@ AllowedArtifactDirectory=Saved/MyCustomUAIPStorage
 - Set in the ini (no dedicated CLI flag; a non-Shipping build can still override it with the engine's `-ini:` argument — the sandbox root is fixed at process start)
 - The path is resolved relative to the project root if not absolute
 
+### `AllowedPIELaunchArguments` / `AllowedPIEURLOptions` — PIE child launch allow lists
+
+Also under `[UAIP.SafetyPolicy]`. When PIE starts a child process, the settings that go onto its command line (launch parameters, URL options) are checked against two allow lists; anything outside them needs a DefaultDenied capability. These keys widen the lists, one entry per line:
+
+```ini
+[UAIP.SafetyPolicy]
+; A flag name: "-" then letters, digits, "_" or "."; a trailing "=" means it takes a value (-ResX=)
++AllowedPIELaunchArguments=-MyFlag
+; A URL option key: letters, digits or "_"
++AllowedPIEURLOptions=MyOption
+```
+
+- Built in, with no ini line: the flags `-log`, `-windowed`, `-fullscreen`, `-ResX=`, `-ResY=`, `-WinX=`, `-WinY=`, `-ForceRes`, `-nosound`, and the URL option `Listen`. Names are compared without regard to case
+- Read once at editor startup. `UAIP.Core.ReloadCapabilities` does not pick up a change; there is no CLI flag
+- A line that is malformed, or that names a switch which reads another file or an argument that makes the engine run commands or load code, is dropped with a Warning at startup. Each line is judged on its own
+- `Config/DefaultUAIP.ini` is usually under version control: a line left in it applies to every session on every machine that reads the file. Add it for the run that needs it and remove it afterwards
+- What each setting must look like and the capabilities that lift the check (`RuntimePIELaunchArgumentExecute`, `RuntimePIEUnattributedLaunchArgumentExecute`): see [Safety & Capabilities → Runtime PIE launch arguments](safety.md#runtime-pie-launch-arguments)
+
 ---
 
 ## CLI launch flags
 
 CLI flags are read from the editor process command line (`UnrealEditor.exe MyProject.uproject <flags>`). They override ini-derived values for the lifetime of the process.
+
+The on/off switches in the tables below (`-uaip-http-enable`, `-uaip-ws-no-auth`, `-uaip-ws-no-output-log` and the others written without `=`) are read **without a value**. A switch written with a value, such as `-uaip-http-enable=True` or `-uaip-http-no-auth=True`, is ignored with a warning in the log that shows the form without a value: the server does not start and authentication stays on. The exception is the two switches whose presence only restricts what agents can do — `-uaip-ws-no-output-log` and `-uaip-require-artifact-session-id`: `=True` applies them, and `=False` or another value is ignored with a warning. If a switch is given both with and without a value, the form without a value decides and the other form is warned about. The `=True` / `=False` flags, such as the [SafetyPolicy CLI flags](#safetypolicy-cli-flags), follow the opposite rule described there.
 
 ### Transport opt-ins
 
@@ -491,7 +511,7 @@ Every `[UAIP.SafetyPolicy]` bool flag has a matching `-uaip-policy-*` CLI flag, 
 | `AllowDisclosingTraceAttachment` | `-uaip-policy-allow-disclosing-trace-attachment=True` |
 | `AllowUserInteractionPrompt` | `-uaip-policy-allow-user-interaction-prompt=True` |
 
-**Every flag takes a value.** Write `-uaip-policy-read-only=True` to turn a setting on, or `=False` to turn off one the ini turns on. The value may be `True` / `False`, `Yes` / `No`, `On` / `Off` or `1` / `0`, in any case. A flag written without a value, such as `-uaip-policy-read-only`, is **ignored without a warning** and the ini value stays; a value that is none of these is ignored with a warning in the log.
+**Every flag takes a value.** Write `-uaip-policy-read-only=True` to turn a setting on, or `=False` to turn off one the ini turns on. The value may be `True` / `False`, `Yes` / `No`, `On` / `Off` or `1` / `0`, in any case. A value that is none of these is ignored with a warning in the log. A flag written without a value, such as `-uaip-policy-allow-log-dump`, is **ignored with a warning** in the log that shows the `=True` form, and the ini value stays. The exception is the three flags whose `True` only restricts what agents can do — `-uaip-policy-read-only`, `-uaip-policy-disable-save` and `-uaip-policy-disable-pie-start`: written without a value, they apply as `=True`. If a flag is given both with and without a value, the form with the value decides and the other form is warned about. A flag written as `/flag=True`, or as `--flag` without a value, is not recognized and is ignored without a warning.
 
 `AllowCapabilityReload`, `AllowToolsetErrorText`, `AllowedCapabilities`, `DeniedCapabilities`, `DeniedCommands`, `AllowedArtifactDirectory`, and `ExternalTraceDirectory` are **set in the ini and have no dedicated CLI flag** — they control capability escalation and sandbox boundaries, so nothing a client sends at run time can change them. The engine's own `-ini:UAIP:[UAIP.SafetyPolicy]:<Key>=<Value>` argument (non-Shipping builds) still overrides them for whoever launches the editor, for example `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`. The MCP Bridge refuses `-ini:UAIP:` in the launch arguments an agent supplies (`EditorExtraArgs`), so an agent cannot use it to widen its own permissions, unless the bridge was started with `allow_reload_uaip_ini_override` set to `true` (see [Settings read only when the bridge starts](#settings-read-only-when-the-bridge-starts)).
 

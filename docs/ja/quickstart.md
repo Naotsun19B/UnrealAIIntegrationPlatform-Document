@@ -8,7 +8,7 @@
 
 ## 必要なもの
 
-- **UE 5.7 または 5.8** のプロジェクト（Windows）
+- **UE 5.7 / 5.8 / 5.9** のプロジェクト（Windows）
 - 以下のいずれかの AI クライアント：**Claude Code** / **Codex CLI** / **Cursor** / **Windsurf** / **GitHub Copilot Chat**（その他 MCP 対応クライアントも可）
 
 ---
