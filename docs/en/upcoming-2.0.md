@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-14 (see "Update history" at the end)
+> Last updated: 2026-12-17 (see "Update history" at the end)
 
 ## About this page
 
@@ -131,6 +131,11 @@ Everything here already works in 1.3.0.
 - **Now:** A command takes the id of a job under a name of its own: `AuditId`, `BuildId`, `InteractionId`, `AnalysisId`, `HLODBuildJobId` or `BuildJobId`, `AttemptId`, `CaptureId` or `RecordingId`.
 - **2.0.0:** The parameter is `JobId`. The old keys are kept as aliases. The keys in responses change too (see "Response shape and keys"). The Deprecated commands of one family (see "Waiting, jobs and scenarios") keep their 1.x keys.
 - **Migrate:** None needed to keep calls working.
+
+### ⚠️ Breaking: commands enforce the declared parameter constraints
+- **Now:** Some commands accept required nulls or strings outside the listed choices. Python commands check arguments separately. The schema for `ActorLabels` in `SelectActors` and `FocusOnActors` uses `items`.
+- **2.0.0:** Required nulls, invalid choices, fractional integers and out-of-range array elements can now return `InvalidParams` before execution. Declared optional nulls are omitted. The element key becomes `Items`. Invalid constraints, explicit null types and schemas deeper than 16 steps prevent registration. Changed validation conditions after registration cause `InternalError`.
+- **Migrate:** Inspect `UAIP.Core.DescribeCommand`, supply required values and omit unused optional keys. The validator matches choices without regard to case and passes your original spelling to the command. Use the listed spelling if the command distinguishes case. Update schema readers to accept both `items` and `Items` during migration. Extension authors should remove explicit null types and register again after changing constraints.
 
 ## Response shape and keys
 
@@ -540,9 +545,9 @@ Everything here already works in 1.3.0.
 - **Migrate:** Give the step a longer deadline, or put a command that checks the state (the one named in `Result.SuggestedCommands`) in a later step.
 
 ### ⚠️ Breaking: a wait for a response that runs out is reported in the same form on every route
-- **Now:** The form depends on the route. HTTP returns 408 with `ErrorCode: ExecutionFailed`, MCP returns an HTTP 200 with a JSON-RPC error -32000 (the number of "rate limit exceeded"), and WebSocket sends `{"event":"CommandTimeout","requestId": …}` and drops the completion that arrives later.
-- **2.0.0:** Every route returns the command envelope with `Timeout` and `WorkAfterTimeout: StillRunning`. The command goes on running in the editor.
-- **Migrate:** If you handle the -32000 error or the `CommandTimeout` event, read the envelope instead. The HTTP status of `Timeout` is in "ErrorCode and refusals".
+- **Now:** The form depends on the route. HTTP returns 408 with `ErrorCode: ExecutionFailed`, MCP returns an HTTP 200 with a JSON-RPC error -32000 (the number of "rate limit exceeded"), and WebSocket sends `{"Event":"CommandTimeout","RequestId": …}` and drops the completion that arrives later.
+- **2.0.0:** If the response deadline wins, the reply carries `ErrorCode: Timeout` and `Result.WorkAfterTimeout: StillRunning`. The deadline ends the wait without cancelling the command. No second reply follows a timeout, completion or interim dialog response. HTTP command timeouts now use 504 instead of 408. Direct MCP returns HTTP 200 with the original JSON-RPC `id`. Parse `result.content[0].text` as JSON. For every command, `result.isError` is false on success and true on failure. Rate limits still use JSON-RPC errors. With the Rust bridge, check the outer `isError`, parse the outer `content[0].text` to get the original `result`, then parse its `content[0].text` to get the command response. The bridge does not resend on timeout. WebSocket sends `Event: CommandResponse` with the original `RequestId` in place of `CommandTimeout`. The wait is still 12 seconds.
+- **Migrate:** Resend only if still needed and both `ErrorCode: Timeout` and `Result.WorkAfterTimeout: NotStarted` are present. With `Stopped`, edits can remain. With `StillRunning`, work may still be queued or running. In either case, check the target and any artifacts before sending again. Do the same for an old 408, a legacy MCP -32000 or WebSocket `CommandTimeout`, a 504 without a body, an unknown state or a disconnect. A status number alone cannot tell you whether the command ran. For both commands and scenarios, `exec.py` exits with code 4 for a legacy HTTP 408 regardless of the body, or a 504 with `ErrorCode: Timeout`. A 504 without a body is a general error.
 
 ### The id of a job is a GUID
 - **Now:** LiveLink gives the `RecordingId` of a recording as a sequence number, and the ids of audit, PoseSearch, validation and interaction jobs have hyphens.
@@ -780,3 +785,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-14: The deadline of a command was added in more detail: the commands that fail instead of succeeding when they run out of time, the ranges that are refused, the replaced keys, a `Result` that is an object, the scenario retry, and the wall clock of `CompileNiagaraSystem`.
 - 2026-12-14: Added the change of the MCP Bridge to a single executable, the end of guide deployment, and the change of where the bridge is downloaded.
 - 2026-12-14: Added the `PolicyViolation` code for refused launch arguments, the refusal of a reload while the editor is starting, and what `install` now does about `editor_path`.
+- 2026-12-17: Added parameter validation and the change to the element key in actor label schemas.
+- 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.

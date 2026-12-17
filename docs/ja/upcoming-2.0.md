@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-14（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-17（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -129,6 +129,11 @@
 - **現在:** コマンドは、ジョブの ID を独自の名前で受け取ります。`AuditId`・`BuildId`・`InteractionId`・`AnalysisId`・`HLODBuildJobId` または `BuildJobId`・`AttemptId`・`CaptureId` または `RecordingId` です。
 - **2.0.0:** パラメータは `JobId` です。旧いキーは別名として残します。応答のキーも変わります（「応答の形とキー」を参照）。1 つのファミリーの非推奨のコマンド（「待機・ジョブ・シナリオ」を参照）は、1.x のキーのままです。
 - **移行:** 呼び出しを動かし続けるために要ることはありません。
+
+### ⚠️ 破壊的変更: 宣言された引数の条件を実行前に検査します
+- **現在:** 必須欄の null や候補外の文字列を受け付けるコマンドがあります。Python のコマンドは独自に検査します。`SelectActors` と `FocusOnActors` の `ActorLabels` の要素宣言は `items` です。
+- **2.0.0:** 必須欄の null、候補外、整数欄の小数、配列要素の範囲違反で、実行前に `InvalidParams` が返るようになります。宣言済みの任意欄の null は省略され、要素のキーは `Items` に変わります。不正な制約、明示的な null 型、深さ 16 を超える宣言は登録できません。登録後の検査条件の変更は `InternalError` になります。
+- **移行:** `UAIP.Core.DescribeCommand` で条件を確認し、必須値を渡し、使わない任意キーを省いてください。候補との照合では大文字と小文字を区別せず、入力した表記のままコマンドに渡します。コマンド自体が大文字と小文字を区別する場合は、候補どおりの表記を使ってください。移行中は宣言を読む側で `items` と `Items` の両方に対応してください。拡張の作者は明示的な null 型を外し、検査条件を変更したら再登録してください。
 
 ## 応答の形とキー
 
@@ -538,9 +543,9 @@
 - **移行:** ステップの期限を延ばすか、あとのステップに状態を確かめるコマンド（`Result.SuggestedCommands` が示すもの）を置いてください。
 
 ### ⚠️ 破壊的変更: 応答の待ちが尽きたことは、どの経路でも同じ形で報告します
-- **現在:** 形は経路によって違います。HTTP は `ErrorCode: ExecutionFailed` の 408 を返し、MCP は HTTP 200 の JSON-RPC エラー -32000（「rate limit exceeded」の番号）を返し、WebSocket は `{"event":"CommandTimeout","requestId": …}` を送って、あとから届く完了を捨てます。
-- **2.0.0:** どの経路も、`Timeout` と `WorkAfterTimeout: StillRunning` を持つコマンドのエンベロープを返します。コマンドはエディタの中で動き続けます。
-- **移行:** -32000 のエラーや `CommandTimeout` のイベントを扱っているなら、代わりにエンベロープを読んでください。`Timeout` の HTTP ステータスは、「ErrorCode と拒否」にあります。
+- **現在:** 形は経路によって違います。HTTP は `ErrorCode: ExecutionFailed` の 408 を返し、MCP は HTTP 200 の JSON-RPC エラー -32000（「rate limit exceeded」の番号）を返し、WebSocket は `{"Event":"CommandTimeout","RequestId": …}` を送って、あとから届く完了を捨てます。
+- **2.0.0:** 応答待ちの期限が先に来ると `ErrorCode: Timeout` と `Result.WorkAfterTimeout: StillRunning` が返ります。期限が切れてもコマンドは中断されません。期限切れ、完了、ダイアログの中間応答のいずれかを受け取った後、同じ要求に二度目の返信はありません。HTTP のコマンドで `Timeout` が返るときは 408 から 504 に変わります。直結 MCP は HTTP 200 で元の JSON-RPC の `id` を返します。`result.content[0].text` を JSON として読みます。すべてのコマンドで `result.isError` は成功時 false、失敗時 true です。流量制限は引き続き JSON-RPC エラーです。Rust ブリッジでは外側の `isError` を確認し、外側の `content[0].text` を JSON として読むと元の `result` が得られます。さらにその `content[0].text` を JSON として読むとコマンド応答が得られます。ブリッジは期限切れで再送しません。WebSocket は `CommandTimeout` に代わり、元の `RequestId` で `Event: CommandResponse` を送ります。応答待ちは引き続き 12 秒です。
+- **移行:** 必要なら再送できるのは `ErrorCode: Timeout` と `Result.WorkAfterTimeout: NotStarted` の両方を確認した場合だけです。`Stopped` でも変更が残ることがあります。`StillRunning` は未着手・実行中のどちらもあり得ます。いずれも再送を控え、対象や成果物を確認してください。旧 408、旧 MCP の -32000、旧 WebSocket の `CommandTimeout`、本文なしの 504、状態不明や切断でも同様です。番号だけでは実行の有無は分かりません。`exec.py` は通常実行とシナリオの両方で、旧 HTTP 408（本文を問わず）または 504 と本文の `ErrorCode: Timeout` の組み合わせを受け取ると、終了コード 4 を返します。本文なしの 504 は一般エラーです。
 
 ### ジョブの ID は GUID です
 - **現在:** LiveLink は録画の `RecordingId` を連番で返し、audit・PoseSearch・検証・インタラクションのジョブの ID はハイフンを持ちます。
@@ -778,3 +783,5 @@
 - 2026-12-14: コマンドの期限切れについて詳しく足しました。期限切れで成功ではなく失敗になるコマンド、断る範囲、置き換わるキー、object になる `Result`、シナリオの再試行、`CompileNiagaraSystem` の実時間です。
 - 2026-12-14: MCP Bridge の単一実行ファイル化、ガイド配置の廃止、Bridge の入手先の変更を追加しました。
 - 2026-12-14: 起動引数の拒否が返す `PolicyViolation`、エディタの起動中の reload の拒否、`install` による `editor_path` の扱いを追加しました。
+- 2026-12-17: 引数の検査とアクターラベルの要素宣言のキー変更を追加しました。
+- 2026-12-17: HTTP、MCP、WebSocket でのコマンドの期限切れの読み方と再送の判断を補足しました。
