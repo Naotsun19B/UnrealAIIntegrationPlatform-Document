@@ -93,7 +93,7 @@ The agent should call `uaip_execute(CommandName="UAIP.Core.HealthCheck")` and re
   "Success": true,
   "Result": {
     "Status": "OK",
-    "UAIPVersion": "1.3.0",
+    "UAIPVersion": "1.3.1",
     "EngineVersion": "5.8.0",
     "BuildConfig": "Development"
   }

@@ -75,7 +75,7 @@ Expected response shape:
   "Success": true,
   "Result": {
     "Status": "OK",
-    "UAIPVersion": "1.3.0",
+    "UAIPVersion": "1.3.1",
     "EngineVersion": "5.8.0"
   }
 }

@@ -22,7 +22,7 @@ A version number is `MAJOR.MINOR.PATCH`.
 
 ### Current phase: 1.x.y (Fab Pro released)
 
-The current version is **1.3.0**. UAIP is **released on Fab as the Pro product** ([listing](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)). For the changes since 1.0.0 — the first entry of the `1.x.y` series — see the release list below.
+The current version is **1.3.1**. UAIP is **released on Fab as the Pro product** ([listing](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)). For the changes since 1.0.0 — the first entry of the `1.x.y` series — see the release list below.
 
 - Standard SemVer rules now apply strictly: breaking changes require a MAJOR bump (e.g. `2.0.0`), apart from the [safety tightening exception](#safety-tightening-exception)
 - New commands / new capabilities ship as MINOR (e.g. `1.0.x` → `1.1.0`)
@@ -72,7 +72,9 @@ The free demo (GitHub Releases) and Pro (Fab) **always share the same version nu
 
 > Unreleased and upcoming changes are tracked on the [`next` branch changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md).
 
-### UAIP Plugin 1.3.1 — Unreleased
+### UAIP Plugin 1.3.1 — 2026-12-17
+
+**UAIP 1.3.1 is now live on Fab.** [https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)
 
 A PATCH release that fixes editor stops and crashes caused by writing the parent of a Material Instance or a Material Function Instance, and by loading a Material Instance, Material Function Instance or Material Function that was saved with a looping parent chain. It also makes launch arguments for a child process reach only what the operator has allowed. Entries marked ⚠️ either make a call that used to succeed fail, or change what a successful write leaves behind; each says what to do.
 
@@ -197,7 +199,7 @@ The entries above are applied under the [safety tightening exception](#safety-ti
 - `UAIPEditorShared`: new `FAssetEditorCloseRefusal` (`CountOpenEditors`, `CollectOpenAssetPaths`, `TryMakeFailure`, `WriteRefusal`) with `AssetEditorCloseRefusalJsonKeys` and `AssetEditorCloseRefusalReasons`, which give the answer described above when an asset editor refuses to close.
 - Existing APIs are unchanged.
 
-#### MCP Bridge 1.3.1 — Unreleased
+#### MCP Bridge 1.3.1 — released 2026-12-17
 
 The bridge is versioned and released independently of the plugin; see the version numbering above.
 

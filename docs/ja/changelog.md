@@ -22,7 +22,7 @@ UAIP は [Semantic Versioning 2.0.0](https://semver.org/lang/ja/) に従って�
 
 ### 現在のフェーズ：1.x.y（Fab 製品版公開済み）
 
-現行バージョンは **1.3.0** で、UAIP は **Fab で製品版として公開済み**（[リスティング](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)）です。1.x.y 系列の初回エントリである 1.0.0 からの変更点は、下記のリリース一覧を参照してください。
+現行バージョンは **1.3.1** で、UAIP は **Fab で製品版として公開済み**（[リスティング](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)）です。1.x.y 系列の初回エントリである 1.0.0 からの変更点は、下記のリリース一覧を参照してください。
 
 - 以降は通常の SemVer ルールが厳格に適用されます。破壊的変更には MAJOR バンプ（`2.0.0` など）が必要（[安全の強化の例外](#安全の強化の例外)を除く）
 - 新コマンド・新 Capability 追加は MINOR バンプ（例: `1.0.x` → `1.1.0`）
@@ -72,7 +72,9 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 > 未リリース・開発中の変更は [`next` ブランチの更新履歴](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) で確認できます。
 
-### UAIP Plugin 1.3.1 — 未リリース
+### UAIP Plugin 1.3.1 — 2026-12-17
+
+**UAIP 1.3.1 を Fab で公開しました。** [https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)
 
 マテリアルインスタンスとマテリアル関数インスタンスの親を書くとエディタが止まる・落ちる不具合と、親の鎖が循環したまま保存されたマテリアル系のアセットを読み込むとエディタが止まる・落ちる不具合を直す PATCH リリースです。子プロセスに渡す起動引数が、運用者の許可した範囲にしか届かないようにもします。⚠️ の付いた項目は、成功していた呼び出しが断られるようになるか、成功した書き込みが残す状態が変わります。どれも対処を添えています。
 
@@ -197,7 +199,7 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - `UAIPEditorShared`: アセットエディタが閉じるのを断ったときに上に書いた答えを返す `FAssetEditorCloseRefusal`（`CountOpenEditors`・`CollectOpenAssetPaths`・`TryMakeFailure`・`WriteRefusal`）と `AssetEditorCloseRefusalJsonKeys`・`AssetEditorCloseRefusalReasons` が増えました。
 - 既存の API は変わりません。
 
-#### MCP Bridge 1.3.1 — 未リリース
+#### MCP Bridge 1.3.1 — 2026-12-17 リリース済み
 
 ブリッジはプラグインとは独立に採番・リリースされます（採番規則は上記のバージョニング方針を参照）。
 
