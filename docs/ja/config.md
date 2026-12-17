@@ -18,7 +18,7 @@ UAIP は以下 4 つの場所から設定を読み込み、優先度順にマー
 | 3 | `<Project>/Saved/UAIP/UAIPOverride.ini` | **パッケージビルド専用** — 初回起動時に自動生成されるユーザー編集可能オーバーライド | エディタ再起動 |
 | 4 | CLI 起動フラグ（`-uaip-*`） | プロセス単位の一時設定 | エディタ再起動 |
 
-Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<キー>=<値>` 起動引数で、上記の ini のどのキーも、そのプロセスに限って上書きできます。専用の CLI フラグが無いキーも同じです。これはエディタを起動する人が選ぶ手段です。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで設定を変えることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く）。
+Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<セクション>]:<キー>=<値>` 起動引数で、上記の ini のどのキーも、そのプロセスに限って上書きできます。専用の CLI フラグが無いキーも同じです。これはエディタを起動する人が選ぶ手段です。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで設定を変えることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く）。
 
 `AllowedCapabilities` / `DeniedCapabilities` は `UAIP.Core.ReloadCapabilities` コマンドで再起動なしに反映できます（[Safety & Capabilities](safety.md#defaultdenied-capability-を有効にする) を参照）。それ以外のキーはエディタ再起動が必要です。ただし `[UAIP.SaveGame]` はコマンドの実行のたびに読まれ（[`[UAIP.SaveGame]`](#uaipsavegame--セーブスロットのコマンド) を参照）、`[UAIP.Build]` はビルド設定で、反映には再ビルドが要り、読まれるのはプロジェクトの `Config/DefaultUAIP.ini` だけです（[`[UAIP.Build]`](#uaipbuild--テスト専用の型をビルドに含めるか) を参照）。`[UAIP.TestSupport]` は UAIP の自動テストの開始のたびに読まれ、ini を読み直すと次のテストから変更が効きます（[`[UAIP.TestSupport]`](#uaiptestsupport--テストが残した一時-blueprint-を片付ける) を参照）。
 
@@ -65,7 +65,7 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 - **`CancelDialog` だけでは、中止のみを許せません。** 一覧はコマンド単位で、`ButtonLabel` を指定すれば `Continue` を含む任意のボタンを押せます。
 - `GetActiveDialog` と `HealthCheck` は、ダイアログが開いている間は常に通り、一覧への記載は要りません。[`[UAIP.ModalDialog]`](#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効) の `HandleDialogsOpenedByWrites` が `true` のとき、`AcceptDialog` も `CancelDialog` も一覧に無いと、Material の Apply と `Undo` / `Redo` の確認は、表示されず中止を選んだ扱いになります。既定の `false` では、一覧はこれに影響しません。Material の Apply の確認は常に表示せずに中止され、`Undo` / `Redo` の確認は常に表示されます。
 
-答えるには付与も要ります。`AcceptDialog` と `CancelDialog` は `EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）を要るので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も足してください。付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。2 つのコマンドを一覧に載せたまま 1.3.1 へ更新し、答えさせ続けるなら、付与の行はプラグインを差し替えた後、最初にエディタを起動する前に足してください。付与の無いまま開いたダイアログには答えられず、開いた後に ini を直しても `ReloadCapabilities` を呼んでも間に合いません。
+答えるには付与も必要です。`AcceptDialog` と `CancelDialog` は `EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）が必要なので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も追加してください。付与すると任意の処理の実行を許可することになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。2 つのコマンドを一覧に載せたまま 1.3.1 へ更新し、答えさせ続けるなら、付与の行はプラグインを差し替えた後、最初にエディタを起動する前に追加してください。付与の無いまま開いたダイアログには答えられず、開いた後に ini を直しても `ReloadCapabilities` を呼んでも間に合いません。
 
 モーダルダイアログの中から開いたメニューを閉じるには、このリストに `UAIP.Editor.UIAutomation.DismissMenus` を足し（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`。このキーは既定値を置き換えるので、既定のエントリも値に残してください）、エディタを再起動します。コマンドポンプの有効化は不要です。足さないと、`DismissMenus` はダイアログが開いている間は断られます（ポンプが有効なら、ダイアログが閉じるまでキューで待ちます）。足すことを想定しているのはこの UI コマンドだけです。変えるのは Slate のメニュースタックの状態だけだからです。
 
@@ -86,7 +86,7 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<節>]:<�
 
 ### `[UAIP.EditorLayout]` — 描画しないエディタで保存済みのレイアウトを守る（既定で無効）
 
-UE 5.8 未満の描画しないエディタ（`-NullRHI` などで起動し、`-RenderOffScreen` を付けていないもの）では、`OpenAsset` と `FocusEditorTab` は、アセットエディタの保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、エディタを開きます（[別ウィンドウが理由で断られるとき](commands.md#別ウィンドウが理由で断られるとき)を参照）。閉じたパネルは、その種類のアセットエディタの保存済みのレイアウトから消えます。保存済みのレイアウトは、全プロジェクト・全エンジンの版で共有する利用者のファイルなので、CI で動かすエディタが、人が描画するエディタで使うレイアウトを変えることがあります。この設定はそれを守ります。
+UE 5.8 未満の描画しないエディタ（`-NullRHI` などで起動し、`-RenderOffScreen` を付けていないもの）では、`OpenAsset` と `FocusEditorTab` は、アセットエディタの保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、エディタを開きます（[別ウィンドウが理由で断られるとき](commands.md#別ウィンドウが理由で断られるとき)を参照）。閉じたパネルは、その種類のアセットエディタの保存済みのレイアウトから消えます。保存済みのレイアウトは、全プロジェクト・全エンジンバージョンで共有する利用者のファイルなので、CI で動かすエディタが、人が描画するエディタで使うレイアウトを変えることがあります。この設定はそれを守ります。
 
 | キー | 型 | デフォルト | 説明 |
 |---|---|---|---|
@@ -104,20 +104,20 @@ SuppressLayoutSaveWhenHeadless=True
 
 ### `[UAIP.ModalDialog]` — 応答のないダイアログの打ち切り（既定で無効）
 
-モーダルダイアログが開いたまま誰も答えないと、それを開いたコマンドは止まったままになります。この設定は、そのようなダイアログの窓を、一定時間後にエディタ自身が閉じるようにします。無人の環境向けです。書き込みが開いたダイアログが開いている間に呼び出し側へどう答えるかは、同じ節の `HandleDialogsOpenedByWrites` で決まります。
+モーダルダイアログが開いたまま誰も答えないと、それを開いたコマンドは止まったままになります。この設定は、そのようなダイアログを、一定時間後にエディタ自身が閉じるようにします。無人の環境向けです。書き込みが開いたダイアログが開いている間に呼び出し側へどう答えるかは、同じセクションの `HandleDialogsOpenedByWrites` で決まります。
 
 | キー | 型 | デフォルト | 説明 |
 |---|---|---|---|
 | `HandleDialogsOpenedByWrites` | boolean | `false` | 書き込みコマンドが、自分で開いたモーダルダイアログ（確認や保存の問い合わせなど）で待っているときの扱い。**`false` は 1.2.0 の扱いのままです。** どの経路（HTTP・MCP・WebSocket・CLI・シナリオ）でも、ダイアログは表示されたままになり、呼び出し側は最終結果を待ちます。他のセッションの要求は、ダイアログが閉じるまで待ってから実行されます。ただし `HealthCheck`、`GetActiveDialog`、`ShutdownEditor`、ダイアログに答えるコマンドは、開いている間も応答します。Material の書き込みの中で Material エディタの Apply が出す確認は、1.2.0 では出なかったもので、どの経路でも表示せずに中止されます。書き込みは成功し、`Result.EditorSync` は `Applied: false` と `ApplyDeferredReason: ApplyCanceled` を返します。`Undo` / `Redo` の後に出る確認は、1.2.0 と同じく表示され、答えが来るまで開いたままです。**`true` は 1.3.0 で加わった扱いを有効にします。** HTTP と MCP は最終結果を待たずに `ModalDialogPending` を即座に返し、最終結果は後で `GetActiveDialog` で読みます。ダイアログに答えられない経路では、ダイアログは中止されます。開いている間、他のセッションの要求は断られます（[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照）。**`true` は、AI がこれらのダイアログにコマンド（`AcceptDialog` / `CancelDialog`）で答えることを前提にした設定です。** どちらも下の一覧に無いと `CanAnswer` は `false` のままなので、Material の Apply と `Undo` / `Redo` の確認は表示せずに中止され、それ以外のダイアログは人の答えを待ちます。エディタの外から答えるには、どちらの値でも、答えるコマンドを [`[UAIP.CommandPump]`](#uaipcommandpump--モーダル表示中のコマンド実行既定で無効) の `StarvedTickAllowList` に載せる必要があります。起動時に 1 回だけ読まれるので、変更後はエディタを再起動してください |
-| `UnansweredTimeoutSeconds` | number | 未設定（無効） | モーダルダイアログが入力無しのまま過ごせる秒数。過ぎるとエディタが窓を閉じます。指定できるのは **5〜3600** です。範囲外の値は警告をログに出し、無効のままになります。**無効にするならキーを書かないでください。** `UnansweredTimeoutSeconds=0` も範囲外なので、警告が出るだけです。起動時に 1 回だけ読まれるので、変更後はエディタを再起動してください |
+| `UnansweredTimeoutSeconds` | number | 未設定（無効） | モーダルダイアログが入力無しのまま過ごせる秒数。過ぎるとエディタがダイアログを閉じます。指定できるのは **5〜3600** です。範囲外の値は警告をログに出し、無効のままになります。**無効にするならキーを書かないでください。** `UnansweredTimeoutSeconds=0` も範囲外なので、警告が出るだけです。起動時に 1 回だけ読まれるので、変更後はエディタを再起動してください |
 
-- `UnansweredTimeoutSeconds` は `HandleDialogsOpenedByWrites` とは独立しています。同じ節から読まれ、どちらの値でも効きます。
+- `UnansweredTimeoutSeconds` は `HandleDialogsOpenedByWrites` とは独立しています。同じセクションから読まれ、どちらの値でも効きます。
 - **書き込みが待っている間のエディタの応答の時間切れ（`HandleDialogsOpenedByWrites` が `false` のとき）。** HTTP と MCP では、書き込みが自分のダイアログで待っている間、その要求に対するエディタ自身の時間切れ（120 秒、または呼び出しの `TimeoutSeconds`）は止まります。そのダイアログの後ろで待っている他のセッションの要求の時間切れも止まります。ダイアログが閉じると、時間切れは残りの時間ではなく、元の長さで数え直されます。進捗バーの表示中に開いたダイアログは、こうして追われません。時間切れは進み続け、ダイアログが開いたまま書き込みも続いているのに、要求が `Timeout` で終わることがあります。
 - **ダイアログに誰も答えない環境では。** `HandleDialogsOpenedByWrites` が `false` のとき、呼び出し側にはダイアログが閉じるまで何も返らず、エディタの外での待ち時間は止まりません。エディタの中で書き込みが待ち続けていても、MCP ブリッジは `command_timeout_seconds`（既定 180 秒、または呼び出しの `TimeoutSeconds`。[MCP Bridge `config.json`](#mcp-bridge-configjson) を参照）で待つのをやめます。誰もダイアログに答えない環境では、`HandleDialogsOpenedByWrites` を有効にして AI にコマンドで答えさせるか、`UnansweredTimeoutSeconds` をその待ち時間より短く設定して、書き込みの最終結果が呼び出し側に届くようにしてください。
 - 時間は、ダイアログが開いた時刻と最後の入力の遅い方から数えます。マウスやキーの入力、UAIP が注入する入力（クリックなど）で数え直されます。AI の読み取りコマンドでは数え直されません。そのため、人が操作せずに読んでいるだけでも打ち切られます。
 - コマンドの実行中に開いたダイアログと、`ClickWidget` が開いたダイアログが対象です。経路と `CanAnswer` は問いません。
-- エディタは窓を自分で閉じ、ボタンは押しません。**閉じた後の結果はダイアログの種類で決まるので、書き込みが中止になることも続行することもあります。** ボタンに結び付いた処理は走りません。書き込みの結果に `DialogAutoClosed` が加わり、`GetActiveDialog` の `PendingCommand.Response.Result` で読めます。`ClickWidget` が開いた窓には結果を載せる応答が無いので、ログに残るだけで、`DialogOpen` が偽になります。
-- 閉じるボタンの無い窓は閉じずに残り、`GetActiveDialog` の `Dialog.AutoCloseFailed` とログに出ます。試すのは 1 つの窓につき 1 回だけです。
+- エディタはダイアログを自分で閉じ、ボタンは押しません。**閉じた後の結果はダイアログの種類で決まるので、書き込みが中止になることも続行することもあります。** ボタンに結び付いた処理は走りません。書き込みの結果に `DialogAutoClosed` が加わり、`GetActiveDialog` の `PendingCommand.Response.Result` で読めます。`ClickWidget` が開いたダイアログには結果を載せる応答が無いので、ログに残るだけで、`DialogOpen` が偽になります。
+- 閉じるボタンの無いダイアログは閉じずに残り、`GetActiveDialog` の `Dialog.AutoCloseFailed` とログに出ます。試すのは 1 つのダイアログにつき 1 回だけです。
 - コマンドに結び付かないダイアログ（コマンドの実行の外や、非同期の処理の途中で開いたもの）は対象外です。
 
 ### `[UAIP.UIAutomation]` — 書き込み系コマンドのガード（既定で無効）
@@ -273,7 +273,7 @@ EnableHUDCanvasStats=True
 | `CarryControlRigBindingOnRecompile` | bool | `True` | 再コンパイルで置き換わった Sequencer トラックの Control Rig のバインドを、新しいインスタンスへ渡すかどうか |
 
 - 値は起動時に 1 回だけ読まれるので、変更はエディタの再起動後に効きます。
-- `False` にするのは、エンジンの振る舞いのままにしたいとき（たとえば、エンジンの版がこの問題を自分で直したとき）だけにしてください。
+- `False` にするのは、エンジンの振る舞いのままにしたいとき（たとえば、エンジンのバージョンがこの問題を自分で直したとき）だけにしてください。
 
 ```ini
 [UAIP.Sequencer]
@@ -292,7 +292,7 @@ UAIP の自動テストは、テストのためだけに存在するリフレク
 
 これは**ビルド設定**です。変更の反映にはエディタの再起動ではなく**再ビルド**が要ります。ビルドログには、型を含めるかどうかと、その値をどこから読んだか（組み込みの既定値かプロジェクトのファイルか）が 1 行出ます。
 
-- **読まれるのは `<Project>/Config/DefaultUAIP.ini` だけです。** プラグイン側の `DefaultUAIP.ini` や `DefaultEngine.ini` は読まれません。行が無ければ `[UAIP.Build]` の下に書き足し、セクションも無ければセクションごと書き足します。以前の版から更新したファイルには、セクションもコメント行もありません。
+- **読まれるのは `<Project>/Config/DefaultUAIP.ini` だけです。** プラグイン側の `DefaultUAIP.ini` や `DefaultEngine.ini` は読まれません。行が無ければ `[UAIP.Build]` の下に書き足し、セクションも無ければセクションごと書き足します。以前のバージョンから更新したファイルには、セクションもコメント行もありません。
 - **効くのは、プラグインをプロジェクトの `Plugins/` に置き、ソースからビルドする場合だけです。** ビルド済みのプラグイン（たとえばエンジンに入れたもの）では型を除けず、この設定は無視されます。
 - `True` / `False` として読めない値（たとえば `Flase`）は、ファイル・セクション・キー・値を示すエラーでビルドを止めます。ビルドが走らない場合（ビルド済みのプラグイン）は、エディタの起動時に警告を出し、ビルドの中身はそのまま使います。
 
@@ -315,8 +315,8 @@ UAIP の自動テストは、一時的な Blueprint（transient パッケージ�
 | `TraceLeftoverReferenceChains` | bool | `False` | `True` にすると、回収できなかった一時 Blueprint を今も参照しているものをログに出します（1 テストにつき 5 件まで）。遅いので診断専用です。Undo 履歴が一時 Blueprint をまだ参照しているかの判定も、`True` のときだけ行います。既定では、回収できなかったそのような Blueprint は「未判定」に数えます |
 
 - **`Collect` が働くのは、テストを走らせるためだけに起動したエディタだけです。** `-unattended` で起動し、テストを起動引数で指定し（`-ExecCmds="Automation RunTests ..."`、`RunTest` / `RunFilter` / `RunAll`、または `-TestExit=`）、`-uaip-` で始まる引数が無い場合です。それ以外のエディタ（人や MCP ブリッジが起動したものなど）は、値が `Collect` でも `Observe` として動きます。
-- **読まれる時機:** UAIP のテストの開始のたびに読まれます。ini を読み直す（たとえば `UAIP.Core.ReloadCapabilities`。`[UAIP.SafetyPolicy] AllowCapabilityReload=True` のときだけ使えます）と、その次のテストから変更が効きます。ファイルを編集しただけでは、起動中のエディタは変わりません。専用の起動フラグはありませんが、Shipping 以外のビルドでは、どちらのキーもエンジン標準の `-ini:` 引数で上書きできます（この節の末尾を参照）。
-- **要約が出る時機:** 残ったものの要約は、すべてのテストが終わったときに出ます。UAIP のテスト実行コマンド（たとえば `UAIP.Editor.Execution.RunAutomationTest`）で流した場合は、オートメーションフレームワークの「全テスト終了」の通知を通らないため、要約は全テストの終わりではなく、エディタの終了時にまとめて 1 回出ます。
+- **読まれるタイミング:** UAIP のテストの開始のたびに読まれます。ini を読み直す（たとえば `UAIP.Core.ReloadCapabilities`。`[UAIP.SafetyPolicy] AllowCapabilityReload=True` のときだけ使えます）と、その次のテストから変更が効きます。ファイルを編集しただけでは、起動中のエディタは変わりません。専用の起動フラグはありませんが、Shipping 以外のビルドでは、どちらのキーもエンジン標準の `-ini:` 引数で上書きできます（このセクションの末尾を参照）。
+- **要約が出るタイミング:** 残ったものの要約は、すべてのテストが終わったときに出ます。UAIP のテスト実行コマンド（たとえば `UAIP.Editor.Execution.RunAutomationTest`）で流した場合は、オートメーションフレームワークの「全テスト終了」の通知を通らないため、要約は全テストの終わりではなく、エディタの終了時にまとめて 1 回出ます。
 - **不正な値:** 空の値は未設定として扱い、既定の `Collect` にします。`Off` / `Observe` / `Collect` 以外の値も `Collect` にし、同じ値につき 1 回だけ警告をログに出します。
 
 ```ini
@@ -422,7 +422,7 @@ AllowedArtifactDirectory=Saved/MyCustomUAIPStorage
 
 CLI フラグはエディタプロセスのコマンドライン（`UnrealEditor.exe MyProject.uproject <flags>`）から読み込まれます。ini 由来の値より優先され、プロセス起動中のみ有効です。
 
-下の表のオン・オフのスイッチ（`-uaip-http-enable`・`-uaip-ws-no-auth`・`-uaip-ws-no-output-log` など `=` を付けずに書いたもの）は、**値を付けない形**で読みます。`-uaip-http-enable=True` や `-uaip-http-no-auth=True` のように値を付けて書いたスイッチは、値の無い形を示す警告をログに出して無視されます（サーバーは起動せず、認証は有効のままです）。例外は、付けるとエージェントにできることを減らすだけの 2 本（`-uaip-ws-no-output-log` と `-uaip-require-artifact-session-id`）で、`=True` を付けても効きます。`=False` やほかの値は、警告を出して無視されます。同じスイッチを値付きと値なしの両方で書いたときは、値の無い形が決め、もう一方には警告が出ます。`=True` / `=False` で書くフラグ（[SafetyPolicy 系 CLI フラグ](#safetypolicy-系-cli-フラグ)など）の規則は逆で、その節に書いてあります。
+下の表のオン・オフのスイッチ（`-uaip-http-enable`・`-uaip-ws-no-auth`・`-uaip-ws-no-output-log` など `=` を付けずに書いたもの）は、**値を付けない形**で読みます。`-uaip-http-enable=True` や `-uaip-http-no-auth=True` のように値を付けて書いたスイッチは、値の無い形を示す警告をログに出して無視されます（サーバーは起動せず、認証は有効のままです）。例外は、付けるとエージェントにできることを減らすだけの 2 本（`-uaip-ws-no-output-log` と `-uaip-require-artifact-session-id`）で、`=True` を付けても効きます。`=False` やほかの値は、警告を出して無視されます。同じスイッチを値付きと値なしの両方で書いたときは、値の無い形が決め、もう一方には警告が出ます。`=True` / `=False` で書くフラグ（[SafetyPolicy 系 CLI フラグ](#safetypolicy-系-cli-フラグ)など）の規則は逆で、そのセクションに書いてあります。
 
 ### Transport opt-in
 

@@ -19,13 +19,13 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.UMG.*` でウィジェットツリー・アニメーション・バインディングを編集
 - `UAIP.Editor.Level.*` でアクター配置やトランスフォーム調整
 - `UAIP.Editor.Property.*` でアセットやアクターのフィールドを変更
-- `CompileBlueprint` とエラー取得（計画中、[ロードマップ → Blueprint Compile / コンパイルエラー取得](roadmap.md#blueprint-compile--コンパイルエラー取得) を参照）で「編集 → 検証 → 修正」のループを閉じる
+- `CompileBlueprint` とエラー取得（[コマンドリファレンス → `UAIP.Editor.Blueprint`](commands.md#uaipeditorblueprint)）で「編集 → 検証 → 修正」のループを閉じる
 
 **必要な Capability**：`BlueprintEdit`・`BlueprintGraphEdit`・`BlueprintVariableEdit`・`WidgetTreeEdit`・`EditorActorEdit`・`PropertyEdit` はいずれも DefaultDenied です。実際のワークフローで必要なものだけを明示的に有効化してください（[セキュリティ → 推奨セキュリティプロファイル](security.md#推奨セキュリティプロファイル) を参照）。
 
 **製品版限定**：編集系モジュールはデモバイナリには含まれません。
 
-**Cookbook の対応レシピ**：[Blueprint 編集と検証のループ](cookbook.md#4-blueprint-編集検証ループ)。
+**Cookbook の対応レシピ**：[Blueprint 編集と検証のループ](cookbook.md#4-blueprint-編集と検証のループ)。
 
 ---
 
@@ -81,7 +81,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 
 **必要な Capability**：`EditorInspect`（DefaultAllow）のみ。AI に違反の報告だけでなく修正まで任せたい場合は `AssetDelete` / `AssetFolderRefactor` を追加してください。
 
-**Cookbook の対応レシピ**：[アセット監査と命名チェック](cookbook.md#3-アセット監査命名チェック)。
+**Cookbook の対応レシピ**：[アセット監査と命名チェック](cookbook.md#3-アセット監査と命名チェック)。
 
 **さらに踏み込む場合**：依存関係の解析（未参照アセット・循環参照・壊れた参照の検出、サイズマップ生成）も利用できます。`UAIP.Editor.Assets.StartAssetAudit` はフォルダ単位の監査をジョブとして実行するため、走査中もエディタは応答し続けます。進行と結果は `GetAssetAuditStatus` / `GetAssetAuditResult` で追えます。詳細は [コマンドリファレンス → `UAIP.Editor.Assets`](commands.md#uaipeditorassets) を参照してください。
 
@@ -99,7 +99,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `AcceptDialog` / `CancelDialog` でモーダルダイアログの応答
 - `CaptureActiveWindowImage` で視覚的なリグレッション証跡を残す
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本。UI を操作するコマンドには DefaultDenied の `EditorUIAutomationExecute` も要ります。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください（任意の処理の実行を許すことになります）。`PressKey` を使う場合は `EditorKeyboardInput` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
+**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンドには DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`PressKey` を使う場合は `EditorKeyboardInput` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
 
 **Cookbook の対応レシピ**：[UI 自動化テスト](cookbook.md#5-ui-自動化テスト)。
 

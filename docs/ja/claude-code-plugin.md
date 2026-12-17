@@ -8,4 +8,4 @@
 
 必要な環境、導入、ダウンロードの検証、更新、使い方を載せています。
 
-移転の前に公開した版を含め、すべての版はそのリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/releases) にあります。
+移転前に公開したバージョンを含め、すべてのバージョンはそのリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/releases) にあります。

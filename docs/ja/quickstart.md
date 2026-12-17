@@ -17,7 +17,7 @@
 
 ### デモ版（無償）
 
-[Releases](../../../releases) から最新の `UAIP-Demo-UE<バージョン>-Win64.zip` をダウンロードし、以下のパスに展開してください：
+[Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) から最新の `UAIP-Demo-UE<バージョン>-Win64.zip` をダウンロードし、以下のパスに展開してください：
 
 ```
 <プロジェクト>/Plugins/UnrealAIIntegrationPlatform/
@@ -33,13 +33,13 @@
 
 `.uproject` を UE で開き、**Edit > Plugins** から **UnrealAIIntegrationPlatform** が有効になっていることを確認してください。フォルダを置いただけの場合は、エディタを一度再起動する必要があります。
 
-デモ版を使う場合は、リリース zip 内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピーしてください。このファイルは、デモが使う SafetyPolicy のスイッチ（ログのダンプ・キーボード入力・コンテキストメニューの操作・PIE の開始を許可する）を設定し、コンソール変数のコマンド用に `RuntimeCVarRead` を付与します。観測・UI 自動化・PIE 制御（`EditorObservation`・`EditorUIAutomation`・`PIEControl`）は DefaultAllow なので、記述は要りません。エディタの UI を操作するコマンド（`ClickWidget`・`InputText`・`FillForm` など）は例外で、`EditorUIAutomationExecute` も要りますが、このファイルは付与していません。使うには `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください。任意の処理の実行を許すことになります。
+デモ版を使う場合は、リリース zip 内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピーしてください。このファイルは、デモが使う SafetyPolicy のスイッチ（ログのダンプ・キーボード入力・コンテキストメニューの操作・PIE の開始を許可する）を設定し、コンソール変数のコマンド用に `RuntimeCVarRead` を付与します。観測・UI 自動化・PIE 制御（`EditorObservation`・`EditorUIAutomation`・`PIEControl`）は DefaultAllow なので、記述は不要です。エディタの UI を操作するコマンド（`ClickWidget`・`InputText`・`FillForm` など）は例外で、`EditorUIAutomationExecute` も必要ですが、このファイルは付与していません。使うには `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください。任意の処理の実行を許可することになります。
 
 ---
 
 ## 3. MCP Bridge をインストールする（1 分）
 
-Bridge は AI クライアントと UE Editor をつなぐ単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）です。エディタが起動していなければ自動で立ち上げる役割も担います。Python などのランタイムは要りません。**Bridge はプラグイン本体とは別配布** — [Bridge 専用のリポジトリの Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) から zip（UE バージョン非依存の単一 zip）をダウンロードし、sha256 と Attestations を確かめ（[ダウンロードの確認](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ダウンロードの確認)）、作業用のフォルダ（例：`Downloads`）に展開して `install` コマンドを実行してください：
+Bridge は AI クライアントと UE Editor をつなぐ単一の Windows 実行ファイル（`uaip-mcp-bridge.exe`）です。エディタが起動していなければ自動で立ち上げる役割も担います。Python などのランタイムは不要です。**Bridge はプラグイン本体とは別配布** — [Bridge 専用のリポジトリの Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) から zip（UE バージョン非依存の単一 zip）をダウンロードし、sha256 と Attestations を確かめ（[ダウンロードの確認](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ダウンロードの確認)）、作業用のフォルダ（例：`Downloads`）に展開して `install` コマンドを実行してください：
 
 ```powershell
 cd <展開したフォルダ>

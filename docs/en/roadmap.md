@@ -114,4 +114,4 @@ Optional transport for connecting UAIP to Epic's Epic Developer Assistant (EDA),
 
 ---
 
-> Feature requests and bug reports: open an [Issue](../../issues) in this repository.
+> Feature requests and bug reports: open an [Issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) in this repository.

@@ -14,11 +14,11 @@ UAIP でよく出てくるワークフローを、すぐに動かせるレシピ
 |---|---|:---:|
 | [1. PIE スモークテスト](#1-pie-スモークテスト) | このマップが少なくともクラッシュせずに起動するかを確認したい | ✅ |
 | [2. AI コード / Blueprint レビュー](#2-ai-コード--blueprint-レビュー) | AI に Blueprint を視覚と構造の両面で評価させたい | ✅ |
-| [3. アセット監査と命名チェック](#3-アセット監査命名チェック) | フォルダ単位で命名規則やクラスの違反を洗い出したい | ✅ |
-| [4. Blueprint 編集と検証のループ](#4-blueprint-編集検証ループ) | ノードを追加し、コンパイルし、エラーを直す流れを回したい | — |
+| [3. アセット監査と命名チェック](#3-アセット監査と命名チェック) | フォルダ単位で命名規則やクラスの違反を洗い出したい | ✅ |
+| [4. Blueprint 編集と検証のループ](#4-blueprint-編集と検証のループ) | ノードを追加し、コンパイルし、エラーを直す流れを回したい | — |
 | [5. UI 自動化テスト](#5-ui-自動化テスト) | エディタのメニューやボタンを End-to-End で動かしたい | ✅ |
 | [6. PIE プレイテスト + キャプチャ](#6-pie-プレイテスト--キャプチャ) | 実行中にチェックポイントでスクショと状態アサートを残したい | ✅ |
-| [7. CI から Automation Test を実行](#7-ci-から-automation-test-を実行pro) | ヘッドレスでテストを回したい（製品版限定） | — |
+| [7. CI から Automation Test を実行](#7-ci-から-automation-test-を実行製品版) | ヘッドレスでテストを回したい（製品版限定） | — |
 
 「デモ可」列はデモバイナリでも動作するレシピを示しています。それ以外は製品版が必要です。
 
@@ -147,7 +147,7 @@ uaip_execute(
 シナリオの外では、`AddGraphNode` の呼び出しの `Result` から `NodeId` を読み取り、次の呼び出しへ渡します。
 `uaip_execute(CommandName="UAIP.Editor.Blueprint.ListBlueprintPins", Params={"BlueprintPath": "/Game/Blueprints/BP_PlayerCharacter", "NodeId": "<AddGraphNode の Result の NodeId>"})`
 
-保存が完了したら、続けて AI に `CaptureGraphViewportImage` で Blueprint グラフを取得させ、配線が意図どおりになっているかを目視で確認してもらいます。構造化されたエラー取得つきの専用 `CompileBlueprint` コマンドは計画段階です。詳細は [ロードマップ → Blueprint Compile / コンパイルエラー取得](roadmap.md#blueprint-compile--コンパイルエラー取得) を参照してください。
+保存が完了したら、続けて AI に `CaptureGraphViewportImage` で Blueprint グラフを取得させ、配線が意図どおりになっているかを目視で確認してもらいます。コンパイル結果と構造化されたメッセージログを取得するには、`UAIP.Editor.Blueprint.CompileBlueprint` を使用します（詳細は [コマンドリファレンス → `UAIP.Editor.Blueprint`](commands.md#uaipeditorblueprint) を参照してください）。
 
 **必要な Capability**：`BlueprintEdit`・`BlueprintVariableEdit`・`BlueprintGraphEdit`（いずれも **DefaultDenied**）。`Config/DefaultUAIP.ini` に以下を追加してください：
 
@@ -182,7 +182,7 @@ uaip_execute(
 
 AI はスクリーンショットを `Read` することで、ダイアログが実際に表示されたかを自分で確認できます。
 
-**ウィジェットを待つ**には 2 回の別々の呼び出しが要ります。`WidgetRef` は `SnapshotUI` が発行するもので、同じシナリオの中へは差し込めないためです。ref はセッション単位で、60 秒で失効します（2 回の呼び出しには同じ `SessionId` を渡し、1 回目の直後に 2 回目を呼んでください）。
+**ウィジェットを待つ**には 2 回の別々の呼び出しが必要です。`WidgetRef` は `SnapshotUI` が発行するもので、同じシナリオの中へは差し込めないためです。ref はセッション単位で、60 秒で失効します（2 回の呼び出しには同じ `SessionId` を渡し、1 回目の直後に 2 回目を呼んでください）。
 
 1. `SnapshotUI` を呼び、その成果物から待ちたいウィジェットの `WidgetRef` を読み取る。ウィジェットの要素の `Ref` フィールドがそれにあたります（上の `Snap` ステップがこの呼び出しです）。
 2. 別の呼び出しで、その ref を `WaitForWidget` に渡す：
@@ -199,7 +199,7 @@ ref が失効していたら、`SnapshotUI` をもう一度呼んで取り直し
 
 対話的なフローを組む場合は `ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog` を組み合わせてください。
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンド（`SelectMenuItem`・`ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog`）は、DefaultDenied の `EditorUIAutomationExecute` も要ります。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を足してください（任意の処理の実行を許すことになります）。`SnapshotUI`・`WaitForWidget`・スクリーンショットは基本だけで使えます。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInput`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
+**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンド（`SelectMenuItem`・`ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog`）は、DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`SnapshotUI`・`WaitForWidget`・スクリーンショットは基本だけで使えます。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInput`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
 
 ---
 
@@ -291,7 +291,7 @@ if (-not $r.Success) { exit 1 }
 
 ## 押さえておくと便利なパターン
 
-- **シナリオテンプレート**（`${StepName.Data.x}` や `${Variables.y}`）を使うと、後段のステップが前段ステップの出力を引き継げます。詳細は [シナリオ実行 → テンプレート](scenario.md#4-テンプレートで前ステップの結果を後ステップに差し込む) を参照してください。
+- **シナリオテンプレート**（`${StepName.Data.x}` や `${Variables.y}`）を使うと、後段のステップが前段ステップの出力を引き継げます。詳細は [シナリオ実行 → テンプレート](scenario.md#テンプレート--による値の受け渡し) を参照してください。
 - **`AbortOnFailure: true` がデフォルト**のため、最初に失敗したステップでシナリオは中断します。このフラグは **失敗したステップ自身** に対して評価されるため、末尾のクリーンアップ用ステップにだけ `false` を付けても意味がありません（そのステップもスキップされます）。クリーンアップ用ステップに到達させたい場合は、その前にある全ステップを `false` にするか、シナリオ完了後に別途コマンドを呼んで後始末してください。詳細は [シナリオ実行 → 失敗時の挙動とクリーンアップ](scenario.md#失敗時の挙動とクリーンアップ) を参照してください。
 - **キャプチャコマンドはファイルパスではなく Artifact ID を返します**。PNG や JSON を確認するには、レスポンスに含まれる `FilePath` を `Read` で開いてください。詳細は [Artifacts](artifacts.md) を参照してください。
 - **セッションで作業を分離する**：`SessionId="my-test"` を渡しておけば、Artifact がタスク単位でグループ化されます（保存先は `Saved/UAIP/<session>/`）。

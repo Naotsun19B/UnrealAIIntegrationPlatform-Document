@@ -5,7 +5,7 @@
 **[English](../../README.md)**
 
 > [!TIP]
-> **次のリリースで何が追加されるか気になりますか？** 開発中の変更は[更新履歴の Unreleased セクション](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md#unreleased)（`next` ブランチ）にまとめています。
+> **次のリリースで何が追加されるか気になりますか？** 開発中の変更は[更新履歴の未リリースセクション](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md#uaip-plugin-200--未リリース)（`next` ブランチ）にまとめています。
 
 <p align="center">
   <img src="../../images/hero-banner.png" alt="Unreal AI Integration Platform" width="100%">
@@ -42,7 +42,7 @@ Claude Code・Codex CLI・Cursor・Windsurf・GitHub Copilot といった AI ツ
 - **Editor 操作** — アセットの開閉・保存、Blueprint 編集、アクター操作、Automation Test の実行、Sequencer の制御まで、1,300 以上の UAIP コマンド（公式 UE 5.8 [Toolset](glossary.md#toolset--toolset-bridge) への 420+ ブリッジコマンドを含め合計 1,700+）で Editor のほとんどの機能をカバー。UE 5.9 では `Toolset.*` のうち 159 件が使えません（[一覧](ue59-unavailable-bridges.md)）
 - **視覚的・構造的な観測** — 任意の Editor タブやビューポートのスクリーンショット取得、ワールド状態 / Slate ウィジェットツリー / エディタ状態の JSON ダンプを [Artifact](glossary.md#artifactアーティファクト) として返却
 - **Runtime / [PIE](glossary.md#pieplay-in-editor) 制御** — PIE の開始と停止、アクターのスポーン、入力の注入、Gauntlet テストの実行、アクタープロパティのアサート
-- **Runtime の観測と診断** — 実行中のゲームで、AI キャラクターが何を知覚しているか、Behavior Tree・StateTree のどのノードを実行しているか、ナビゲーションの経路、アニメーションの状態、ネットワークのレプリケーション、Mass エンティティ、Chaos の破壊、稼働中のサブシステム、ゲームビューポートの UI を観測できる。SaveGame のスロットを用意・復元して、決まったセーブからテストを始めることもできる
+- **Runtime の観測と診断** — 実行中のゲームで、AI キャラクターが何を知覚しているか、Behavior Tree・StateTree のどのノードを実行しているか、ナビゲーションの経路、アニメーションの状態、ネットワークのレプリケーション、Mass エンティティ、Chaos の破壊、稼働中のサブシステム、ゲームビューポートの UI を観測可能。SaveGame のスロットを用意・復元して、決まったセーブからテストを始めることも可能
 - **[シナリオ](glossary.md#scenarioシナリオ)実行** — 複数のコマンドを順序付きリストとして一括送信。失敗時の中断・リトライ・ステップごとのタイムアウトに対応
 - **マルチ Transport** — [MCP](glossary.md#mcpmodel-context-protocol)・HTTP・WebSocket・CLI のいずれからでも操作可能
 - **Safety & Capability Policy** — [セッション](glossary.md#sessionセッション)単位の [Capability](glossary.md#capability) ゲートと、プロセス単位の [SafetyPolicy](glossary.md#safetypolicy) スイッチで権限を細かく制御
@@ -79,7 +79,7 @@ UAIP には **デモ版** と **製品版** の 2 つの配布形式がありま
 
 機能制限付きのバイナリ配布で、AI エージェントをレビューやテストのワークフローに組み込むのに十分な機能（MCP 接続・観測・PIE 制御・シナリオ実行・UI 自動化・アサーション）をそろえています。詳しいコマンド一覧と制限事項は [デモ版ガイド](demo.md) を参照してください。
 
-1. このリポジトリの [Releases](../../../releases) から `UAIP-Demo-UE<バージョン>-Win64.zip` をダウンロード
+1. このリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) から `UAIP-Demo-UE<バージョン>-Win64.zip` をダウンロード
 2. zip を展開し、UE プロジェクトの `Plugins/UnrealAIIntegrationPlatform/` に配置
 3. プロジェクトを開き、**編集 > プラグイン** で **UnrealAIIntegrationPlatform** が有効になっているか確認
 
@@ -93,7 +93,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぎます。単一の
 
 1. Bridge のアーカイブを [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) からダウンロードして確認（sha256 と attestation。[ダウンロードの確認](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/installation.md#ダウンロードの確認) を参照）し、プロジェクトやエンジンの `Plugins` フォルダの**外**（例：`Downloads`）に展開
 2. `.\uaip-mcp-bridge.exe install --project "<YourProject>.uproject"` を実行。計画を表示して確認を取り、Bridge を `<UAIP-parent>/UAIPMCPBridge/`（UAIP プラグインと同階層）に配置して、MCP クライアント登録用スニペットを表示します。後で更新や修復をするときは `install` をもう一度、または `repair` を実行
-3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け、`install` がエディタを見つけられなかったと表示したときだけ、`config.json` の `editor_path`（または `env` の `UAIP_UE_EDITOR_PATH`）を設定する
+3. 表示されたスニペットを AI クライアントの MCP 設定ファイルに貼り付け、`install` がエディタを見つけられなかったと表示したときだけ、`config.json` の `editor_path`（または `env` の `UAIP_UE_EDITOR_PATH`）を設定
 4. AI に「UAIP の HealthCheck を実行して」と聞いて動作確認
 
 5 分で動かす最短ルートは [クイックスタート](quickstart.md) を、クライアント別の設定など Bridge の詳細は [Bridge のドキュメント](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) を参照してください。

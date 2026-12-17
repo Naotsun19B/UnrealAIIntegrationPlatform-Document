@@ -460,12 +460,12 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 | `ExecutionEnvironment` | この実行環境が提供していないインフラを要求している（例：レンダーハードウェアインタフェース、対話的セッション） | 別の実行環境で実行する |
 | `EngineApiNotExported` | サポート対象のどのエンジンバージョンでもプラグインへエクスポートされないエンジン側 API に依存している | **エンジン側では何をしても解決しない** — たいていは Toolset bridge に代替手段がある。ただし断定する前に両方を確認する |
 | `DelegationTargetMissing` | これは Toolset ブリッジコマンドで、委譲先の Toolset が、サポート対象のどのエンジンバージョンでもこのコマンド名に一致する関数を宣言していない——転送された呼び出しの行き先が無い | **エンジン側では何をしても解決しない** — 同名のネイティブコマンドを探す。そちらも利用不可なら、このプラグインにはこの操作の動く経路が無い |
-| `OptionalPluginDisabled` | 依存先の Optional プラグインへの対応が、このバイナリには**一切コンパイルされていない** — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」という案内はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジン版向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します。Shipping のゲームには `.uproject` で有効にした統合だけが入ります。テストには Development のパッケージを使うか、UAIP をプロジェクトの `Plugins` フォルダーに置いてそこでプラグインを有効にしてください。UAIP をエンジンにインストールしていて（Fab 配布版など）Shipping 以外のゲームでこの値が出るのは、UAIP をビルドしたエンジンにそのプラグインが無かったためです。UAIP をプロジェクトの `Plugins` フォルダーへ移し、プロジェクトと一緒にコンパイルしてください。プラグインが単に**無効**なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](commands.md#uaipcore) を参照 |
+| `OptionalPluginDisabled` | 依存先の Optional プラグインへの対応が、このバイナリには**一切コンパイルされていない** — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」という案内はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します。Shipping のゲームには `.uproject` で有効にした統合だけが入ります。テストには Development のパッケージを使うか、UAIP をプロジェクトの `Plugins` フォルダーに置いてそこでプラグインを有効にしてください。UAIP をエンジンにインストールしていて（Fab 配布版など）Shipping 以外のゲームでこの値が出るのは、UAIP をビルドしたエンジンにそのプラグインが無かったためです。UAIP をプロジェクトの `Plugins` フォルダーへ移し、プロジェクトと一緒にコンパイルしてください。プラグインが単に**無効**なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](commands.md#uaipcore) を参照 |
 | `SafetyPolicyDisabled` | 既定で無効な SafetyPolicy フラグがこのプロセスで無効になっていることが原因。上記の他の値と異なり、環境やビルドで実際に欠けているものは無い | `Config/DefaultUAIP.ini` で該当フラグを設定してエディタを再起動する（`AllowCapabilityReload` が既に有効なら `UAIP.Core.ReloadCapabilities` を呼ぶ） |
 
 `OptionalPluginDisabled` と `EngineApiNotExported` は似て見えますが対処の方向が逆です。`OptionalPluginDisabled` は型を提供するプラグイン自体は存在し、有効化すれば解決することを意味し、`EngineApiNotExported` はエンジン自身がその API をどのプラグインへも渡さないため、プラグインの状態を変えても何も解決しないことを意味します。`DelegationTargetMissing` は `EngineApiNotExported` と、何が欠けているかが異なります。`EngineApiNotExported` は**エンジン自身**がそのコマンドに必要な API をどのプラグインへも export しないことを意味し、`DelegationTargetMissing` は、あるブリッジコマンドが委譲する先の **Toolset** がそもそも一致する関数を宣言していない——つまりそのコマンドが最初から何にも結び付いていない——ことを意味します。どちらも ini フラグや Capability 付与では解決しない点は共通で、違いが意味を持つのは「どこに代替手段を探しに行くか」を判断するときだけです。まれに、ブリッジコマンドとその対応ネイティブコマンドの**両方**がこのどちらかの値を返すことがあり、その場合はこのプラグインにその操作の動く経路が 1 つも無いことを意味します（実例は [コマンド — UAIP.Editor.Niagara](commands.md#uaipeditorniagara-) を参照）。
 
-`SafetyPolicyDisabled` はこの表の中で唯一 `ErrorCode` が他と異なる値です — [§4 エラーコード](#4-エラーコード) の `PolicyViolation` の行を参照してください。この表の他の値はすべて `AbilityUnavailable` に写像されます。他の原因はすべて環境またはビルドに起因し、ini フラグでは触れられないためです。
+`SafetyPolicyDisabled` はこの表の中で唯一 `ErrorCode` が他と異なる値です — [§4 エラーコード](#4-エラーコード) の `PolicyViolation` の行を参照してください。この表の他の値はすべて `AbilityUnavailable` にマッピングされます。他の原因はすべて環境またはビルドに起因し、ini フラグでは触れられないためです。
 
 `UnavailableDetail` が `Unspecified` 以外のとき、レスポンスには通常 `UnavailableDetailMessage` も含まれます。これはハンドラ自身による自由記述の補足説明です（上記例では `"KeyControlsAtFrames is not available in UE 5.7."`）。ハンドラに追加で伝えることが無い場合、このフィールドは空文字列ではなく**省略**されます。
 
@@ -504,7 +504,7 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 | `Params` | object | `{}` | テンプレート解決後 |
 | `AbortOnFailure` | bool | `true` | **このステップが失敗したとき** に評価される。`true` なら以降のステップをすべてスキップ、`false` ならシナリオを継続。**前のステップ** が失敗した際にこのステップへ到達するかどうかは制御しない — [シナリオ実行](scenario.md#失敗時の挙動とクリーンアップ) を参照 |
 | `RetryCount` | int | `0` | `ExecutionFailed` / `PreconditionFailed` のみリトライ — `CapabilityNotAvailable` / `PolicyViolation` はしない。再生ワールドの開始を待つ再試行が効くのは `UAIP.Runtime.Niagara` のネイティブ 4 コマンドだけで、ほかの Runtime コマンドは `NotAllowed` を返し、再試行されない |
-| `TimeoutSeconds` | int | `60` | ステップ単位の壁時計上限 |
+| `TimeoutSeconds` | int | `60` | ステップ単位のウォールクロック上限 |
 
 ### 7.2 テンプレート式
 
@@ -518,7 +518,7 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 | `${StepName.Artifacts.<ArtifactId>}` | Artifact id 文字列 |
 | `${Variables.<key>}` | リクエストの `Variables` マップの値 |
 
-**型保持**：文字列フィールドがちょうど 1 つの `${...}` 式の場合、解決された JSON 値がそのまま置き換わります。混在文字列は文字列化されて連結。オブジェクト・配列は単一フィールドとしてのみ綴じ込め、より大きな文字列の中に埋め込むとステップが失敗します。
+**型保持**：文字列フィールドがちょうど 1 つの `${...}` 式の場合、解決された JSON 値がそのまま置き換わります。混在文字列は文字列化されて連結。オブジェクト・配列は単一フィールドとしてのみ埋め込め、より大きな文字列の中に埋め込むとステップが失敗します。
 
 **単一パス不変条件**：テンプレート結果は再評価されません。`Variables` に格納された `${...}` は後続ステップにリテラル文字列として渡ります。
 
@@ -556,7 +556,7 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 |---|---|
 | `Completed` | すべてのステップが成功 |
 | `Failed` | 1 つ以上のステップが `Success:false` を返した |
-| `TimedOut` | 実行が終わる前にシナリオ全体の 1800 秒の壁時計上限が発火した |
+| `TimedOut` | 実行が終わる前にシナリオ全体の 1800 秒のウォールクロック上限が発火した |
 
 `TimedOut` の応答は追加で `AllStepsSucceeded: false` と、上の例には出ていない最上位フィールド 2 つ — `ErrorCode: "Timeout"` と固定の `ErrorMessage` — をこの場合に限り持ちます。HTTP ステータスは他のシナリオ応答と同じく **200** のままです。この文書の中で advisory な HTTP ステータスの規則（§4）が最も効いてくるのがこのケースで、2xx 以外のステータスだけを見る呼び出し元はこれを一切検出できません。`StepResults` は実際にステップが実行されていても空になることがあります — ランナーは実行中のステップ結果を watchdog に安全に渡す手段を持たないためで、空配列は「何も実行されなかった」ことの証拠ではありません。
 
@@ -565,7 +565,7 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 | 上限 | 値 |
 |---|---|
 | 最大ステップ数 | 100 |
-| シナリオ単位壁時計上限 | 1800 秒 |
+| シナリオ単位ウォールクロック上限 | 1800 秒 |
 | 同時実行シナリオ | 1（それ以外は `TooManyRequests`） |
 | シナリオ実行中の単発コマンド | HTTP / MCP / WS すべてで `TooManyRequests`（許可済みの受動的待機を除く）— [シナリオ実行 → 単発コマンドとの排他](scenario.md#単発コマンドとの排他) を参照 |
 | ステップ単位 `Params` 文字列 | 8 KiB |

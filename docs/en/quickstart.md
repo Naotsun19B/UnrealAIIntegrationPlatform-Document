@@ -17,7 +17,7 @@ This page gets you from a fresh checkout to running your first UAIP command from
 
 ### Demo (free)
 
-Download the latest `UAIP-Demo-UE<version>-Win64.zip` from [Releases](../../../releases) and extract it as:
+Download the latest `UAIP-Demo-UE<version>-Win64.zip` from [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) and extract it as:
 
 ```
 <YourProject>/Plugins/UnrealAIIntegrationPlatform/

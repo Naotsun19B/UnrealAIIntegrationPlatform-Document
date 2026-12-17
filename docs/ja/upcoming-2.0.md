@@ -9,7 +9,7 @@
 
 このページは、1.x を使っている間に、すでに使っている呼び出しや設定が 2.0.0 でどう変わるかをお知らせします。各項目に、1.3.0 での**現在**の姿、**2.0.0** での姿、そして**移行**のためにすることを書いています。
 
-- **これは全件の一覧ではありません。** 版や形がまだ決まっていない変更があり、決まり次第ここに足します。2.0.0 の changelog が最終の一覧です。
+- **これは全件の一覧ではありません。** バージョンや仕様がまだ決まっていない変更があり、決まり次第ここに足します。2.0.0 の changelog が最終の一覧です。
 - 1.3.0 の changelog とこのページが食い違うときは、このページのほうが新しい内容です。
 - 2.0.0 に向けて実装済みの変更は、[`next` の changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) にも載ります。そちらは実装した形、このページは予定の形です。
 - 1.x の MINOR リリースは予定していません。ここに書いた新しいキー・パラメータ・コマンド・設定は、項目に断りがない限り 2.0.0 で入ります。
@@ -62,7 +62,7 @@
 ### ⚠️ 破壊的変更: 1.3.0 で追加した 125 件のコマンドは、名前・キー・エラーコード・応答の形が変わります
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 1.3.0 のドキュメントに書いたとおりに動きます。
-- **2.0.0:** 古いコマンドと同じ共通の規則にそろえます。下の節の変更も含みます。コマンドごとの変更は、2.0.0 の changelog に載せます。
+- **2.0.0:** 古いコマンドと同じ共通の規則にそろえます。以下のセクションの変更も含みます。コマンドごとの変更は、2.0.0 の changelog に載せます。
 - **移行:** 名前・キー・応答の形は暫定のものとして扱ってください。2.0.0 の一覧を読む前に、応答の正確な形に長く使う道具を組まないでください。
 
 ### ⚠️ 破壊的変更: `PasswordState` は `IsMasked` と `MaskedFields` に置き換わります
@@ -744,9 +744,9 @@
 - **移行:** エディタを起動するツール呼び出しの直後に `uaip_reload_config` を呼ぶクライアントは、`TooManyRequests` でやり直してください。
 
 ### 利用ガイドは配置されなくなり、AI は `uaip_read_guide` で読みます
-- **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へ写し、AI クライアントに読み込ませます。
+- **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へコピーし、AI クライアントに読み込ませます。
 - **2.0.0:** ガイドはプラグインに同梱され、Bridge が `uaip_read_guide` ツールで返します。`check-guides`・`install.ps1`・`install.sh`・`install.cmd` は無くなり、ガイドを配置するものもありません。
-- **移行:** AI クライアントの指示から、古い写しを読み込む行（例えば `~/.claude/CLAUDE.md` の `@uaip/guides/index.md`）を消し、写しを削除してください。AI には、最初に `uaip_read_guide` を `Name: "index"` で呼ぶよう伝えてください。
+- **移行:** AI クライアントの指示から、古いコピーを読み込む行（例えば `~/.claude/CLAUDE.md` の `@uaip/guides/index.md`）を消し、コピーを削除してください。AI には、最初に `uaip_read_guide` を `Name: "index"` で呼ぶよう伝えてください。
 
 ### `allow_reload_bridge_code` は無視され、Bridge の入手先が変わります
 - **現在:** `allow_reload_bridge_code` で、Bridge が自分の Python コードを再読み込みできます。Python 版の Bridge は、[Bridge 専用のリポジトリの Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) に `MCPBridge-v<X.Y.Z>` のタグで置いた zip です（2026 年 12 月までは、ドキュメントリポジトリの Releases にありました）。
@@ -767,7 +767,7 @@
 
 ### Play セッション中の変更の設定と、Capability の削除は、同じ版で行います
 - **1.3.0 の記述:** のちのリリースが、Play セッション中の変更のための `[UAIP.SafetyPolicy]` の設定を加え、`ToolsetEditDuringPlaySession` は 2.0.0 で削除します。
-- **現在:** 設定は 2.0.0 で追加され、`ToolsetEditDuringPlaySession` も同じ版で削除します。両方が存在する期間はありません。「Capability と ini の設定」を参照してください。
+- **現在:** 設定は 2.0.0 で追加され、`ToolsetEditDuringPlaySession` も同じバージョンで削除します。両方が存在する期間はありません。「Capability と ini の設定」を参照してください。
 
 ### 1.3.0 で直したのは、安全の規則と応答の契約に反していたものだけです
 - **1.3.0 の記述:** 秘密の値・パスワード欄・保存できなかった成果物の報告の誤りは、そのリリースで直しました。

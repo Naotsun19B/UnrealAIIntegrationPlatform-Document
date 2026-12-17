@@ -48,7 +48,7 @@ Python は自動化の手法のひとつにすぎません。UAIP は **意味�
 
 ### Bridge は呼び出しの間もエディタを起動したままにしますか？
 
-はい。MCP Bridge は最初の呼び出しでエディタを起動し、その後は接続を維持し続けます。クラッシュやハングを検出すると自動的に再起動も行います（60 秒間に最大 3 回まで、それを超えた場合は AI 側にエラーが返ります）。エディタのライフサイクルを手動で管理する必要はありません。詳細は [usage.md §2](../../README.md#エディタライフサイクル) を参照してください。
+はい。MCP Bridge は最初の呼び出しでエディタを起動し、その後は接続を維持し続けます。クラッシュやハングを検出すると自動的に再起動も行います（60 秒間に最大 3 回まで、それを超えた場合は AI 側にエラーが返ります）。エディタのライフサイクルを手動で管理する必要はありません。詳細は [アーキテクチャ → エディタライフサイクル](architecture.md#8-エディタライフサイクルbridge-が管理) および [MCP Bridge の使い方](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/usage.md) を参照してください。
 
 ### デモ版で `-uaip-http-enable` が効かないのはなぜですか？
 
@@ -93,7 +93,7 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 
 ### `ClickWidget`（や `InputText`・`FillForm`・`AcceptDialog` など）が `CapabilityNotAvailable` で拒否されます
 
-エディタの UI を操作するコマンドは、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` を要り、`EditorUIAutomationExecute` は DefaultDenied です。`Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に次の行を足し、エディタを再起動してください（または `ReloadCapabilities` を呼びます）。
+エディタの UI を操作するコマンドは、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` が必要になり、`EditorUIAutomationExecute` は DefaultDenied です。`Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に次の行を追加し、エディタを再起動してください（または `ReloadCapabilities` を呼び出します）。
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
@@ -122,7 +122,7 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 - ゲームスレッド上で順序どおりに実行される（割り込みなし）
 - 失敗時の中断・リトライ・ステップ単位のタイムアウトを宣言的に指定できる
 - すべての Artifact が 1 レスポンスにまとまる
-- シナリオ単位の壁時計ウォッチドッグ（最大 1800 秒）が効く
+- シナリオ単位のウォールクロックのウォッチドッグ（最大 1800 秒）が効く
 
 詳細仕様は [シナリオ実行](scenario.md) を、テンプレートの実例は [使用例集](cookbook.md) を参照してください。
 
@@ -164,7 +164,7 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 
 ### 不具合はどこに報告すればよいですか？
 
-リポジトリの [Issue](../../issues) に、以下の情報を添えて起票してください：
+リポジトリの [Issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) に、以下の情報を添えて起票してください：
 
 - UE バージョン（5.7 / 5.8 / 5.9 とマイナー番号）
 - デモ版か製品版か

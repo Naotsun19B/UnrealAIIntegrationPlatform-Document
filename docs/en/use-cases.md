@@ -19,7 +19,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.UMG.*` to edit widget trees, animations, bindings
 - `UAIP.Editor.Level.*` to place actors and tweak transforms
 - `UAIP.Editor.Property.*` for setting fields on assets and actors
-- `CompileBlueprint` + error retrieval (planned, see [Roadmap → Blueprint Compile](roadmap.md#blueprint-compile--error-retrieval)) to close the edit-verify loop
+- `UAIP.Editor.Blueprint.CompileBlueprint` (see [Commands → Compile](commands.md#compile-2)) with structured error retrieval to close the edit-verify loop
 
 **Capabilities**: `BlueprintEdit`, `BlueprintGraphEdit`, `BlueprintVariableEdit`, `WidgetTreeEdit`, `EditorActorEdit`, `PropertyEdit` — all DefaultDenied. Enable only what your workflow actually needs (see [Security → Full editing profile](security.md#recommended-hardening-profiles)).
 

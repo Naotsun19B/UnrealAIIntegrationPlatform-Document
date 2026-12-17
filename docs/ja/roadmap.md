@@ -114,4 +114,4 @@ AI アクティビティ監視用のオプショナル Editor タブ：Command H
 
 ---
 
-> 機能リクエスト・バグ報告は、リポジトリの [Issue](../../issues) からお願いします。
+> 機能リクエスト・バグ報告は、リポジトリの [Issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) からお願いします。

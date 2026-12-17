@@ -32,7 +32,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | Runtime の入力状態の観測（`DumpInputState`、`GetEnhancedInputActionValue`） | ✅ | ✅ |
 | Runtime の入力注入（`InjectInputKey`、`InjectEnhancedInputAction`、`ClickGameViewportWidget` など） | — | ✅ |
 | シナリオ実行（`uaip_run_scenario`） | ✅ | ✅ |
-| UI 自動化（ClickWidget、PressKey、FillForm など。操作するコマンドは `EditorUIAutomationExecute` が要り、自分で許可します） | ✅ | ✅ |
+| UI 自動化（ClickWidget、PressKey、FillForm など。操作するコマンドは `EditorUIAutomationExecute` が必要で、自分で許可します） | ✅ | ✅ |
 | Runtime アサーション（WaitSeconds、AssertActorProperty など） | ✅ | ✅ |
 | Editor の読み取り専用コマンド（アセット・レベル上のアクターとコンポーネント・プロパティ・プラグイン・設定・ログ・CVar） | ✅ | ✅ |
 | Unreal Insights トレースの参照（チャンネル・状態・取得済みファイル） | ✅ | ✅ |
@@ -50,9 +50,9 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 ## インストール
 
-1. [Releases](../../../releases) ページから `UAIP-Demo-UE<version>-Win64.zip` をダウンロード
+1. [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) ページから `UAIP-Demo-UE<version>-Win64.zip` をダウンロード
 2. zip を UE プロジェクトの `Plugins/` フォルダに展開（製品版と同じ `Plugins/UnrealAIIntegrationPlatform/` として展開されます）。以前のデモ版が `Plugins/UnrealAIIntegrationPlatformDemo/` に残っている場合は、先にそのフォルダを削除してください。同じプラグインを 2 つ並べて有効にすることはできません
-3. 展開したフォルダ内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピー（`AllowLogDump` / `AllowContextMenuMutation` / `AllowKeyboardInput` / `AllowKeyboardModifierInput` が有効で、コンソール変数の読み取り用に `RuntimeCVarRead` Capability を許可済みの設定）。観測と PIE 制御は既定で許可されているため追記は不要です。エディタの UI を操作するコマンド（`ClickWidget`・`InputText`・`FillForm` など）は `EditorUIAutomationExecute` も要りますが、このファイルは付与していません。使うなら `+AllowedCapabilities=EditorUIAutomationExecute` を足してください（任意の処理の実行を許すことになります）。下のコマンド表で Capability 名が書かれた一部のコマンドだけは、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=<Name>` の行を追加してください
+3. 展開したフォルダ内の `Config/DefaultUAIP.ini` をプロジェクトの `Config/` フォルダにコピー（`AllowLogDump` / `AllowContextMenuMutation` / `AllowKeyboardInput` / `AllowKeyboardModifierInput` が有効で、コンソール変数の読み取り用に `RuntimeCVarRead` Capability を許可済みの設定）。観測と PIE 制御は既定で許可されているため追記は不要です。エディタの UI を操作するコマンド（`ClickWidget`・`InputText`・`FillForm` など）は `EditorUIAutomationExecute` も必要ですが、このファイルは付与していません。使うなら `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。下のコマンド表で Capability 名が書かれた一部のコマンドだけは、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=<Name>` の行を追加してください
 4. AI クライアントに MCP サーバーを登録（[接続方法 → MCP Bridge](connections.md#mcp-bridge) を参照）
 
 ### 製品版への移行
@@ -70,7 +70,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | コマンド | 説明 | 備考 |
 |---|---|---|
 | `UAIP.Core.HealthCheck` | 接続状態と UAIP バージョンを返す | |
-| `UAIP.Core.GetSystemInfo` | プロジェクト名・プラットフォーム・エンジン版・ビルド設定を返す | |
+| `UAIP.Core.GetSystemInfo` | プロジェクト名・プラットフォーム・エンジンバージョン・ビルド設定を返す | |
 | `UAIP.Core.ListCommands` | 登録済みコマンド一覧を返す（ProviderPrefix・キーワードフィルター対応）。一覧から除外したコマンドの件数と理由も返す（`HiddenCount` / `HiddenReasons`） | |
 | `UAIP.Core.DescribeCommand` | コマンドの詳細（説明・パラメータスキーマ・必要 Capability）を返す | |
 | `UAIP.Core.QueryCapabilities` | 現在のセッションの Capability セットを返す。`IncludeUnavailable: true` で登録済みの全 Capability も返す | |
@@ -243,7 +243,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 ### `UAIP.Editor.UIAutomation.*`
 
-エディタの UI を操作するコマンド（`ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction`・`FillForm`）は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` を要ります。付与すると任意の処理の実行を許すことになるので、デモの `DefaultUAIP.ini` は付与していません。使うには、`[UAIP.SafetyPolicy]` に次の行を足します。
+エディタの UI を操作するコマンド（`ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction`・`FillForm`）は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` が必要です。付与すると任意の処理の実行を許可することになるため、デモ版の `DefaultUAIP.ini` には付与していません。使うには、`[UAIP.SafetyPolicy]` に次の行を追加します。
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
@@ -268,7 +268,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Editor.UIAutomation.WaitForWidget` | ウィジェットの出現を待機する | |
 | `UAIP.Editor.UIAutomation.FillForm` | フォームを自動入力する | |
 | `UAIP.Editor.UIAutomation.DismissMenus` | 開いているメニューやポップアップを閉じる | |
-| `UAIP.Editor.UIAutomation.OpenPasswordTestWindow` | パスワード欄を持つ小さなテスト用ウィンドウを開く（パスワード欄のポリシー検証用） | 窓を開くだけで何も変更しない。デモ版にも製品版にも含まれる（[デモ版が制限するもの・しないもの](#デモ版が制限するものしないもの)） |
+| `UAIP.Editor.UIAutomation.OpenPasswordTestWindow` | パスワード欄を持つ小さなテスト用ウィンドウを開く（パスワード欄のポリシー検証用） | ウィンドウを開くだけで何も変更しない。デモ版にも製品版にも含まれる（[デモ版が制限するもの・しないもの](#デモ版が制限するものしないもの)） |
 
 ### `UAIP.Editor.Assets.*`（読み取り専用の一部）
 
@@ -330,7 +330,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Editor.Property.GetProjectSetting` | プロジェクト設定オブジェクトのプロパティを取得する |
 | `UAIP.Editor.Property.GetDataTableRow` | DataTable の行のプロパティを取得する |
 
-秘密情報と思われるプロパティの値はマスクして返します。デモ版でも、製品版と同じ 3 層で平文を読めます。呼び出しが `IncludeSecretValues: true` を渡すこと、`[UAIP.SafetyPolicy]` に `AllowSecretValueRead=True` があること、セッションが `SecretValueRead` を持つこと（デモ版でも DefaultDenied。`+AllowedCapabilities=SecretValueRead` で自分で許可します）の 3 つです。既定ではどれも与えられていないので、値は `***` のままです。`GetAssetTags` と、ランタイムのダンプ `DumpSubsystemState`・`DumpAnimInstanceVariables`・`GetBlackboardValues`・`DumpAIPerceptionSenseConfigs` の秘密も同じです。ダンプには、それぞれの Capability も要ります（[秘密値の平文での読み取り](safety.md#秘密値の平文での読み取り)）。
+秘密情報と思われるプロパティの値はマスクして返します。デモ版でも、製品版と同じ 3 層で平文を読めます。呼び出しが `IncludeSecretValues: true` を渡すこと、`[UAIP.SafetyPolicy]` に `AllowSecretValueRead=True` があること、セッションが `SecretValueRead` を持つこと（デモ版でも DefaultDenied。`+AllowedCapabilities=SecretValueRead` で自分で許可します）の 3 つです。既定ではどれも与えられていないので、値は `***` のままです。`GetAssetTags` と、ランタイムのダンプ `DumpSubsystemState`・`DumpAnimInstanceVariables`・`GetBlackboardValues`・`DumpAIPerceptionSenseConfigs` の秘密も同じです。ダンプには、それぞれの Capability も必要です（[秘密値の平文での読み取り](safety.md#秘密値の平文での読み取り)）。
 
 ### `UAIP.Editor.Engine.*`（読み取り専用の一部）
 
@@ -405,7 +405,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 1. **意味的な編集コマンドは提供しません。** アセット・アクター・プロパティ・設定を意味の単位で書き換えるコマンド（アセットの作成・リネーム・削除、アクターの配置、`Set*Property` など）はデモ版にありません。[除外コマンド](#除外コマンド) を参照してください。
 2. **保存・終了・再起動は、観測の前提として残しています。** `SaveAllPackages`・`ShutdownEditor`・`RestartEditor` は、UI 操作の結果をエディタの再起動で確かめる流れを成り立たせるためのものです。`SaveAll` を指定しなければ（`DisableSave` が既定の `false` なら）、`ShutdownEditor` と `RestartEditor` は終了・再起動の前に、変更のあるパッケージをすべて保存します。
-3. **UI 自動化はアセットを変更・保存しうる。** `ConnectGraphPins` と `DragGraphNode` は、開いているエディタのアセットを実際に変更します。`ClickWidget` は実際のクリックを送るため、保存ボタンも押せます。要求するのは DefaultAllow の `EditorUIAutomation` と `EditorUIAutomationExecute`（デモは付与していないので、自分で足します）で、`DisableSave` は見ません。止まるのは `ReadOnly=True` のときだけです。「編集コマンドが無い」を「デモ版ではプロジェクトに書き込めない」と読まないでください。
+3. **UI 自動化はアセットを変更・保存し得ます。** `ConnectGraphPins` と `DragGraphNode` は、開いているエディタのアセットを実際に変更します。`ClickWidget` は実際のクリックを送るため、保存ボタンも押せます。要求するのは DefaultAllow の `EditorUIAutomation` と `EditorUIAutomationExecute`（デモ版は付与していないため、自分で追加します）で、`DisableSave` は見ません。止まるのは `ReadOnly=True` のときだけです。「編集コマンドが無い」を「デモ版ではプロジェクトに書き込めない」と読まないでください。
 4. **`SaveAsset` は除外し、`SaveAllPackages` は残します。** `SaveAsset` は、アセットを 1 件開き・直し・保存する編集の流れの一部で、作成・リネーム・削除のコマンドと同じ系統です。`SaveAllPackages` は `ShutdownEditor` / `RestartEditor` と同じ `EditorLifecycle` に属し、終了・再起動がすでに行っている「全て保存」を単独で呼べるようにしただけなので、書き込みの手段は増えません。
 
 `OpenPasswordTestWindow` は、別の理由でデモ版にも製品版にも含まれます。パスワード欄を持つ小さなウィンドウを開くだけのコマンドで、`InputText` やパスワード欄のポリシーがパスワード欄をどう扱うかを確かめるためのターゲットです。アセット・設定・保存済みの状態は何も変更しません。すでに公開されているコマンドであり、公開済みのコマンドを外すと破壊的変更になるためです。
@@ -432,7 +432,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 ### デモ版が「使えない」と示す Capability
 
-デモ版は、含まれないコマンドの Capability も登録するため、Capability の一覧は製品版と同じ形に見えます。デモ版のどのコマンドも要求しない Capability には、**この版では使えない**の印が付きます。`UAIP.Core.QueryCapabilities`（`IncludeUnavailable: true`）は、それを `UnavailableReason: "NotInThisEdition"` と `IsGranted: false` で列挙し、`+AllowedCapabilities` に書いても付与されず、書くと起動時にエディタが警告を出します。これは何かを解禁する手段ではありません。そのコマンドを持つのは製品版だけです。デモ版の利用者が使えない Capability のすべてに印が付くわけではなく、デモ版がそもそも登録しないもの（たとえば `CommonUIProjectCodeExecution`）は、一覧に現れません。詳しくは [Safety & Capabilities](safety.md#デモ版が提供しない-capability) を参照してください。
+デモ版は、含まれないコマンドの Capability も登録するため、Capability の一覧は製品版と同じ形に見えます。デモ版のどのコマンドも要求しない Capability には、**このエディションでは使えない**の印が付きます。`UAIP.Core.QueryCapabilities`（`IncludeUnavailable: true`）は、それを `UnavailableReason: "NotInThisEdition"` と `IsGranted: false` で列挙し、`+AllowedCapabilities` に書いても付与されず、書くと起動時にエディタが警告を出します。これは何かを解禁する手段ではありません。そのコマンドを持つのは製品版だけです。デモ版の利用者が使えない Capability のすべてに印が付くわけではなく、デモ版がそもそも登録しないもの（たとえば `CommonUIProjectCodeExecution`）は、一覧に現れません。詳しくは [Safety & Capabilities](safety.md#デモ版が提供しない-capability) を参照してください。
 
 `EditorWindowStateControl` は、`SetEditorWindowState` がデモ版に含まれるので、印が付きません。デモ版の `DefaultUAIP.ini` は付与しないため、AI にエディタのメインウィンドウを最小化・復元させるには、`+AllowedCapabilities=EditorWindowStateControl` を追加してください。
 

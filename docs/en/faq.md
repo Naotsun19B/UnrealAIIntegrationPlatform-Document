@@ -48,7 +48,7 @@ To make demo-version screenshots clearly identifiable as such. Captures are comm
 
 ### Does the bridge keep the editor running between calls?
 
-Yes. The MCP Bridge starts the editor on the first call, keeps the connection alive, and detects crashes / hangs to auto-restart (up to 3 restarts per 60 s, then it bubbles the error to the AI). You don't manage the editor lifecycle manually — see [usage.md §2](../../README.md#editor-lifecycle).
+Yes. The MCP Bridge starts the editor on the first call, keeps the connection alive, and detects crashes / hangs to auto-restart (up to 3 restarts per 60 s, then it bubbles the error to the AI). You don't manage the editor lifecycle manually — see [MCP Bridge Usage](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/usage.md).
 
 ### Why doesn't `-uaip-http-enable` work in the demo?
 
@@ -163,7 +163,7 @@ The demo and Pro plugins both load only in editor configurations by default. The
 
 ### Where do I report issues?
 
-Open an [issue](../../issues) on this repository with:
+Open an [issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) on this repository with:
 - UE version (5.7 / 5.8 / 5.9 + minor)
 - Demo or Pro
 - Command + parameters that failed

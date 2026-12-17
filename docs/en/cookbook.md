@@ -147,7 +147,7 @@ For dependency-style audits (unused assets, circular references, broken referenc
 Outside a scenario, read `NodeId` from the `Result` of the `AddGraphNode` call and pass it to the next call:
 `uaip_execute(CommandName="UAIP.Editor.Blueprint.ListBlueprintPins", Params={"BlueprintPath": "/Game/Blueprints/BP_PlayerCharacter", "NodeId": "<NodeId from the AddGraphNode Result>"})`
 
-After save, ask the AI to inspect the Blueprint graph visually with `CaptureGraphViewportImage` and confirm the wiring matches intent. A dedicated `CompileBlueprint` command with structured error retrieval is planned — see [Roadmap → Blueprint Compile & Error Retrieval](roadmap.md#blueprint-compile--error-retrieval).
+After saving, ask the AI to inspect the Blueprint graph visually with `CaptureGraphViewportImage` and confirm the wiring matches intent. You can also compile the Blueprint and retrieve structured compile messages with `CompileBlueprint` — see [Commands → Compile](commands.md#compile-2).
 
 **Capabilities**: `BlueprintEdit`, `BlueprintVariableEdit`, `BlueprintGraphEdit` — all **DefaultDenied**. Add to `Config/DefaultUAIP.ini`:
 
@@ -291,7 +291,7 @@ The same pattern works for `RunAutomationSpec`, `RunFunctionalTest`, and `RunGau
 
 ## Patterns worth knowing
 
-- **Scenario templates** (`${StepName.Data.x}`, `${Variables.y}`) let later steps consume earlier-step output. See [Scenario Execution → Templates](scenario.md#4-templates---splice-earlier-results-into-later-steps).
+- **Scenario templates** (`${StepName.Data.x}`, `${Variables.y}`) let later steps consume earlier-step output. See [Scenario Execution → Template splicing](scenario.md#template-splicing-).
 - **Default `AbortOnFailure: true`** stops the scenario at the first failed step. The flag is read on the step that **failed**, so setting it to `false` only on a trailing cleanup step does nothing — that step is skipped too. To reach the cleanup step, mark every step before it `false`; otherwise clean up with a separate call after the scenario returns. See [Scenario Execution → Failure handling and cleanup](scenario.md#failure-handling-and-cleanup).
 - **Capture commands return artifact IDs, not file paths**. Use `Read` on the artifact's `FilePath` (returned in the response) to view PNG / JSON output. See [Artifacts](artifacts.md).
 - **Sessions isolate work**. Pass `SessionId="my-test"` to keep artifacts grouped per task — they're stored under `Saved/UAIP/<session>/`.

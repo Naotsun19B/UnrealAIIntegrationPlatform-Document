@@ -5,7 +5,7 @@
 **[日本語](docs/ja/overview.md)**
 
 > [!TIP]
-> **Want to see what's coming next?** Unreleased changes in progress toward the next Fab release are listed in the **[Unreleased section of the Changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md#unreleased)** (`next` branch).
+> **Want to see what's coming next?** Unreleased changes in progress toward the next Fab release are listed in the **[Unreleased section of the Changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md#uaip-plugin-200--unreleased)** (`next` branch).
 
 <p align="center">
   <img src="images/hero-banner.png" alt="Unreal AI Integration Platform" width="100%">
@@ -22,14 +22,14 @@
 # UnrealAIIntegrationPlatform
 
 <!--ts-->
-   * [Description](#Description)
-   * [Requirement](#Requirement)
-   * [Installation](#Installation)
-   * [Setup](#Setup)
-   * [Documentation](#Documentation)
-   * [License](#License)
-   * [Author](#Author)
-   * [Changelog](#Changelog)
+   * [Description](#description)
+   * [Requirement](#requirement)
+   * [Installation](#installation)
+   * [Setup](#setup)
+   * [Documentation](#documentation)
+   * [License](#license)
+   * [Author](#author)
+   * [Changelog](#changelog)
 <!--te-->
 
 ## Description
@@ -79,7 +79,7 @@ UAIP ships in two forms: a free **Demo** build and the **Pro** version on Fab.
 
 A feature-limited binary build that already covers MCP connection, observation, PIE control, scenario execution, UI automation, and assertions — enough to integrate an AI agent into your review and testing workflow. The full command list and limitations are documented in the [Demo Version Guide](docs/en/demo.md).
 
-1. Download `UAIP-Demo-UE<version>-Win64.zip` from this repository's [Releases](../../releases)
+1. Download `UAIP-Demo-UE<version>-Win64.zip` from this repository's [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases)
 2. Extract the zip into your UE project as `Plugins/UnrealAIIntegrationPlatform/`
 3. Open the project and confirm **UnrealAIIntegrationPlatform** is enabled under **Edit > Plugins**
 
@@ -106,7 +106,7 @@ For a 5-minute walkthrough see [Quickstart](docs/en/quickstart.md); for per-clie
 | [Connection Methods](docs/en/connections.md) | All transports: an overview of the MCP Bridge + HTTP / WebSocket / CLI (Pro) |
 | [MCP Bridge](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme) | Installation, usage and configuration of the bridge (its own repository) |
 | &nbsp;&nbsp;↳ [Claude Code](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/claude-code.md) / [Codex CLI](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/codex.md) / [Claude Desktop](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/claude-desktop.md) / [Cursor](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/cursor.md) / [Windsurf](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/windsurf.md) / [Copilot](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/clients/copilot.md) | Per-client config JSON and verification |
-| [Claude Code Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/claude-code-plugin.md) | MCP-free alternative for Claude Code: `/uaip:*` skills that talk the HTTP API directly |
+| [Claude Code Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/claude-code-plugin.md) | MCP-free alternative for Claude Code: `/uaip:*` skills that talk to the HTTP API directly |
 | [Result View](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/uaip-result-view.md) | Claude Code Mod that draws UAIP MCP tool calls in the transcript as readable summaries |
 | [Paseo Plugin](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/blob/main/docs/en/paseo-plugin.md) | Paseo plugin that draws UAIP MCP tool calls in the timeline as summaries with image thumbnails |
 | [Use Cases](docs/en/use-cases.md) | Who uses UAIP for what — testing, review, audits, pair programming |

@@ -20,7 +20,7 @@ UAIP のコマンドが失敗すると、レスポンスに `ErrorCode` と `Err
 | `NotFound` | 対象のアセット・アクター・オブジェクトが存在しない | パスや名前を確認し、`SearchAssets` や `ListLevelActors` で実在を確かめてください |
 | `ExecutionFailed` | コマンド内部の Runtime 処理で失敗 | `ErrorMessage` の詳細を確認してください。シナリオの中で起きた場合は該当ステップに `RetryCount` を設定するのが有効です |
 | `NotAllowed` | 禁止パス（`/Engine/` など）や禁止タイミング（PIE 中の Editor 編集） | 別のパスを選ぶか、PIE を停止してから再試行してください |
-| `Timeout` | 壁時計の上限を超えた | シナリオステップの `TimeoutSeconds` を増やすか、シナリオ自体を分割してください |
+| `Timeout` | ウォールクロックの上限を超えた | シナリオステップの `TimeoutSeconds` を増やすか、シナリオ自体を分割してください |
 | `TooManyRequests` | 並行性制限に達した（シナリオは同時 1 つまで） | 先行する送信の完了を待ってください |
 | `InternalError` | プロセス障害レベルの問題 | まずは `UAIP.Editor.Workspace.RestartEditor` を試してください。それでも続く場合は `Saved/Crashes/` のクラッシュログを添えて Issue を起票してください |
 
@@ -77,7 +77,7 @@ Live Coding がビルド中でエディタが他のコマンドを受け付け�
 考えられる原因は次のとおりです：
 
 - そのコマンドのオプションプラグイン（[コマンドリファレンス](commands.md) の 🧩 マークを参照）が無効になっている。エディタビルドでは `.uproject` への追加もリビルドも不要です — プラグインを有効にしてエディタを再起動するだけです。`ErrorMessage` に有効化すべきプラグイン名が示され、`UAIP.Core.ListIntegrations` を呼べばすべてのオプション統合の状態（`Loaded` / `PluginDisabled` / `PluginNotInstalled` など）を一度に確認できます
-- そのプラグインがこのエンジン版にそもそも存在しない（`ErrorMessage` にその旨が示されます）— **「有効化して再起動する」と案内しないでください。それでは何も解決しません。** 対処は、そのプラグインを含むエンジン版向けの UAIP ビルドを使うことです（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）
+- そのプラグインがこのエンジンバージョンにそもそも存在しない（`ErrorMessage` にその旨が示されます）— **「有効化して再起動する」と案内しないでください。それでは何も解決しません。** 対処は、そのプラグインを含むエンジンバージョン向けの UAIP ビルドを使うことです（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）
 - デモ版で製品版限定のコマンドを呼んでいる（🆓 マークが付いていないもの）
 - Toolset ブリッジコマンド（例：`Toolset.Editor.UMG.GetWidgets`）は UE 5.8+ と対応する Toolset プラグインが必要
 
@@ -150,4 +150,4 @@ AI セッションを長時間続けると、Widget の観測登録やキャッ�
 1. 該当する `ErrorCode` と `ErrorMessage` を控える
 2. `Saved/UAIP/<session>/Logs/` で該当コマンドのログを確認する
 3. UE バージョン・プラグインバージョン（`UAIP.Core.GetSystemInfo`）・デモ版か製品版かを確認する
-4. これらの情報を添えて [Issue](../../issues) を起票してください。エディタがクラッシュした場合は `Saved/Crashes/` のダンプも添付してください
+4. これらの情報を添えて [Issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) を起票してください。エディタがクラッシュした場合は `Saved/Crashes/` のダンプも添付してください

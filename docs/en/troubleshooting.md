@@ -69,7 +69,7 @@ UAIP edits do call `MarkPackageDirty` (or the equivalent), but the file on disk 
 
 ### "Live Coding rebuild is blocked"
 
-When Live Coding is mid-build and the editor refuses other commands, ask the AI to call `UAIP.Workspace.GetLiveCodingStatus` first; if a build is in progress, wait. Forcing other operations during a Live Coding build leads to undefined behavior. If you need to shut down for a full rebuild, prefer `UAIP.Workspace.ShutdownEditor` over `taskkill` — `taskkill` still terminates every UE editor instance on the host (including other projects), so it remains best avoided for that reason. It no longer leaves `mcp_proxy.lock` behind, though: the bridge notices the editor disappeared from the port and releases the lock on its own (unless it is mid a self-requested restart), and even if the bridge process itself were force-terminated, the OS releases the lock the instant that process ends. There is nothing to clean up by hand.
+When Live Coding is mid-build and the editor refuses other commands, ask the AI to call `UAIP.Workspace.GetLiveCodingStatus` first; if a build is in progress, wait. Forcing other operations during a Live Coding build leads to undefined behavior. If you need to shut down for a full rebuild, prefer `UAIP.Workspace.ShutdownEditor` over `taskkill` — `taskkill` still terminates every UE editor instance on the host (including other projects), so it remains best avoided for that reason. It no longer leaves `mcp_proxy.lock` behind, though: the bridge notices the editor disappeared from the port and releases the lock on its own (unless it is in the middle of a self-requested restart), and even if the bridge process itself were force-terminated, the OS releases the lock the instant that process ends. There is nothing to clean up by hand.
 
 ### "I got `CommandNotFound` for a command listed in the docs"
 
@@ -148,4 +148,4 @@ Most "slow" cases are real editor cost (shader compile, asset load, PIE startup)
 1. Capture the relevant `ErrorCode` + `ErrorMessage`.
 2. Look at `Saved/UAIP/<session>/Logs/` for the corresponding command log.
 3. Confirm UE version, plugin version (`UAIP.Core.GetSystemInfo`), demo / Pro.
-4. File an [issue](../../issues) with the above details. Attach an `Saved/Crashes/` dump if the editor crashed.
+4. File an [issue](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/issues) with the above details. Attach a `Saved/Crashes/` dump if the editor crashed.
