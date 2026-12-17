@@ -8,4 +8,4 @@
 
 必要な環境、導入、ダウンロードの検証、更新、使い方を載せています。
 
-移転の前に公開した版は、引き続きこのリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases) の、`ResultView-v` で始まるタグから入手できます。
+移転の前に公開した版を含め、すべての版はそのリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-AgentPlugins/releases) にあります。
