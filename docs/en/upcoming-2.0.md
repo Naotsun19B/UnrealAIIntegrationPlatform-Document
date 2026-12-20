@@ -135,7 +135,7 @@ Everything here already works in 1.3.0.
 ### ⚠️ Breaking: commands enforce the declared parameter constraints
 - **Now:** Some commands accept required nulls or strings outside the listed choices. Python commands check arguments separately. The schema for `ActorLabels` in `SelectActors` and `FocusOnActors` uses `items`.
 - **2.0.0:** Required nulls, invalid choices, fractional integers and out-of-range array elements can now return `InvalidParams` before execution. Declared optional nulls are omitted. The element key becomes `Items`. Invalid constraints, explicit null types and schemas deeper than 16 steps prevent registration. Changed validation conditions after registration cause `InternalError`.
-- **Migrate:** Inspect `UAIP.Core.DescribeCommand`, supply required values and omit unused optional keys. The validator matches choices without regard to case and passes your original spelling to the command. Use the listed spelling if the command distinguishes case. Update schema readers to accept both `items` and `Items` during migration. Extension authors should remove explicit null types and register again after changing constraints.
+- **Migrate:** Inspect `UAIP.Core.DescribeCommand`, supply required values and omit unused optional keys. The validator matches choices without regard to case and passes your original spelling to the command. Use the listed spelling if the command distinguishes case. Two groups of commands give a required `null` a meaning today. For `SourceContext` and `DestinationContext` of `Toolset.MVVM.CreateViewBinding`, send `{"refPath": ""}` instead; 1.3.0 accepts it with the same meaning. For `InputValue` of `SetChooserColumnInput` and `ResultValue` of `SetChooserTableResult` and `SetChooserFallbackResult`, send `{}` from 2.0.0 to write the defaults of the named type. Update schema readers to accept both `items` and `Items` during migration. Extension authors should remove explicit null types and register again after changing constraints.
 
 ## Response shape and keys
 
@@ -800,3 +800,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.
 - 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
+- 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
