@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-17（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-20（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -269,6 +269,11 @@
 - **現在:** Play セッションの間、不正な引数での書き込みは、検証のエラーを返します。
 - **2.0.0:** Play セッションの確認が先に走るので、同じ呼び出しが、Play セッションを理由にした拒否を返します。例: World Partition・MVVM・Level・Enhanced Input・Mass の書き込みが対象です。
 - **移行:** Play セッション中の書き込みの `ErrorCode` で分岐しているなら、確かめてください。
+
+### ⚠️ 破壊的変更: 閉じた安全フラグによる拒否を、ほかの拒否より先に返します
+- **現在:** 1 つの呼び出しに問題が複数あるとき、コマンドによっては、安全フラグ（例: `DisableSave`・`AllowLogDump`・`AllowKeyboardInput`）を、引数・Play セッション・開いているダイアログ・環境の確認より後に見ます。そのため、同じ呼び出しが、ほかの問題の `ErrorCode` を返します。
+- **2.0.0:** 閉じた安全フラグに当たる呼び出しは、それらより先に `PolicyViolation` を返します。Capability の不足は、今までどおりフラグより先に返します。
+- **移行:** `PolicyViolation` が返ったら、メッセージが示すフラグを開くか、その呼び出しをやめてください。フラグで断られる呼び出しの `ErrorCode` で分岐しているなら、確かめてください。
 
 ### ⚠️ 破壊的変更: コマンドレットで使えない GameFeature の操作は `AbilityUnavailable` です
 - **現在:** `CreateGameFeaturePlugin` と `DeleteGameFeaturePlugin` は、コマンドレットで `NotAllowed` を返します。
@@ -677,6 +682,11 @@
 
 ## 使えないコマンドの見え方
 
+### ⚠️ 破壊的変更: 閉じた安全フラグで断られるコマンドは、`ListCommands` に載りません
+- **現在:** 既定の設定の `ListCommands` には、`AllowLogDump` が閉じているために必ず `PolicyViolation` を返す 4 つのコマンド（`GetLogEntries`・`DumpMessageLog`・`DumpOutputLog`・`DumpRuntimeLog`）も載ります。同じように、`PressKey`・`InvokeContextMenuAction`・`DrawPCGSpline`・`AddTraceBookmark`・`BeginTraceRegion` は、Capability を付与すると、あわせて要るフラグが閉じていても載ります。
+- **2.0.0:** フラグが閉じている間は `ListCommands` に載せず、`HiddenCount` に数えます。名前を指定した呼び出しは、今までどおり断ります。
+- **移行:** 一覧で見るには、`ListCommands` を `IncludeUnavailable: true` で呼んでください。使うには、そのコマンドに要るフラグを開いてください。
+
 ### ⚠️ 破壊的変更: プラグインとバージョンの両方が足りないときは、バージョンを先に報告します
 - **現在:** コマンドに必要なプラグインとエンジンのバージョンの両方が足りないとき、`UnavailableDetail` は `OptionalPluginDisabled` です。例えば、Niagara と Sequencer Animation Mixer のコマンドが該当します。
 - **2.0.0:** `EngineVersion` です。`ErrorCode` は `AbilityUnavailable` のままです。
@@ -787,3 +797,4 @@
 - 2026-12-17: 引数の検査とアクターラベルの要素宣言のキー変更を追加しました。
 - 2026-12-17: HTTP、MCP、WebSocket でのコマンドの期限切れの読み方と再送の判断を補足しました。
 - 2026-12-17: 新しい MCP Bridge の試験版を UAIP 1.3.x で試せることと、Bridge のリポジトリの場所を追加しました。Python 版のドキュメントとリリースも、そのリポジトリへ移しました。
+- 2026-12-20: 閉じた安全フラグによる拒否をほかの拒否より先に返すことと、閉じた安全フラグで断られるコマンドが `ListCommands` に載らなくなることを追加しました。

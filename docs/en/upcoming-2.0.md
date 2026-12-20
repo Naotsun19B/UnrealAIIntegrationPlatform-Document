@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-17 (see "Update history" at the end)
+> Last updated: 2026-12-20 (see "Update history" at the end)
 
 ## About this page
 
@@ -271,6 +271,11 @@ Everything here already works in 1.3.0.
 - **Now:** During a Play session, a write with an invalid argument returns the validation error.
 - **2.0.0:** The Play session check runs first, so the same call returns the refusal for the Play session. For example, this affects the World Partition, MVVM, Level, Enhanced Input and Mass writes.
 - **Migrate:** If you branch on the `ErrorCode` of a write during a Play session, check it.
+
+### ⚠️ Breaking: a closed safety flag is reported before the other refusals
+- **Now:** When a call has more than one problem, some commands check the safety flags (for example `DisableSave`, `AllowLogDump` and `AllowKeyboardInput`) after the arguments, the Play session, an open dialog or the environment. The same call then returns the `ErrorCode` of the other problem.
+- **2.0.0:** A call that a closed safety flag refuses returns `PolicyViolation` before any of those. A missing capability is still reported before the flag.
+- **Migrate:** On `PolicyViolation`, open the flag that the message names, or stop making the call. If you branch on the `ErrorCode` of a call that a flag refuses, check it.
 
 ### ⚠️ Breaking: an unavailable GameFeature operation in a commandlet is `AbilityUnavailable`
 - **Now:** `CreateGameFeaturePlugin` and `DeleteGameFeaturePlugin` return `NotAllowed` in a commandlet.
@@ -679,6 +684,11 @@ Everything here already works in 1.3.0.
 
 ## How unavailable commands are shown
 
+### ⚠️ Breaking: `ListCommands` leaves out the commands that a closed safety flag refuses
+- **Now:** With the default settings, `ListCommands` lists four commands that always return `PolicyViolation`, because `AllowLogDump` is off: `GetLogEntries`, `DumpMessageLog`, `DumpOutputLog` and `DumpRuntimeLog`. In the same way, `PressKey`, `InvokeContextMenuAction`, `DrawPCGSpline`, `AddTraceBookmark` and `BeginTraceRegion` are listed once their capability is granted, even while the flag that they also need is off.
+- **2.0.0:** `ListCommands` leaves them out while the flag is closed and counts them in `HiddenCount`. Calling one by name is refused as before.
+- **Migrate:** To see them, call `ListCommands` with `IncludeUnavailable: true`. To use one, open the flag that it needs.
+
 ### ⚠️ Breaking: when both the plugin and the version are missing, the version is reported first
 - **Now:** `UnavailableDetail` is `OptionalPluginDisabled` when a command lacks both the plugin and the engine version it needs. For example, this affects the Niagara and Sequencer Animation Mixer commands.
 - **2.0.0:** It is `EngineVersion`. The `ErrorCode` stays `AbilityUnavailable`.
@@ -789,3 +799,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-17: Added parameter validation and the change to the element key in actor label schemas.
 - 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.
 - 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
+- 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
