@@ -418,7 +418,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 |---|---|
 | `ChooserTableEdit` 🧩 | `UAIP.Editor.Chooser` の全書き込み — 行・列の追加/削除/移動、セルの書き込み、行の結果またはテーブルのフォールバック結果の差し替え、列の入力バインディングの設定、行の無効化、テーブルのコンパイル（`Chooser` プラグインが必要）。書き込みはプレイセッション実行中および `/Game/` 外のアセットに対して拒否される |
 | `ChooserCustomTypeEdit` 🧩 | 列の型・結果の型・入力バインディングの型が、本ドメインが標準で提供するモジュール群の外から来ている場合、`ChooserTableEdit` に加えて必要。書き込む型だけでなく、すでにテーブルに入っている型についても判定されるため、そのような型を保持しているものを削除・移動する場合にも必要になる。`SetChooserTableCell` は、リクエストがその列の型を変更するかどうかに関わらず列自身の型について判定する。`ListChooserColumnTypes` / `ListChooserResultTypes` / `ListChooserInputTypes` が、型ごとに `Admission` として「その型を指定した呼び出しにこれが必要かどうか」を報告する |
-| `ChooserReferenceEdit` 🧩 | オブジェクト参照を保持できる型に対して値を指定する場合、`ChooserTableEdit` に加えて必要 — そのような列のセル、そのような結果型への `ResultValue`、そのようなバインディング型への `InputValue` |
+| `ChooserReferenceEdit` 🧩 | オブジェクト参照を保持できる型に対して値を指定する場合、`ChooserTableEdit` に加えて必要 — そのような列のセル、そのような結果型への `ResultValue`、そのようなバインディング型への `InputValue`。型のデフォルトを書き込む空のオブジェクト（`{}`）には不要 |
 | `ChooserFunctionBindingEdit` 🧩 | プロパティチェーンが、プレーンなプロパティではなく評価パスが呼び出す関数へ解決される場合、`ChooserTableEdit` に加えて必要。`CompileChooserTable` は、テーブルが既に保持するバインディングのいずれかがそのように解決される場合に必要となる（コンパイルは全バインディングを同じ解決器に通すため）。chooser エディタが関数を提示しないバインディング経由で関数に到達するチェーンは、Capability では解除できない `NotAllowed` として拒否される |
 
 [コマンド — UAIP.Editor.Chooser](commands.md#uaipeditorchooser-) を参照。
