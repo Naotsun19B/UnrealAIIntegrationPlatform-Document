@@ -434,9 +434,13 @@ See [Commands — UAIP.Editor.Chooser](commands.md#uaipeditorchooser-).
 
 Grant all capabilities required by an operation. The [Fab availability conditions](commands.md#uaipeditorfab) still apply.
 
-UAIP requires exactly one `IInstallIdentity` service and registers one by default. Adding a second service blocks installs and status queries. Both also fail if Windows cannot verify the user, you cancel the prompt, or the user, project or account no longer matches. Windows Hello approval applies to one request. Before resuming, UAIP rechecks the request, user, project, anonymous identity or Fab account, session and permissions. A mismatch invalidates the approval. Anonymous downloads still require separate license consent.
+UAIP requires exactly one `IInstallIdentity` service and registers one by default. Adding a second service blocks installs and status queries. Installs also fail if Windows cannot verify the user or you cancel the prompt, and both fail if the user, project or account no longer matches. The Windows Hello approval of the caller lasts until the editor closes; status queries never prompt. Before resuming, UAIP rechecks the request, user, project, anonymous identity or Fab account, session and permissions. A mismatch invalidates the approval.
 
-If any original grant lapses, UAIP withholds the entire result. Once all grants are restored, repeat `GetInstallStatus` and confirm your identity again. UAIP can save a status artifact only if the store rechecks identity and permissions on access.
+Consent to a license agreement is separate from the capability. By default a person confirms every free asset. The person can allow an agreement for longer, and an operator can accept one in the ini; see [Confirming a free asset](commands.md#uaipeditorfab). Agents cannot operate the consent windows or change these settings through UAIP commands. UAIP cannot stop an agent that can edit files directly from editing the ini or the saved agreements.
+
+The isolated import runs with three Windows permissions (registry read, COM, and reading the engine), no network access, and write access to its own work folder only.
+
+If any original grant lapses, UAIP withholds the entire result. Once all grants are restored, repeat `GetInstallStatus`. UAIP can save a status artifact only if the store rechecks identity and permissions on access.
 
 | Capability | What it unlocks |
 |---|---|

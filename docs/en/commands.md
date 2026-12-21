@@ -2654,6 +2654,8 @@ Skeleton and SkeletalMesh editing.
 
 The public catalog works with the Fab plugin disabled. All [Fab capabilities](safety.md#fab) are denied by default. To get the next page, pass `NextCursor` as `Cursor`.
 
+`AssetFormats` (on `SearchListings` and `SearchListingsAuthenticated`) takes one to 32 distinct format codes. Lowercase only, for example `"fbx"` or `"glb"`. A value containing uppercase letters fails with `InvalidParams` and the message `Invalid Fab catalog parameters: AssetFormats must be lowercase format codes such as "fbx" or "glb".`
+
 | Command | Description |
 |---|---|
 | `SearchListings` | Search public listings by `Query`. Optionally pass `SellerId`, `AssetFormats` and `Cursor`. |
@@ -2665,25 +2667,57 @@ The public catalog works with the Fab plugin disabled. All [Fab capabilities](sa
 | `SearchMyLibrary` | Search owned items by `Query` and optional `Cursor`. Unavailable in standard builds. |
 | `StartSignIn` | Start sign-in in a browser. `browser-opened` confirms only that the browser opened. |
 | `InstallListing` | Request an authenticated asset installation. The official route is currently unavailable. |
-| `InstallFreeListing` | Request a free asset anonymously after independent confirmation of consent. |
+| `InstallFreeListing` | Request a free asset without signing in. A person confirms the agreement first, unless it was already allowed. |
 | `InstallPlugin` | Request a project-local plugin installation. The official route is currently unavailable. |
 | `GetInstallStatus` | Get your operation state, published count, per-output save and reload results, and reasons. |
 
 **Availability.** Stock UE 5.7 lacks the public authentication API. On 5.8 and 5.9, sign-in requires a compatible Fab integration and authenticated catalog requests require a verified official session. Library search cannot verify read-only access on 5.8 or suppress upstream logs in standard 5.9 builds. Authenticated installations, proprietary formats and code installations are unavailable because the parent and isolated process cannot verify that they use the same account. UAIP never switches to anonymous downloads automatically.
 
-**Installation and status.** UAIP registers one identity service by default. Run the editor as the signed-in Windows user. For each install or status request, check the command and project in the Windows Hello prompt before approving it. If prompted for a Fab account, check the account and command too. Each prompt times out after 60 seconds.
+**Saving disabled.** While [`DisableSave`](safety.md) is on, `StartSignIn`, `InstallFreeListing`, `InstallListing`, and `InstallPlugin` are refused with `PolicyViolation` before parameters, a play session, or an unavailable environment are checked, and nothing starts. A missing capability is still checked first. Search, details, and status commands are not affected.
 
-You can continue working in the editor while Windows Hello waits for your response. UAIP starts no download or installation and discloses no status until verification succeeds. If you decline, cancel or let the prompt expire, a late approval cannot resume the request. To check status, run `GetInstallStatus` again and verify your identity.
+**Confirming a free asset.** `InstallFreeListing` requires a person at the editor the first time. Run the editor as the signed-in Windows user.
 
-**Download limits.** Anonymous downloads require separate consent to the exact agreement revision for the selected free license. The standard service cannot match the official text to the current revision, so `InstallFreeListing` cannot start a download. For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. Fab operations through the official Toolset are unavailable.
+1. If the isolated import cannot read the engine folder, a dialog asks for permission to read it. See below.
+2. A dialog asks for the "last updated" date of the agreement. Open the official page with its button, read the agreement, and select the date shown there. UAIP does not read the page, so it cannot verify that the date is accurate.
+3. A single Windows Hello prompt confirms the request and the agreement. The download starts only after approval.
 
-The UE 5.7 fallback targets UE content packs, binary FBX, glTF and GLB. It refuses chunks without individual signatures and conversions whose outputs cannot be matched to their inputs.
+The first Windows Hello approval also identifies you until the editor closes, and the approved date is not asked again for the same agreement until then. `GetInstallStatus` never prompts.
 
-Caller verification failures return `NotAllowed`. If the isolated process cannot verify the same account, look for `IsolatedOfficialSessionUnavailable`. If an original grant lapses, restore it and repeat `GetInstallStatus` with the same selector in the same editor session. Verify your identity again. Without a store that can recheck identity and all original grants, UAIP returns all matching results in the response, even for large queries, and explains the missing artifact in `Result.ArtifactsNotSaved`.
+In the agreement date dialog you also choose how to treat other free assets under the same agreement:
+
+| Choice | Effect |
+|---|---|
+| Ask me for every asset (default) | Windows Hello asks for each new asset |
+| Allow until the editor closes | No prompt for the same agreement in this editor run |
+| Always allow in this project | No prompt in this project, for 90 days by default |
+| Always allow in every project on this PC | No prompt in any project for the same Windows user, for 90 days by default |
+
+While an agreement is allowed, any agent connected to the editor can import free assets under it without asking. Agents cannot operate these windows through UAIP. The two "always" choices are saved in `%LOCALAPPDATA%/UnrealAIIntegrationPlatform/FabAgreements.txt`, one per line; delete a line to be asked again from the next install. An operator can also accept an agreement in the ini, and change the number of days: see [`[UAIP.Fab]`](config.md#uaipfab--installing-free-fab-assets). UAIP cannot tell when an agreement has been revised.
+
+You can continue working in the editor while a prompt waits. Prompts appear once the editor is the foreground window; UAIP never brings it forward. Windows Hello expires after 60 seconds including that wait, and the other windows after 10 minutes. If you decline, cancel or let one expire, the install does not start. A Windows Hello prompt can stay on screen after it expires, and approving it then does nothing. An editor started with `-unattended` refuses an install that needs a prompt; with the MCP Bridge, set `launch_attended` in its configuration. Give the request a long `TimeoutSeconds`, such as 900.
+
+**Reading the engine folder.** FBX, glTF and GLB files are imported by a separate, isolated editor process that has no network access and cannot read your project. An engine outside `C:\Program Files` is usually not readable from there, so the first import of each engine version asks you to allow it. The permission covers reading and running files in six folders of the engine, for the isolated import only. It stays until you remove it:
+
+```powershell
+$sid = "*S-1-15-3-1024-2294435541-3684333339-2375255435-4011835482-1755107986-4091254470-1564335899-3993610225"
+$engine = "C:\Path\To\UE_5.9\Engine"
+foreach ($dir in "Binaries","Build","Config","Content","Plugins","Shaders") { icacls "$engine\$dir" /remove:g $sid }
+icacls $engine /remove:g $sid
+```
+
+**Limits.** Files are downloaded only from hosts below `epicgames.com` and `epicgamescdn.com`, plus those an operator adds in [`[UAIP.Fab]`](config.md#uaipfab--installing-free-fab-assets). For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. Fab operations through the official Toolset are unavailable.
+
+`InstallFreeListing` imports binary FBX, glTF and GLB, directly or inside a zip, including their textures, materials, skeletal meshes and animations. Only models and textures are taken out of a zip; executables, scripts and nested zips are left out. Assets are added under `/Game/Fab/Import_<ID>` only and never replace existing files. If the import creates an asset type that can contain code, such as a Blueprint, nothing is added. UE content packs whose chunks have no individual signature are refused.
+
+When an install fails, `Reason` in `GetInstallStatus` names the step that stopped it. When it succeeds, `ImportReport` shows how many meshes, materials and textures the source contained and how many assets were created, the files left out of the zip, and the number of import warnings and errors. A difference can mean that only part of the asset was imported; UAIP does not treat it as a failure.
+
+Caller verification failures return `NotAllowed`. If the isolated process cannot verify the same account, look for `IsolatedOfficialSessionUnavailable`. If an original grant lapses, restore it and repeat `GetInstallStatus` with the same selector in the same editor session. Only the Windows user who started the install can read its status. Without a store that can recheck identity and all original grants, UAIP returns all matching results in the response, even for large queries, and explains the missing artifact in `Result.ArtifactsNotSaved`.
 
 Pass a hyphenated UUID as `ClientRequestId`, plus `ListingId` and `AssetFormat`, to each install command. Supply `FileId` and `LicenseId` when needed. No work has started at `choose-file`. Use a new UUID when changing the selection. `already-in-progress` joins an existing operation, and `handed-to-editor` confirms acceptance only.
 
 If the response is interrupted, call `GetInstallStatus` before retrying. Supply exactly one selector — `OperationId`, `ClientRequestId`, or the combination of `ListingId`, `EngineVersion` and `AssetFormat`. Repeating the same request with the same ID returns its state. Use a new UUID to retry a confirmed failure. Files already published remain in place. `RestartRequired` calls for a restart. The operation history resets on restart, so inspect the files before reinstalling.
+
+UAIP records each used `ClientRequestId` per user and project under the project's `Saved/UAIPFab/` folder, with no expiry. If you resend an ID that was used before an editor restart, or in another editor that has the same project open, the install does not start: the command returns `NotAllowed` with `ClientRequestIdAlreadyUsed` in `ErrorMessage`. Inspect the actual files, and use a new UUID to install again. If the record cannot be created or checked, the install does not start either, and `ErrorMessage` is `ClientRequestJournalUnavailable`. After a restart `GetInstallStatus` returns `NotFound`; for a recorded ID it also tells you to check the files and use a new ID.
 
 ---
 

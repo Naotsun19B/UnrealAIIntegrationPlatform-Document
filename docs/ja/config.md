@@ -242,6 +242,30 @@ bAllowWritesDuringPIE=False
 MaxSaveFileBytes=67108864
 ```
 
+### `[UAIP.Fab]` — Fab の無料素材の導入
+
+[`InstallFreeListing`](commands.md#uaipeditorfab) の設定です。UAIP のコマンドからは変えられません。
+
+| キー | 型 | デフォルト | 範囲 | 説明 |
+|---|---|---|---|---|
+| `+AcceptedAgreements` | string（1 件 1 行） | なし | — | 規約に事前に同意します。`"<規約の URL>\|<改定日 YYYY-MM-DD>"` の形式で書きます。その規約の無料素材は、改定日確認ダイアログも Windows Hello も表示せずに取り込みます |
+| `AgreementConsentDays` | int | `90` | `[0, 3650]` | ユーザーが「Always allow」のいずれかを選んだ後に許可が維持される日数。`0` は無期限。`AcceptedAgreements` には影響しません |
+| `+AdditionalDownloadHosts` | string（1 件 1 行） | なし | — | Fab ファイルのダウンロードを許可するホストを追加します。`epicgames.com` と `epicgamescdn.com` の配下は設定不要で許可されています |
+
+- **`AcceptedAgreements` の引用符は外さないでください。** 外すとエンジンが `//` 以降をコメントとして切り捨てるため、Warning を出力して無視されます。
+- 追記する前に必ず規約を確認してください。追記した時点で、その文面に同意したものとみなされます。共有 ini に記載するとチーム全員に適用され、エディタに接続したどのエージェントも、その規約の無料素材を確認なしで取り込めるようになります。
+- 対応する規約は `https://www.fab.com/eula` と `https://www.unrealengine.com/eula/content` です。それ以外の URL、形式不正または未来の日付、同一規約に対する異なる日付は Warning を出力して無視されます。記載されていない規約では、通常どおり確認ダイアログが表示されます。
+- `AgreementConsentDays` を短くすると許可済みの規約の有効期限も短縮されますが、長くしても許可済みの規約の期限は延長されません。
+- `AdditionalDownloadHosts` には、小文字の完全なホスト名を書きます。サブドメインは含まれず、ワイルドカード、ポート、パス、IP アドレスは Warning を出力して無視されます。導入が `downloadUrl refused, host <名前>` で失敗し、そのホストを信頼できる場合に追加してください。
+- 値はエディタの起動時に読み込まれます。専用の CLI フラグはありません。Shipping 以外のビルドでは、エンジン標準の `-ini:` 引数で上書きできます。
+
+```ini
+[UAIP.Fab]
++AcceptedAgreements="https://www.fab.com/eula|2024-10-01"
+AgreementConsentDays=30
++AdditionalDownloadHosts=cdn.example.com
+```
+
 ### `[UAIP.RuntimeObservation]` — ウィンドウサイズメッセージの記録と HUD 描画統計
 
 `RecordWindowMessages` は、OS が送るウィンドウサイズのメッセージ（`WM_SIZE` / `WM_WINDOWPOSCHANGED` / `WM_NCCALCSIZE`）の短い記録を取るかどうかを決めます。記録するだけでメッセージは消費せず、Slate の通常のウィンドウ（メインウィンドウ、別ウィンドウになったフローティングタブやアセットエディタ、モーダルダイアログ。最大 8 ウィンドウ）はウィンドウごとに直近 64 件、通知トーストやメニューなどそれ以外のウィンドウは全体で直近 64 件を保持し、`DumpEditorState` の `WindowMessageRecording` に出ます（[キャプチャが断られるとき](commands.md#キャプチャが断られるとき) も参照）。最小化から復元したあとにウィンドウが古い大きさで描かれ続ける原因を調べるためのものです。何かを許可するものではなく、どのコマンドの権限も変えません。`False` にするとハンドラーは登録されず、`RecordingStatus` は `Disabled` になります。

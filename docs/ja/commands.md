@@ -2653,6 +2653,8 @@ Skeleton と SkeletalMesh 編集。
 
 公開カタログは Fab プラグインが無効でも使えます。[Fab の権限](safety.md#fab)はすべて既定で拒否されます。次のページには `NextCursor` を `Cursor` として渡します。
 
+`AssetFormats`（`SearchListings` と `SearchListingsAuthenticated`）には、重複しない形式コードを 1〜32 個渡します。小文字のみ使えます（例: `"fbx"`、`"glb"`）。大文字を含む値は `InvalidParams` で失敗し、メッセージは `Invalid Fab catalog parameters: AssetFormats must be lowercase format codes such as "fbx" or "glb".` です。
+
 | コマンド | 説明 |
 |---|---|
 | `SearchListings` | 公開商品を `Query` で検索します。`SellerId`、`AssetFormats`、`Cursor` は任意です。 |
@@ -2664,25 +2666,57 @@ Skeleton と SkeletalMesh 編集。
 | `SearchMyLibrary` | 所持品を `Query` と任意の `Cursor` で検索します。標準構成では利用できません。 |
 | `StartSignIn` | ブラウザーでログインを開始します。`browser-opened` はブラウザーの起動だけを示します。 |
 | `InstallListing` | 認証済みの素材を追加します。現在は公式経路を利用できません。 |
-| `InstallFreeListing` | 本人の同意を確認して無料素材の匿名取得を依頼します。 |
+| `InstallFreeListing` | ログインせずに無料素材の追加を依頼します。許可済みの規約でなければ、先に本人が規約を確認します。 |
 | `InstallPlugin` | プロジェクト専用のプラグインを追加します。現在は公式経路を利用できません。 |
 | `GetInstallStatus` | 本人の操作ごとに状態、反映件数、対象別の保存・再読み込み結果と理由を返します。 |
 
 **利用条件**　UE 5.7 標準版には認証用の公開 API がありません。5.8 と 5.9 のログインには互換性のある Fab が、認証付きカタログには確認可能な公式セッションが必要です。所持品検索は 5.8 では読み取り専用と確認できず、5.9 の標準構成では上流ログを抑止できません。親と隔離先で同じアカウントを確認できないため、認証付き導入、専用形式、コード導入は利用できません。匿名取得への自動切り替えはありません。
 
-**導入と照会**　UAIP は標準で本人確認サービスを 1 つ登録します。Windows にサインインした本人のアカウントでエディタを起動してください。導入や照会のたびに Windows Hello の画面でコマンドとプロジェクトを確認してから承認します。Fab アカウントの確認画面が出たら、アカウントとコマンドも確認してください。各画面の確認期限は 60 秒です。
+**保存の無効化**　`DisableSave` が有効なとき、`StartSignIn`・`InstallFreeListing`・`InstallListing`・`InstallPlugin` は、引数・プレイ中・利用できない環境の判定より先に `PolicyViolation` で拒否され、何も始まりません。Capability 不足は引き続き先に拒否されます。検索・詳細・状態の取得は対象外です。
 
-Windows Hello の確認中もエディタで作業を続けられます。確認が済むまで、UAIP は取得や導入を開始せず、照会結果も開示しません。拒否、取消、期限切れの後に承認が届いても、その要求は再開しません。状況を確認するには `GetInstallStatus` をもう一度実行し、改めて本人確認を受けてください。
+**無料素材の確認**　`InstallFreeListing` は、最初の 1 回だけエディタの前にいるユーザー自身の操作が必要です。Windows にサインインした本人のアカウントでエディタを起動してください。
 
-**取得の制限**　匿名取得には、選択した無料ライセンスに適用される契約の版を特定し、本人が原文に同意する手続きが別に必要です。標準サービスは公式の原文と現行版の対応を確認できないため、`InstallFreeListing` は取得を開始できません。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。公式 Toolset 経由の Fab 操作も利用できません。
+1. 隔離されたインポートプロセスがエンジンのフォルダを読めない場合、読み取り許可を求めるダイアログが表示されます（下記）。
+2. 規約の改定日（最終更新日）を入力・選択するダイアログが表示されます。ダイアログ内のボタンから公式ページを開いて規約を読み、記載されている改定日を選んでください。UAIP はページを読み取らないため、日付が正しいかは検証できません。
+3. Windows Hello が 1 回表示され、依頼内容と規約への同意をまとめて確認します。承認するまでダウンロードは始まりません。
 
-UE 5.7 の自前の取り込みは UE コンテンツパック、バイナリ FBX、glTF、GLB が対象です。個別の署名がないチャンクや、変換前後の対応を確定できない素材は受け付けません。
+最初の Windows Hello の承認は本人確認も兼ねており、エディタを閉じるまで有効です。承認した改定日も、同じ規約であればエディタを閉じるまで再確認されません。`GetInstallStatus` では確認ダイアログは一切表示されません。
 
-本人を確認できない場合は `NotAllowed`、公式の隔離先で同一アカウントを確認できない場合は `IsolatedOfficialSessionUnavailable` を確認してください。元の権限が失効したら、権限の回復後に同じエディタセッションで同じ照会条件を指定して `GetInstallStatus` を再実行し、本人確認を受けてください。本人と元の全権限を再確認できる保存先がない場合、照会結果が大きくても応答に全件を含め、`Result.ArtifactsNotSaved` に保存できなかった理由を示します。
+改定日ダイアログでは、同じ規約のほかの無料素材の扱いも選べます。
+
+| 選択 | 効果 |
+|---|---|
+| Ask me for every asset（既定） | 新しい素材ごとに Windows Hello が表示されます |
+| Allow until the editor closes | エディタを閉じるまで、同じ規約では確認ダイアログが表示されません |
+| Always allow in this project | このプロジェクトでは確認ダイアログが表示されません（既定で 90 日間） |
+| Always allow in every project on this PC | 同じ Windows ユーザーの全プロジェクトで確認ダイアログが表示されません（既定で 90 日間） |
+
+許可している間は、エディタに接続したどのエージェントも、その規約の無料素材を確認なしで追加できます。エージェントが UAIP でこれらのダイアログを操作することはできません。「Always」の 2 つは `%LOCALAPPDATA%/UnrealAIIntegrationPlatform/FabAgreements.txt` に 1 件 1 行で保存され、行を削除すると次の導入から再び確認ダイアログが表示されます。運用者は ini で規約に事前に同意することも、有効日数を変更することもできます（[`[UAIP.Fab]`](config.md#uaipfab--fab-の無料素材の導入)）。規約が改定されても UAIP は自動では検知できません。
+
+確認を待つ間もエディタで作業を続けられます。確認ダイアログはエディタが最前面になってから表示されます（UAIP がエディタを前面に出すことはありません）。Windows Hello はこの待ち時間を含めて 60 秒、その他のダイアログは 10 分でタイムアウトします。拒否、取消、タイムアウト時は導入を開始しません。タイムアウト後も Windows Hello の画面が残ることがありますが、承認しても何も起きません。`-unattended` で起動したエディタでは、確認が必要な導入を拒否します。MCP Bridge から起動する場合は、Bridge の設定で `launch_attended` を有効にしてください。要求の `TimeoutSeconds` は 900 など長めに指定してください。
+
+**エンジンのフォルダの読み取り**　FBX・glTF・GLB は、ネットワークを使えず、プロジェクトも読めない隔離された別エディタで取り込みます。`C:\Program Files` 以外にインストールしたエンジンは通常そこから読めないため、エンジンバージョンごとに最初の 1 回だけ許可を求めます。許可の対象はエンジンの 6 つのフォルダの読み取りと実行で、付与先はこの隔離インポート用プロセスだけです。許可は解除するまで残ります。解除するには次を実行します。
+
+```powershell
+$sid = "*S-1-15-3-1024-2294435541-3684333339-2375255435-4011835482-1755107986-4091254470-1564335899-3993610225"
+$engine = "C:\Path\To\UE_5.9\Engine"
+foreach ($dir in "Binaries","Build","Config","Content","Plugins","Shaders") { icacls "$engine\$dir" /remove:g $sid }
+icacls $engine /remove:g $sid
+```
+
+**制限**　ファイルは `epicgames.com` と `epicgamescdn.com` の配下、および運用者が [`[UAIP.Fab]`](config.md#uaipfab--fab-の無料素材の導入) で追加した配布先からのみ取得します。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。公式 Toolset 経由の Fab 操作は利用できません。
+
+`InstallFreeListing` が取り込むのは、バイナリ FBX、glTF、GLB です。zip で配布されていてもよく、テクスチャ、マテリアル、スケルタルメッシュ、アニメーションも含めて取り込みます。zip からはモデルとテクスチャのみを展開し、実行ファイル、スクリプト、入れ子の zip は展開しません。追加先は `/Game/Fab/Import_<ID>` 配下のみで、既存ファイルは上書きしません。Blueprint などコードを含みうる種別のアセットが生成された場合は何も追加しません。チャンクに個別の署名がない UE コンテンツパックは受け付けません。
+
+導入が失敗したときは、`GetInstallStatus` の `Reason` が失敗した段階を示します。成功したときは、元ファイルに含まれるメッシュ・マテリアル・テクスチャの数、生成されたアセットの数、zip から展開しなかったファイルの数、取り込み時の警告・エラー件数が `ImportReport` に出ます。件数の不一致は一部のみが取り込まれた可能性を示しますが、UAIP は失敗として扱いません。
+
+本人を確認できない場合は `NotAllowed`、公式の隔離先で同一アカウントを確認できない場合は `IsolatedOfficialSessionUnavailable` を確認してください。元の権限が失効したら、権限の回復後に同じエディタセッションで同じ照会条件を指定して `GetInstallStatus` を再実行してください。照会できるのは、導入を依頼したときと同じ Windows ユーザーだけです。本人と元の全権限を再確認できる保存先がない場合、照会結果が大きくても応答に全件を含め、`Result.ArtifactsNotSaved` に保存できなかった理由を示します。
 
 各導入操作には `ClientRequestId`（ハイフン付き UUID）、`ListingId`、`AssetFormat` を渡し、必要に応じて `FileId` と `LicenseId` を指定します。`choose-file` は未着手です。選択内容を変えるときは新しい UUID を使います。`already-in-progress` は既存の操作への合流、`handed-to-editor` は受付を示します。
 
 応答が途切れたら、再送前に `GetInstallStatus` に `OperationId`、`ClientRequestId`、または `ListingId`・`EngineVersion`・`AssetFormat` の組のいずれかを渡します。同じ ID・同じ内容の再送では既存の状態を返します。失敗が確定した後の再試行には新しい UUID を使います。途中で反映したファイルは残ります。`RestartRequired` は再起動待ちです。再起動後は台帳が空になるため、再導入前に実ファイルを確認してください。
+
+使った `ClientRequestId` は、利用者とプロジェクトごとにプロジェクトの `Saved/UAIPFab/` に期限なしで記録します。エディタの再起動前に使った ID や、同じプロジェクトを開いた別のエディタで使った ID を再送すると、導入を始めずに `NotAllowed` を返し、`ErrorMessage` に `ClientRequestIdAlreadyUsed` を示します。実ファイルを確認し、もう一度導入する場合は新しい UUID を使ってください。記録を作れない場合や確認できない場合も導入を始めず、`ClientRequestJournalUnavailable` を示します。再起動後の `GetInstallStatus` は `NotFound` を返し、記録済みの ID なら実ファイルの確認と新しい ID の案内を添えます。
 
 ---
 

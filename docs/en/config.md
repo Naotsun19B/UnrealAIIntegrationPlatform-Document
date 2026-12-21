@@ -242,6 +242,30 @@ bAllowWritesDuringPIE=False
 MaxSaveFileBytes=67108864
 ```
 
+### `[UAIP.Fab]` — Installing free Fab assets
+
+Settings for [`InstallFreeListing`](commands.md#uaipeditorfab). UAIP commands cannot change them.
+
+| Key | Type | Default | Range | Description |
+|---|---|---|---|---|
+| `+AcceptedAgreements` | string (one line each) | none | — | Accepts a license agreement in advance, as `"<agreement URL>\|<last updated date, YYYY-MM-DD>"`. Free assets under it are imported without showing the agreement date dialog or Windows Hello |
+| `AgreementConsentDays` | int | `90` | `[0, 3650]` | Days an agreement stays allowed after a person selects one of the "Always allow" choices. `0` means no end date. Does not affect `AcceptedAgreements` |
+| `+AdditionalDownloadHosts` | string (one line each) | none | — | Adds a host from which Fab files may be downloaded. Hosts below `epicgames.com` and `epicgamescdn.com` are allowed without it |
+
+- **Keep the quotes in `AcceptedAgreements`.** Without them the engine drops everything after `//` as a comment, and the line is ignored with a Warning.
+- Read the agreement before adding it: whoever writes the line agrees to that text. In a shared ini it applies to the whole team, and any agent connected to the editor can then import free assets under it without asking.
+- Supported agreements are `https://www.fab.com/eula` and `https://www.unrealengine.com/eula/content`. Other addresses, malformed or future dates, and different dates for one agreement are ignored with a Warning. Unlisted agreements still prompt as usual.
+- Lowering `AgreementConsentDays` also shortens agreements already allowed. Raising it does not extend them.
+- `AdditionalDownloadHosts` takes complete lowercase host names. Subdomains are not included, and wildcards, ports, paths and IP addresses are ignored with a Warning. Add a host when an install fails with `downloadUrl refused, host <name>` and you trust it.
+- The values are read when the editor starts. There is no dedicated CLI flag; a non-Shipping build can override them with the engine's `-ini:` argument.
+
+```ini
+[UAIP.Fab]
++AcceptedAgreements="https://www.fab.com/eula|2024-10-01"
+AgreementConsentDays=30
++AdditionalDownloadHosts=cdn.example.com
+```
+
 ### `[UAIP.RuntimeObservation]` — window size message log and HUD draw statistics
 
 `RecordWindowMessages` controls a short log of the window size messages the operating system sends (`WM_SIZE`, `WM_WINDOWPOSCHANGED`, `WM_NCCALCSIZE`). It only records and never consumes a message, keeps the last 64 messages of each regular Slate window (the main window, floating tabs and asset editors in their own windows, modal dialogs; up to 8 windows) and the last 64 of all other windows together, such as notification toasts and menus, and is shown in the `WindowMessageRecording` field of `DumpEditorState` (see [Capture refusals](commands.md#capture-refusals)). It exists to find out why a window kept drawing at an old size after it was restored from the minimized state. It grants nothing and changes no command's permission. With `False` the handler is not registered at all and `RecordingStatus` reads `Disabled`.
