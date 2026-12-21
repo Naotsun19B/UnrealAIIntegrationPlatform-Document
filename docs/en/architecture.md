@@ -258,6 +258,23 @@ With these two, custom commands appear to AI clients exactly like built-in ones:
 
 > ⚠️ **Breaking change — `GetSensitiveResponseDataKeys()` was renamed `GetSensitiveResponseDataPaths()`** (see the [Changelog](changelog.md)). Rename your override and keep the values: a top-level field name is a valid path as it is. **A function still named `GetSensitiveResponseDataKeys()` that is not marked `override` can compile without an error and is then never called, so nothing it declared is masked any more.** Mark every override with `override` so that the compiler reports the old name.
 
+**Declaring required safety flags.** `ICommandHandler` provides two virtual functions for this. By default, a command requires no safety flags and its requirements do not vary with arguments, so handlers that override neither continue to work unchanged. However, UAIP does not evaluate a safety flag for a command unless the command declares it.
+
+- `GetRequiredSafetyFlags()` returns the flags every call to the command needs (`ESafetyPolicyFlag`, using the same names as the ini keys such as `DisableSave` or `AllowLogDump`). UAIP evaluates them before calling `IsAvailable()` and `Execute()`, so do not check the same flag again in `Execute()`. The default is an empty array.
+- `GetRequirementsResolver()` returns an `ICommandRequirementsResolver` for commands whose requirements depend on their arguments. The default is `nullptr`.
+
+`IsAvailable()` still exists and is evaluated after the declared flags.
+
+**Requirements that depend on the arguments.** An `ICommandRequirementsResolver` provides `GetConditionalRequirements()`, which lists the capabilities and flags the resolver may add, and `Resolve(Params, DeclaredRequirements)`, which returns the requirements for a single call. The fixed declaration represents the minimum any call requires, so a resolver only adds to it. Follow these rules:
+
+- Decide from the arguments alone. Do not read settings, assets, or editor state. The resolver may run while the editor is busy, so keep it lightweight.
+- Declare everything the resolver may do. Add only capabilities and flags listed in `GetConditionalRequirements()`, and use only registered capability names. Returning a refusal requires `bMayRefuse`. Relaxing a read-only or play-session restriction requires `bMayRelaxReadOnly` or `bMayRelaxPlaySession`.
+- A command declared read-only must never resolve to a write or an always-refused call.
+- Inspect only the arguments that determine requirements; leave all other validation to the schema and the handler. A malformed deciding argument causes the call to return `InvalidParams`.
+- Do not log argument values.
+
+`DescribeCommand` reports the declaration as lower bounds, as described in [Commands Reference](commands.md#requirements-that-depend-on-the-arguments).
+
 Other hooks:
 
 - **Python `@uaip_command`** — register a Python function as a UAIP command (requires `PythonScriptPlugin` + `PythonExtensionReload` capability)

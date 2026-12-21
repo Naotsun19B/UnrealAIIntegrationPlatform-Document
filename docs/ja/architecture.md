@@ -258,6 +258,23 @@ UAIP は、本体をフォークしなくてもプロジェクト独自のコマ
 
 > ⚠️ **破壊的変更 — `GetSensitiveResponseDataKeys()` は `GetSensitiveResponseDataPaths()` に改名されました**（[変更履歴](changelog.md) を参照）。override の関数名を変え、返す値はそのままで構いません（トップレベルの項目名はそのまま正しいパスです）。**`override` を付けずに旧名 `GetSensitiveResponseDataKeys()` のまま残した関数は、エラーにならずにコンパイルされることがあり、その場合は呼ばれなくなって、宣言していたものが伏せられなくなります。** 旧名をコンパイラに報告させるため、すべての override に `override` を付けてください。
 
+**コマンドが必要とする安全フラグの宣言。** `ICommandHandler` には、このための仮想関数が 2 つあります。既定ではフラグを要求せず、引数による要件の変化もありません。どちらも override しないハンドラーはそのまま動作しますが、安全フラグの判定が必要なコマンドは明示的に宣言しないと UAIP 側で評価されません。
+
+- `GetRequiredSafetyFlags()` は、すべての呼び出しで必要なフラグ（`ESafetyPolicyFlag`。`DisableSave` や `AllowLogDump` など ini のキーと同じ名前）を返します。UAIP は `IsAvailable()` と `Execute()` を呼ぶ前に判定するため、同じフラグを `Execute()` 内で再確認しないでください。既定は空の配列です。
+- `GetRequirementsResolver()` は、引数に応じて要件が変わるコマンド向けの `ICommandRequirementsResolver` を返します。既定は `nullptr` です。
+
+`IsAvailable()` は引き続き存在し、宣言したフラグの後で評価されます。
+
+**引数に応じて変わる要件。** `ICommandRequirementsResolver` には、追加しうる Capability とフラグを宣言する `GetConditionalRequirements()` と、1 回の呼び出しに対する要件を返す `Resolve(Params, DeclaredRequirements)` があります。固定の宣言が最小要件となるため、Resolver は要件を追加するだけです。実装時は次の規則を守ってください。
+
+- 引数だけで判定してください。設定・アセット・エディタの状態は読まないでください。エディタが高負荷の状況でも呼ばれうるため、軽量に保ってください。
+- 行いうる操作はすべて宣言してください。追加できるのは `GetConditionalRequirements()` に載せた Capability とフラグだけで、Capability は登録済みの名前のみを使います。拒否を返す場合は `bMayRefuse` が必要です。読み取り専用やプレイ中の制限を緩めるには、`bMayRelaxReadOnly` や `bMayRelaxPlaySession` が必要です。
+- 読み取り専用と宣言したコマンドは、書き込み扱いになる結果や常に拒否する結果を返してはなりません。
+- 要件を決める引数だけを確認し、その他の不正はスキーマ検証とハンドラーに任せてください。要件を決める引数が不正な場合は `InvalidParams` になります。
+- 引数の値をログに出力しないでください。
+
+`DescribeCommand` は、[コマンドリファレンス](commands.md#引数しだいで変わる要件)のとおり、この宣言を下限として返します。
+
 その他の拡張フック：
 
 - **Python `@uaip_command`** — Python の関数を UAIP のコマンドとして登録できます（`PythonScriptPlugin` と `PythonExtensionReload` Capability が必要）

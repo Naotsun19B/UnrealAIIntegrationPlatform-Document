@@ -1556,6 +1556,27 @@ The fingerprints of the Subsonic commands (`ActionFingerprint` / `ActionsFingerp
 - **How to check it.** `QueryCapabilities` reports the setting as `OperationalConstraints.IsSecretValueInFingerprintAllowed` (the key is singular; the setting is `AllowSecretValuesInFingerprints`).
 - **Where it matters.** It also decides whether `RemoveSubsonicParameter` lists an event in `AffectedEvents` when only a secret value changed (it is listed when both keys are in place), and it brings back the check for a stale Modifier `Index` in an action whose `Modifiers` array is declared secret.
 
+### The order of checks, and the flags a command declares
+
+Each command declares the safety flags it needs, and UAIP evaluates them before the command runs. Calls are evaluated in the following order, and the first failing check determines the response:
+
+1. The command exists, the session is valid, and the command is not in `DeniedCommands`.
+2. The capabilities the call needs: those every call needs, plus those added by its arguments (see the table in [Commands Reference](commands.md#requirements-that-depend-on-the-arguments)).
+3. `ReadOnly`, for commands that write.
+4. The safety flags the command declares (such as `DisableSave`, `AllowLogDump`, or `AllowKeyboardInput`), plus those added by its arguments. A refusal returns `PolicyViolation` with the standard message for that flag, naming the ini key to adjust.
+5. Whether the command can run in this environment (`Available`).
+6. Argument combinations the command always refuses, when it declares that it can do so.
+7. Refusals while a dialog is waiting or while a play session is running.
+8. Argument schema validation (`InvalidParams`).
+
+A policy prohibition therefore returns `PolicyViolation` even when the arguments are malformed or the editor is in a play session. If an argument that determines requirements is itself malformed (for example, `SaveAll` given as a string), the call returns `InvalidParams` — but only after the checks that apply to every call have passed.
+
+**Which commands are hidden.** Under default settings, `ListCommands` omits commands whose declared safety flag is not satisfied and counts them in `HiddenCount` under `HiddenReasons.HandlerUnavailable` (`HiddenReasons.ReadOnlyPolicy` when the blocking flag is `ReadOnly`). This covers `GetLogEntries`, `DumpMessageLog`, `DumpOutputLog`, `DumpRuntimeLog`, `AddTraceBookmark`, and `BeginTraceRegion` (`AllowLogDump`); `PressKey` (`AllowKeyboardInput`); `DrawPCGSpline` (`AllowUserInteractionPrompt`); and `InvokeContextMenuAction` (`AllowContextMenuMutation`). `ReloadCapabilities` was already hidden. Passing `IncludeUnavailable=true` returns them with `Available: false`. Calling one by name is refused as before. A flag that only some calls need does not hide the command.
+
+**Queued calls.** A queued call is checked up to step 5 when submitted. Step 6 is evaluated just before execution, at which point capabilities and editor state are checked again. Safety flags are fixed at startup and are not re-evaluated.
+
+**Toolset bridges.** Legacy Toolset bridge commands (`Toolset.*`) retain their previous conditions, order, and wording.
+
 ### DisableSave and the commands that delete, move or rename
 
 `DisableSave` stops UAIP from changing files on disk. Besides the commands that save, the following commands are refused with `PolicyViolation` while it is `True`, because deleting, moving or renaming an asset removes or rewrites files on disk (the engine saves while it does so):

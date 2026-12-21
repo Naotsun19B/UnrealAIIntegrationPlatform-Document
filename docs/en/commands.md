@@ -649,6 +649,24 @@ System-level commands for discovery, health, and session management.
 
 > **`EndSession` — `Result` on success.** Returns the `SessionId` (string) of the session that was ended. Calling it on a session that has already ended also succeeds and returns a `Result` of the same shape.
 
+### Requirements that depend on the arguments
+
+`DescribeCommand` also reports the safety settings a command needs. Every key below is always present, with an empty array when nothing applies.
+
+- `RequiredSafetyFlags` — the safety flags every call to the command needs (for example, `DisableSave` set to `False`). Each element is `{Name, RequiredValue, IsSatisfied}`, plus `Message` when `IsSatisfied` is `false`. `Message` is the sentence a refused call returns.
+- `ConditionalSafetyFlags` — flags that only some calls need, in the same element form. `IsSatisfied` tells you whether the current settings would let such a call through.
+- `ConditionalCapabilities` — capability names that only some calls need.
+- `HasVariableRequirements` — `true` when the arguments of a call can change what it needs. The command description specifies which arguments apply and notes when certain calls are always refused.
+
+When `HasVariableRequirements` is `true`, `RequiredCapabilities`, `RequiredSafetyFlags`, `SensitiveParams`, and `SensitiveResponseData` are **lower bounds**: the minimum any call needs or masks, which a call with particular arguments can exceed. `IsReadOnly` reflects the strictest case: a command that is read-only for some arguments and a write for others reports as a write. A command is not reported as unavailable because of a conditional flag or capability. If a flag required by every call is not satisfied, the command is `Available: false` with `UnavailableReason: HandlerUnavailable` and `UnavailableDetail: SafetyPolicyDisabled`, or `UnavailableReason: ReadOnlyPolicy` when the flag is `ReadOnly`. `ListCommands` rows are unchanged.
+
+| Command | Arguments that raise the requirement | What is then needed |
+|---|---|---|
+| `RestartEditor`, `ShutdownEditor` | `SaveAll: true` | `DisableSave=False`. Omitting `SaveAll` or passing `null` is not refused. A string or a number is `InvalidParams` |
+| `PressKey` | a modifier key | `AllowKeyboardModifierInput=True`. Every call needs `AllowKeyboardInput=True` |
+| `InjectInputKey`, `InjectEnhancedInputAction`, `InjectLegacyAction`, `InjectLegacyAxisInput`, `InjectLegacySpeechInput` | `BypassInputMode: true` | `AllowInputModeBypass=True` |
+| `AnalyzeTrace` | a non-empty `ExternalTracePath` | `AllowExternalTraceAnalysis=True` and `ExternalTraceDirectory`. An empty string is `InvalidParams` |
+
 ### Sensitive values and where they are masked
 
 `DescribeCommand` reports, for each command, the values UAIP keeps out of its own records:
@@ -848,7 +866,7 @@ Project Settings and Editor Preferences management via `ISettingsModule`. Comman
 
 This applies to the commands that write a settings object or save or reset it: `SetSettingsValues`, `SaveSettings`, `ResetSettingsToDefaults`, `UAIP.Editor.Property.SetProjectSetting`, and the Toolset bridges `SetSectionProperties`, `SaveSection` and `ResetSectionToDefaults`. `DryRun` is judged exactly as the real call is. A refused call changes nothing: no value, no file, no notification.
 
-**What a write needs, in the order it is checked.** Arguments first, then `DisableSave` (the commands that write to disk), then the editor state guards the command already had, then where the write would land, then whether the section can be edited, saved or reset at all, then the extra capability. A refusal that no capability can lift therefore comes before one a capability can. One consequence: `SaveSettings` now checks `DisableSave` before the editor state guards, so a save while the game is playing with `DisableSave` in force answers `PolicyViolation` where it used to answer `NotAllowed`.
+**What a write needs, in the order it is checked.** The commands that write to disk and declare `DisableSave` (`SaveSettings`, `ResetSettingsToDefaults`, and `UAIP.Editor.Property.SetProjectSetting`) are refused first, before their arguments are read, so a malformed argument while `DisableSave` is in force returns `PolicyViolation`, not `InvalidParams`. Then come the arguments, the editor state guards the command already had, where the write would land, whether the section can be edited, saved, or reset at all, and the extra capability. `SetSettingsValues` changes memory only and is not subject to `DisableSave`. The Toolset bridges `SetSectionProperties`, `SaveSection`, and `ResetSectionToDefaults` keep their previous order: arguments first, then `DisableSave`, then the editor state guards, and so on. One consequence: `SaveSettings` now checks `DisableSave` before the editor state guards, so a save while the game is playing with `DisableSave` in force returns `PolicyViolation` where it used to return `NotAllowed`.
 
 **Refused whatever the session holds** — `PolicyViolation`, with `Result.Reason` and, where a file is involved, `Result.Path` (a path relative to the project, or the kind of location and the file name only, never a full path with a user name):
 

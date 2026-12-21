@@ -649,6 +649,24 @@ Niagara と StateTree には整列コマンドがありません。
 
 > **`EndSession` — 成功時の `Result`。** 終了したセッションの `SessionId`（文字列）を返します。終了済みのセッションに呼んでも成功し、同じ形の `Result` を返します。
 
+### 引数しだいで変わる要件
+
+`DescribeCommand` は、コマンドが必要とする安全設定も返します。次のキーは常に含まれ、該当がなければ空配列になります。
+
+- `RequiredSafetyFlags` — すべての呼び出しで必要な安全フラグ（例: `DisableSave` が `False`）。要素は `{Name, RequiredValue, IsSatisfied}` で、`IsSatisfied` が `false` のときは `Message` も付きます。`Message` は、拒否された呼び出しが返すエラー文です。
+- `ConditionalSafetyFlags` — 一部の呼び出しでのみ必要なフラグ。要素の形式は同じです。`IsSatisfied` は、現在の設定でその呼び出しが許可されるかを示します。
+- `ConditionalCapabilities` — 一部の呼び出しでのみ必要な Capability 名。
+- `HasVariableRequirements` — 引数に応じて要件が変わる場合に `true`。該当する引数はコマンドの説明文に記され、常に拒否される呼び出しがある場合も同様に明記されます。
+
+`HasVariableRequirements` が `true` のとき、`RequiredCapabilities`、`RequiredSafetyFlags`、`SensitiveParams`、`SensitiveResponseData` は**下限**です。すべての呼び出しで最低限必要な要件（またはマスク対象）を示し、特定の引数の呼び出しではこれを超えることがあります。`IsReadOnly` は最も厳しい側の値になり、引数によって読み取り専用にも書き込みにもなるコマンドは書き込みとして報告されます。条件付きのフラグや Capability を理由にコマンドが利用不可と報告されることはありません。すべての呼び出しで必要なフラグが満たされていない場合は、`Available: false`、`UnavailableReason: HandlerUnavailable`、`UnavailableDetail: SafetyPolicyDisabled`（フラグが `ReadOnly` の場合は `UnavailableReason: ReadOnlyPolicy`）になります。`ListCommands` の行形式は変わりません。
+
+| コマンド | 要件を追加する引数 | 追加で必要になる要件 |
+|---|---|---|
+| `RestartEditor`、`ShutdownEditor` | `SaveAll: true` | `DisableSave=False`。`SaveAll` の省略や `null` は拒否されません。文字列や数値は `InvalidParams` です |
+| `PressKey` | 修飾キー | `AllowKeyboardModifierInput=True`。すべての呼び出しで `AllowKeyboardInput=True` が必要です |
+| `InjectInputKey`、`InjectEnhancedInputAction`、`InjectLegacyAction`、`InjectLegacyAxisInput`、`InjectLegacySpeechInput` | `BypassInputMode: true` | `AllowInputModeBypass=True` |
+| `AnalyzeTrace` | 空でない `ExternalTracePath` | `AllowExternalTraceAnalysis=True` と `ExternalTraceDirectory`。空文字列は `InvalidParams` です |
+
 ### 機微な値と伏せる場所
 
 `DescribeCommand` は、UAIP が自身の記録に残さない値を、コマンドごとに示します。
@@ -848,7 +866,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 設定オブジェクトを書く・保存する・リセットするコマンドに当てはまります: `SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults`・`UAIP.Editor.Property.SetProjectSetting`、および Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults`。`DryRun` も本番の呼び出しと同じ判定を受けます。断られた呼び出しは何も変えません（値・ファイル・通知のどれも）。
 
-**書き込みの判定の順序。** 引数、次に `DisableSave`（ディスクに書くコマンド）、次にこれまでもあったエディタの状態のガード、次に書き込み先、次にそのセクションが編集・保存・リセットできるか、最後に追加の Capability の順です。Capability では解けない拒否が、解ける拒否より先に出ます。この結果、`SaveSettings` は `DisableSave` をエディタの状態のガードより先に判定するようになり、`DisableSave` が有効なままプレイ中に保存すると、以前の `NotAllowed` ではなく `PolicyViolation` を返します。
+**書き込みの判定の順序。** ディスクに書き込み、`DisableSave` を宣言するコマンド（`SaveSettings`、`ResetSettingsToDefaults`、`UAIP.Editor.Property.SetProjectSetting`）は、引数を読み取る前に最初に拒否されます。このため、`DisableSave` が有効なときは引数が不正でも `InvalidParams` ではなく `PolicyViolation` を返します。その後に、引数、従来のエディタ状態のガード、書き込み先、そのセクションが編集・保存・リセットできるか、追加の Capability の順で判定します。`SetSettingsValues` はメモリ上の値だけを変更するため、`DisableSave` の対象外です。Toolset ブリッジの `SetSectionProperties`、`SaveSection`、`ResetSectionToDefaults` は従来の順序のままです（引数、次に `DisableSave`、次にエディタ状態のガード、以降は同じ）。この結果、`SaveSettings` は `DisableSave` をエディタ状態のガードより先に判定するようになり、`DisableSave` が有効なままプレイ中に保存すると、以前の `NotAllowed` ではなく `PolicyViolation` を返します。
 
 **セッションが何を持っていても断られるもの** — `PolicyViolation`。`Result.Reason` と、ファイルが関わるときは `Result.Path`（プロジェクトからの相対パス、または場所の種類とファイル名だけ。ユーザー名を含む完全なパスは返しません）を返します:
 
