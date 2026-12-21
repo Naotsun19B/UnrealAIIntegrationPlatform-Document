@@ -44,6 +44,8 @@ UAIP 2.0.0 Pro の Win64 UE 5.8・5.9 では、ツールごとに 1 つのコマ
 2. `UAIP.Core.DescribeCommand` に `Toolset.PCGToolset.PCGToolset.GetGraphInstanceParams` のような完全名を渡します。重複する部分も省かず、`IsListed`、利用可否、要件、現在の入力スキーマを確認します。同名の候補があれば `Candidates` から識別子付きの名前を選びます。曖昧な元の名前ではどちらも実行できません。
 3. 一覧に出た名前を実行します。`Params.Arguments` に上流の引数オブジェクトを入れ、引数がない場合は `Params` に `{"Arguments":{}}` を渡します。入れ子、大文字・小文字、配列を保ち、オブジェクト参照は `{"refPath":"参照パス"}` で渡します。`IncludeSecretValues`、`SecretValuesOffset`、`AllowMaskPlaceholderValue` は `Arguments` と同じ階層に置きます。
 
+送信する JSON では、`Params.Arguments` とその中の各オブジェクトでキーを一意にしてください。同じオブジェクトに同名のキーや `Name` と `name` のように大文字・小文字だけが異なるキーがあると、UAIP は `InvalidParams` を返します。配列の別の要素やシナリオの別のステップでは同じキーを使えます。送信前にクライアントが辞書に変換して重複を上書きした場合、UAIP はその重複を検出できません。
+
 まず `ErrorCode` を確認します。`Result.Toolset` と `Result.Tool` は登録時の綴りを保ち、`Result.Result` は JSON の型を維持します（明示的な戻り値がない場合は `null` になります）。画像や 64 KiB を超える結果はアーティファクト（添付）も確認してください。マスクを検証できない場合は `***` と `UnverifiedMaskedFields` が返ることがあります。必須の保護を完了できなければ `ExecutionFailed` になります。タイムアウト後も処理が継続する場合があるため、再試行前に変更先を確認してください。
 
 **Stable** の契約範囲は完全名の規則（`Toolset.<Toolset>.<Tool>`、衝突時は接頭辞の直後に識別子を追加）、入力と出力のエンベロープ、拒否コードと `Reason` です。上流の名前・引数・戻り値の形は UE のバージョンによって変わります。[Toolset の権限](safety.md#toolset)も参照してください。
