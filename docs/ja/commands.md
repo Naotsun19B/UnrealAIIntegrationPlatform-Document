@@ -36,6 +36,18 @@ UAIP は 1355 個の **UAIP コマンド**（プラグイン本体が直接提�
 | 🧩 | オプションプラグインが必要（プラグインが無効の場合は登録されません）。エディタビルドでは、そのプラグインがエンジンに存在していて単に無効なだけなら、有効化してエディタを再起動すれば十分です — `.uproject` の編集もリビルドも不要です。このエンジンバージョンにそのプラグインがそもそも存在しない場合はどの設定を変えても解決しません — [UnavailableDetail](#unavailabledetail--handlerunavailable-の8つの詳細理由) の `UnavailableDetail: OptionalPluginDisabled` を参照してください。いずれの場合も `UAIP.Core.ListIntegrations` で正確な状態が分かります |
 | ⚠️ | Experimental — 挙動や契約が変わる可能性がある、または既知の制約により記載どおりに動作しない |
 
+## 公式 Toolset を名前で実行する
+
+UAIP 2.0.0 Pro の Win64 UE 5.8・5.9 では、ツールごとに 1 つのコマンドを公開します。冒頭の固定件数は native コマンドと旧ブリッジの合計です。移行期間中は旧ブリッジの名前も併用できます。UE 5.7 とデモ版ではこの入口を登録しません。
+
+1. `UAIP.Core.ListCommands` に `{"ProviderPrefix":"Toolset.","IncludeUnavailable":true}` を渡します。続きは `NextOffset` の値を次の `Offset` に指定します。バージョン別の定義表にあるツールは実装がなくなっても一覧に残り、定義表にないツールは登録解除時に消えます。
+2. `UAIP.Core.DescribeCommand` に `Toolset.PCGToolset.PCGToolset.GetGraphInstanceParams` のような完全名を渡します。重複する部分も省かず、`IsListed`、利用可否、要件、現在の入力スキーマを確認します。同名の候補があれば `Candidates` から識別子付きの名前を選びます。曖昧な元の名前ではどちらも実行できません。
+3. 一覧に出た名前を実行します。`Params.Arguments` に上流の引数オブジェクトを入れ、引数がない場合は `Params` に `{"Arguments":{}}` を渡します。入れ子、大文字・小文字、配列を保ち、オブジェクト参照は `{"refPath":"参照パス"}` で渡します。`IncludeSecretValues`、`SecretValuesOffset`、`AllowMaskPlaceholderValue` は `Arguments` と同じ階層に置きます。
+
+まず `ErrorCode` を確認します。`Result.Toolset` と `Result.Tool` は登録時の綴りを保ち、`Result.Result` は JSON の型を維持します（明示的な戻り値がない場合は `null` になります）。画像や 64 KiB を超える結果はアーティファクト（添付）も確認してください。マスクを検証できない場合は `***` と `UnverifiedMaskedFields` が返ることがあります。必須の保護を完了できなければ `ExecutionFailed` になります。タイムアウト後も処理が継続する場合があるため、再試行前に変更先を確認してください。
+
+**Stable** の契約範囲は完全名の規則（`Toolset.<Toolset>.<Tool>`、衝突時は接頭辞の直後に識別子を追加）、入力と出力のエンベロープ、拒否コードと `Reason` です。上流の名前・引数・戻り値の形は UE のバージョンによって変わります。[Toolset の権限](safety.md#toolset)も参照してください。
+
 ## UAIP コマンドと Toolset ブリッジコマンド
 
 UAIP では 2 種類のコマンドを公開しています：

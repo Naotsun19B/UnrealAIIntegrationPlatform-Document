@@ -205,6 +205,29 @@ The mark does not change a capability's default policy, and **not every capabili
 
 ---
 
+### Toolset
+
+In UAIP 2.0.0 Pro on UE 5.8 and 5.9, each listed tool retains the restrictions of its equivalent native command. Other tools require a tier below. A tier never removes additional requirements, Play restrictions, safety flags or secret protection. Running or loading code and writing arbitrary content to an arbitrary path require an explicitly granted capability.
+
+| Tier | Capability | Default |
+|---|---|---|
+| Read | `ToolsetRead` | DefaultAllow |
+| Write | `ToolsetEdit` | DefaultAllow |
+| Execute | `ToolsetExecute` | DefaultDenied |
+
+An unlisted tool is refused with `PolicyViolation` and `Reason: ToolNotInDefinitionTable`. After reviewing a tool, add an individual grant to `Config/DefaultUAIP.ini` and restart. For example, for an external tool verified to be read-only:
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUnlistedToolsetTools=ExampleServer/Read:Read
+```
+
+Use `<Toolset>/<Tool>[:Read|Write|Execute]`. Omission means Execute. Duplicates warn and use the strictest tier (Execute, Write, Read). Ambiguous entries warn and are ignored. `AllowUnlistedToolsetTools=True` defaults to off and covers built-ins only at Execute unless an individual tier applies. `QueryCapabilities` reports only this switch in `OperationalConstraints.IsUnlistedToolsetAccessAllowed`. Neither setting overrides listed requirements or a prohibition such as `+DeniedCommands=Toolset.ExampleServer.Read`.
+
+External tool names are case-sensitive. The host must attest the current connection through `FToolsetSourceVerifier`. The stock MCP client alone cannot do this in either version. A changed or unverifiable source revokes the grant until restart, even after re-registration. A denial or revocation returns `PolicyViolation` without the unlisted hint. Verify the source before restarting. To revoke access, remove the grant, check the global switch and restart. Reloading capabilities alone does not change these settings.
+
+Unlisted arguments and results are masked in records. Supported reads expose plaintext only in `SecretFieldValues` when the request, capability and startup policy all permit it. Write echoes stay masked.
+
 ### DefaultAllow capabilities
 
 These are active in every session without any configuration. They cover read-only observation and common non-destructive operations.

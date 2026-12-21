@@ -36,6 +36,18 @@ For example, let `Mode` be required with `Enum: ["Read","Write"]` and let `Messa
 | 🧩 | Requires an optional UE plugin (the command is not registered if the plugin is disabled). On an editor build, if the plugin exists in your engine but is merely disabled, enabling it and restarting the editor is enough — no `.uproject` edit or rebuild required. If the plugin isn't part of this engine version at all, no toggle helps; see `UnavailableDetail: OptionalPluginDisabled` under [UnavailableDetail](#unavailabledetail--the-eight-reasons-behind-a-handlerunavailable-refusal). Either way, `UAIP.Core.ListIntegrations` reports the exact state |
 | ⚠️ | Experimental — the behaviour or the contract may change, or a known limitation prevents it from working as documented |
 
+## Official Toolsets by name
+
+UAIP 2.0.0 Pro on Win64 UE 5.8 and 5.9 exposes one command per tool. The fixed totals above cover native commands and legacy bridges only. During migration the old bridge names still work alongside the new names. UE 5.7 and the demo do not register this entry point.
+
+1. Call `UAIP.Core.ListCommands` with `{"ProviderPrefix":"Toolset.","IncludeUnavailable":true}`. Use `NextOffset` as the next `Offset`. A tool in the version's table stays visible when its implementation goes away. An unlisted tool disappears when unregistered.
+2. Call `UAIP.Core.DescribeCommand` with the complete name, for example `Toolset.PCGToolset.PCGToolset.GetGraphInstanceParams`. Keep repeated components. Check `IsListed`, availability, requirements and the current input schema. If the name is ambiguous, choose a qualified name from `Candidates`. The bare name cannot run either candidate.
+3. Execute the name returned by discovery. Send the upstream input object in `Params.Arguments`. For a tool with no arguments, pass `{"Arguments":{}}` as `Params`. Preserve nesting, case and arrays. Send object references as `{"refPath":"<path>"}`. Place `IncludeSecretValues`, `SecretValuesOffset` and `AllowMaskPlaceholderValue` beside `Arguments`.
+
+Check `ErrorCode` first. `Result.Toolset` and `Result.Tool` retain the registered spelling. `Result.Result` preserves the JSON type, including null for an explicit void return. Check artifacts for images and results over 64 KiB. When UAIP cannot verify masking, it can return `***` and `UnverifiedMaskedFields`. Incomplete required protection fails with `ExecutionFailed`. A timeout does not guarantee cancellation. Inspect the target before retrying.
+
+The **Stable** contract covers name construction (`Toolset.<Toolset>.<Tool>`, with a qualifier after the prefix on collision), the input and output envelopes, refusal codes and `Reason`. Upstream names, arguments and return shapes may change with UE. See [Toolset permissions](safety.md#toolset).
+
 ## UAIP commands vs Toolset bridge commands
 
 UAIP exposes two categories of commands:

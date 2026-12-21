@@ -205,6 +205,29 @@ UE 5.8 / 5.9 では、公式 MCP の組み込み条件が Game 部品の生成�
 
 ---
 
+### Toolset
+
+UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の native コマンドがあれば、その制限を引き継ぎます。それ以外は下表のレベルを要求します。レベルによって追加の権限、プレイ中の制限、安全設定、秘密値の保護が緩和されることはありません。コードの実行・読み込みや、任意の場所への任意内容の書き込みには明示的に付与した権限が必要です。
+
+| レベル | Capability | 既定 |
+|---|---|---|
+| Read | `ToolsetRead` | DefaultAllow |
+| Write | `ToolsetEdit` | DefaultAllow |
+| Execute | `ToolsetExecute` | DefaultDenied |
+
+定義表にないツールは既定で `PolicyViolation` と `Reason: ToolNotInDefinitionTable` を返します。内容を確認したツールだけを `Config/DefaultUAIP.ini` に追加し、再起動します。たとえば読み取り専用と確認した外部ツールには次のように指定します。
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUnlistedToolsetTools=ExampleServer/Read:Read
+```
+
+書式は `<Toolset>/<Tool>[:Read|Write|Execute]` で、省略時は Execute です。重複する指定は警告を出し、Execute・Write・Read の順で最も厳しいレベルを採用します。曖昧な指定は警告を出して無視します。`AllowUnlistedToolsetTools=True` は既定で無効で、組み込みツールのみを Execute として許可し、個別指定があればそちらを優先します。`QueryCapabilities` の `OperationalConstraints.IsUnlistedToolsetAccessAllowed` はこの全体設定のみを示します。どちらの設定でも定義表の要件や `+DeniedCommands=Toolset.ExampleServer.Read` のような禁止を上書きできません。
+
+外部ツールの Tool 名は大文字と小文字を区別します。ホストが `FToolsetSourceVerifier` で現在の接続元を証明する必要があり、UE 5.8・5.9 ともに標準の MCP クライアント単体では証明できません。登録元が変わるか確認できなくなると、再登録しても再起動まで許可が失効します。明示禁止と失効は未登録ツール向けの案内を付けずに `PolicyViolation` を返します。再起動の前に登録元を確認してください。許可を取り消すときは個別指定を削除し、全体設定を確認して再起動します。権限の再読み込みだけでは反映されません。
+
+定義表にないツールの引数と結果は記録上すべてマスクされます。対応する読み取りで明示要求・専用権限・起動設定がすべて揃った場合に限り、平文を `SecretFieldValues` に分けて返します。書き込み時のエコーバック（返却値）はマスクされたままです。
+
 ### DefaultAllow（デフォルトで有効）
 
 設定不要で全セッションに付与されます。読み取り専用の観測と、一般的な非破壊操作をカバーします。
