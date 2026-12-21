@@ -76,7 +76,6 @@ See [Security → Network surface](security.md#network-surface) for the detailed
   "ClientProtocolVersion": "1.0",
   "Token":                 "<32-char-bearer>",
   "RequestId":             "req-001",
-  "SessionId":             "my-task-001",
   "Command":               "UAIP.Core.HealthCheck",
   "Params":                {}
 }
@@ -98,7 +97,7 @@ Or, for repeat use:
 UnrealEditor.exe MyProject.uproject -uaip-request-file=Saved/UAIP/Requests/cmd.json
 ```
 
-CLI requests get an auto-generated `SessionId` and the editor exits after the response is written.
+A one-shot CLI command gets an anonymous ID if you omit `SessionId`. The CLI requests editor exit after writing the response.
 
 Request and scenario files are read only from under `Saved/UAIP/Requests/`, and `-uaip-response-file` writes only under `Saved/UAIP/Responses/`. Either a relative path or an absolute path works, as long as it points inside those directories.
 
@@ -115,7 +114,7 @@ uaip_execute(
 )
 ```
 
-The bridge sets `SessionId` automatically if omitted (`MCP-Anonymous-<guid>`).
+If omitted, the bridge supplies an ordinary name, `MCP-<hex>`. MCP issues an anonymous ID only when the server receives no ID (§6.1).
 
 **Since UAIP 1.2.0**, `TimeoutSeconds` is accepted here too — same field, same rules as §2.1 (1–1800, default 120, top level rather than inside `Params`, refused before the command runs when it is out of range or the wrong type). The refusal is a JSON-RPC invalid-params error rather than HTTP 400. The bridge extends its own wait, and the window during which it suppresses health polling, to match — see [MCP Bridge → Long-running commands](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/usage.md#long-running-commands-and-the-120-s-async-timeout).
 
@@ -192,7 +191,7 @@ When the CLI transport refuses a request before it runs anything, the response i
 | Refusal | ErrorCode |
 |---|---|
 | The request is wrong: more than one request source, a request / scenario / response file path outside the allowed directories or with a disallowed extension, an unreadable file, a file or input over the size limit, malformed JSON, or an invalid `Command` / `SessionId` / `Params` | `InvalidParams` |
-| The `SessionId` you named does not exist in the editor | `NotFound` |
+| The ordinary session name supplied to a one-shot CLI command does not exist in the editor | `NotFound` |
 | `[UAIP.Roles]` defines roles and `AllowRoleBlindTransports` is not enabled, so this transport is not allowed | `PolicyViolation` |
 | The command was dispatched but did not finish within 120 seconds | `Timeout` |
 | The scenario module is not available | `InternalError` |
@@ -316,7 +315,7 @@ See [Artifacts → Inline-vs-fetch decision](artifacts.md#inline-vs-fetch-decisi
 
 ### 6.1 Create / use a session
 
-Sessions are created implicitly on the first command using a new `SessionId`. There is no separate create call — just pass `SessionId="my-task"` in the first request.
+For HTTP commands and MCP, supply an ordinary name such as `build-review` on the first request to create a session. Use the same name on later requests. Choose an ordinary name from the start if you plan to retrieve artifacts later.
 
 Explicit creation (HTTP, optional):
 
@@ -333,6 +332,21 @@ Response:
 ```json
 { "SessionId": "my-task-1718601234" }
 ```
+
+#### Reusing anonymous IDs
+
+UAIP reserves `anonymous-` and issues IDs starting with `HTTP-Anonymous-`, `MCP-Anonymous-`, `CLI-Anonymous-` or `WS-Anonymous-`. Prefix checks ignore case. To reuse an ID, **copy it exactly, in the process that issued it, before the session starts ending**. Restarting the process invalidates it.
+
+For example, if you omit `SessionId` on an HTTP command and get a response indicating a dialog is open, pass the returned `SessionId` unchanged when querying the result after the dialog closes. HTTP commands, MCP commands and scenarios, one-shot CLI commands and CLI streams accept live IDs from any issuer. Authentication, roles, capabilities and safety settings still apply. Commands that disallow anonymous sessions reject anonymous IDs issued by HTTP, MCP and CLI. WS IDs are exempt from that restriction.
+
+- **WebSocket** commands and scenarios use the current connection's `Welcome` ID. Omit `SessionId` or supply that exact ID. An ordinary name or a live ID from another connection causes a connection mismatch. If the connection's ID expires, reconnect and use the new `Welcome`. Disconnecting alone leaves the session alive. For example, after disconnecting you can query a job over HTTP in the same process using the original ID and the job identifier.
+- **CLI streams** pin the ID of the first line that passes format and session checks (A, default `mcp-stream-<PID>`), even if a capability check then fails. Later lines can supply a different ID (B). The stream checks B, but A determines execution, anonymous access, responses and artifacts. The stream never ends B. If only B expires, omit the ID on the next line. Restart the stream if A expires or you want to switch sessions.
+- **One-shot CLI requests and streams** leave a borrowed anonymous session and its artifacts intact. They clean up ordinary names and IDs they issue themselves as before. They still request process exit.
+- **Scenario** steps inherit the parent ID. No further steps run after the session ends. HTTP and one-shot CLI scenarios ignore `SessionId` in the body and issue a parent ID.
+
+Reserved names and unissued or expired anonymous IDs return `InvalidParams` (JSON-RPC `-32602` at MCP intake). If an accepted MCP command loses its session while queued, the tool response has `result.isError=true` and includes `InvalidParams` and recovery instructions in `content`. To start fresh, omit the ID or use an entry point that creates ordinary sessions. If issuance itself fails with an internal error, check the server and retry.
+
+After a restart you cannot run `GetArtifact` under the old anonymous ID. If the artifact still exists and meets the usual retrieval conditions, you can use `GET /uaip/artifacts/{artifactId}`.
 
 ### 6.2 Query a session
 

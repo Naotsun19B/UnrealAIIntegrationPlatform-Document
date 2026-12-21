@@ -74,6 +74,8 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 ### UAIP Plugin 2.0.0 — 未リリース
 
+- ⚠️ **[匿名 ID の再利用](api.md#匿名-id-の再利用)** は同じプロセスが発行した ID と完全に一致し、セッションが終了処理を始めるまでに限ります。再起動前の ID や自作の匿名 ID は `InvalidParams`（MCP 受付時は `-32602`）になります。後日使う場合は最初から `build-review` などの通常名を指定してください。
+
 - ⚠️ **[引数の検査](commands.md#引数の検査)** で必須欄の欠落や null、候補外の文字列、整数欄の小数、入れ子の要素の違反を実行前に `InvalidParams` で拒否します。Python を含め、宣言済みの任意欄の null は省略します。不正な宣言は登録できない場合があり、登録後の検査条件の変更は `InternalError` になります。`MaxLength` と `MaxItems` を追加しました。`SelectActors` と `FocusOnActors` の宣言では `ActorLabels.items` を `ActorLabels.Items` に変更しました。
 - **Fab** のカタログ検索、詳細取得、ログイン、導入、状況照会など [12 操作](commands.md#uaipeditorfab)と、既定で拒否される [5 権限](safety.md#fab)を追加しました。標準構成では所持品検索と認証付き導入は利用できません。導入と照会の本人確認には標準で Windows Hello を使います。確認中もエディタで作業を続けられます。再開前に本人と権限を再照合します。標準サービスは公式の契約原文と現行版の対応を確認できないため、匿名取得も利用できません。
 - ⚠️ **コマンドの期限切れ**は HTTP 504、直結 MCP は HTTP 200 のツール結果（`isError: true`）、WebSocket は `CommandResponse` で返します。再送前に `Result.WorkAfterTimeout` を確認してください。未実行を確認できるのは `Timeout` と `NotStarted` の組み合わせだけです。

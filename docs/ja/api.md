@@ -76,7 +76,6 @@ bind 層と認証層の関係の詳細は [セキュリティ → ネットワ�
   "ClientProtocolVersion": "1.0",
   "Token":                 "<32文字 Bearer>",
   "RequestId":             "req-001",
-  "SessionId":             "my-task-001",
   "Command":               "UAIP.Core.HealthCheck",
   "Params":                {}
 }
@@ -98,7 +97,7 @@ UnrealEditor.exe MyProject.uproject -uaip-request="{\"Command\":\"UAIP.Core.Heal
 UnrealEditor.exe MyProject.uproject -uaip-request-file=Saved/UAIP/Requests/cmd.json
 ```
 
-CLI リクエストは自動生成 `SessionId` を取得し、レスポンス書き出し後にエディタ終了。
+CLI 単発コマンドで `SessionId` を省略すると匿名 ID を発行します。応答を書き出した後にエディタの終了を要求します。
 
 リクエストファイルとシナリオファイルは `Saved/UAIP/Requests/` の下からしか読み込めず、`-uaip-response-file` は `Saved/UAIP/Responses/` の下にしか書き出せません。その下にあれば、相対パスでも絶対パスでも渡せます。
 
@@ -115,7 +114,7 @@ uaip_execute(
 )
 ```
 
-`SessionId` 省略時 Bridge が自動設定（`MCP-Anonymous-<guid>`）。
+`SessionId` を省略するとブリッジが通常名 `MCP-<16 進>` を補います。サーバーに ID が届かなかった場合に限り、MCP が匿名 ID を発行します（§6.1）。
 
 **UAIP 1.2.0 以降**、`TimeoutSeconds` もここで受け付ける — §2.1 と同じフィールド・同じ規則（1〜1800、既定 120、`Params` の中ではなくトップレベル、範囲外・型違いはコマンドの実行前に拒否）。ただし拒否は HTTP 400 ではなく JSON-RPC の invalid-params エラーになる。Bridge は自分自身の待ち時間と、健全性ポーリングを抑止する時間の両方を、この値に合わせて延長する — [MCP Bridge → 長時間コマンドと 120 秒の非同期タイムアウト](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/usage.md#長時間コマンドと-120-秒の非同期タイムアウト) を参照。
 
@@ -192,7 +191,7 @@ CLI transport が何かを実行する前にリクエストを拒否した場合
 | 拒否の理由 | ErrorCode |
 |---|---|
 | リクエストの誤り：リクエストの指定元が複数ある、リクエスト / シナリオ / レスポンスファイルのパスが許可ディレクトリの外にある・許可されない拡張子である、読めないファイル、サイズ上限を超えたファイルや入力、壊れた JSON、不正な `Command` / `SessionId` / `Params` | `InvalidParams` |
-| 指定した `SessionId` のセッションがエディタに存在しない | `NotFound` |
+| CLI 単発コマンドで指定した通常名がエディタに存在しない | `NotFound` |
 | `[UAIP.Roles]` にロールが定義されていて `AllowRoleBlindTransports` が有効でないため、この transport は許可されない | `PolicyViolation` |
 | コマンドはディスパッチされたが 120 秒以内に完了しなかった | `Timeout` |
 | シナリオモジュールが利用できない | `InternalError` |
@@ -316,7 +315,7 @@ MCP Bridge は小さな Artifact をレスポンスに base64 でインライン
 
 ### 6.1 セッション作成・利用
 
-セッションは新規 `SessionId` を使った最初のコマンドで暗黙的に作成されます。明示作成は不要 — 最初のリクエストで `SessionId="my-task"` を渡すだけ。
+HTTP コマンドと MCP では、最初の要求に通常名（例 `build-review`）を指定するとセッションを作成し、次の要求で同じ名前を使えます。後日成果物を取り出す場合は、最初から通常名を使ってください。
 
 明示作成（HTTP、オプション）：
 
@@ -333,6 +332,21 @@ Content-Type: application/json
 ```json
 { "SessionId": "my-task-1718601234" }
 ```
+
+#### 匿名 ID の再利用
+
+`anonymous-` は予約済みです。`HTTP-Anonymous-`、`MCP-Anonymous-`、`CLI-Anonymous-`、`WS-Anonymous-` はサーバーの発行専用です。接頭辞の判定は大文字と小文字を区別しません。再利用できるのは、**同じプロセスが発行し、まだ終了処理を始めていない ID と完全に一致する値**だけです。再起動で失効します。
+
+たとえば HTTP コマンドで `SessionId` を省略し、ダイアログ待ちの応答を受け取ったら、ダイアログを閉じた後の結果照会に応答の `SessionId` をそのまま渡します。発行元を問わず、HTTP コマンド、MCP のコマンドとシナリオ、CLI 単発コマンドとストリームで再利用できます。認証、ロール、権限、安全設定は引き続き適用されます。匿名利用を断るコマンドは HTTP・MCP・CLI 発行の匿名 ID を拒否します。WS 発行の ID はこの制限を受けません。
+
+- **WebSocket** のコマンドとシナリオでは `SessionId` を省略するか、自接続の `Welcome` にある ID を使います。別接続の有効な ID や通常名は接続不一致になります。接続の ID が失効したら再接続し、新しい `Welcome` を確認します。切断だけではセッションは終了しません。たとえば切断後も、同じプロセスの HTTP コマンドに元の ID とジョブの識別子を渡してジョブを照会できます。
+- **CLI ストリーム**では、形式とセッションの検査を最初に通った行の ID を A として固定します（省略時は `mcp-stream-<PID>`）。その後に権限不足で拒否されても固定は続きます。後続行の別の ID（B）も検査しますが、実行、匿名利用の判定、応答、成果物は A に属し、B は終了対象になりません。B だけが失効したら次の行で ID を省略できます。A が失効した場合や別作業を始める場合はストリームを開始し直します。
+- **CLI 単発とストリーム**は発行済みの匿名 ID を借りた場合、借用先を終了せず、その成果物も削除しません。通常名と自ら発行した ID は従来どおり後始末します。プロセスの終了は引き続き要求します。
+- **シナリオ**の各ステップは親の ID を使い、終了後は次のステップに進みません。HTTP と CLI 単発では本文の `SessionId` を無視し、親の ID を発行します。
+
+予約名、未発行・失効済みの匿名 ID は `InvalidParams`（MCP 受付時は JSON-RPC `-32602`）で拒否されます。MCP コマンドの受付後、実行待ちの間に失効すると `result.isError=true` となり、`content` に `InvalidParams` と案内が入ります。新しく始めるには ID を省略するか、通常名を作成できる入口を使ってください。発行自体が内部エラーになった場合はサーバーの状態を確認して再試行します。
+
+再起動前の匿名 ID を指定して `GetArtifact` を実行することはできません。成果物が残っており、既存の照会条件を満たせば `GET /uaip/artifacts/{artifactId}` で取得できます。
 
 ### 6.2 セッション照会
 
