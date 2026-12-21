@@ -559,7 +559,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 | `GameFeatureDeleteLinks` | `DeleteGameFeaturePlugin` が、プラグインのフォルダにリンク（ジャンクション、シンボリックリンク、そのほか reparse point）がある、またはその上のリンクによって実体の場所が `Plugins` フォルダか `Plugins/GameFeatures` フォルダの実パスの外に出る（たとえば `Plugins/GameFeatures` 自身が別の場所を指す）、または `Plugins` フォルダ自身がプロジェクトの外へのリンクで実体の場所がプロジェクトの外にある（リンク先がプロジェクトの中なら何も要りません）ときに、加えて要る Capability。既定で拒否。⚠️ プラグインの**中**のリンクはリンクだけが消え、リンク先の中身は残ります。プラグインの**上**のリンクは違い、リンクが導く先の実体のプラグインが消え、それはプロジェクトの外にあることもあります。この Capability があっても、プラグイン自身のフォルダがリンクのとき、実体の場所が `GameFeatures` フォルダ・`Plugins` フォルダ・プロジェクトのフォルダ・エンジンのフォルダ・それらの親フォルダ・ドライブのルートと同じか、その上にあるとき、`Plugins` フォルダか `GameFeatures` フォルダの外、またはプロジェクトの外にあるのにそこへ導いたリンク（`Plugins` フォルダ自身を含む）を見つけられないときは `NotAllowed` で拒否します |
 | `GameFeatureDeleteOutsideGameFeatures` | `DeleteGameFeaturePlugin` が、プロジェクトの `Plugins/` の下にあるが `Plugins/GameFeatures/` の外にあるコンテンツのみのプラグイン（エンジンが GameFeature と扱わない一般のプラグイン。古い版が `Plugins/` 直下に作ったものを含む）を削除するときに、加えて要る Capability。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。何を付与しても `NotAllowed` で断るもの: `Plugins/` の外のプラグイン、`Plugins` フォルダ自身、`Plugins/GameFeatures` フォルダ自身とその上のフォルダ。コードのモジュールを持つプラグインも拒否のままで、この Capability が開くプラグインには GameFeature かどうかの確認は行いません。⚠️ 削除はプラグインを一覧から外してフォルダを消しますが、エンジンのマウントポイントはエディタを再起動するまで残ります。また、有効なプラグインはプラグインマネージャーが一覧から外さないことがあり、そのときは `Warnings` に載ります |
 | `GameFeatureDeleteUnscanned` | `DeleteGameFeaturePlugin` が、削除の前のプラグインのフォルダの走査を、中のフォルダを一覧にできないために最後までできなかったときに、加えて要る Capability。このときコマンドは、中にあるかもしれないリンクや別のプラグインを見られないので、この Capability に加えて `GameFeatureDeleteLinks` と `GameFeatureDeleteNestedPlugin` も要求します。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。プラグイン自身のフォルダを調べられないときは、何を付与しても `NotAllowed` で断ります。⚠️ 一覧にできないフォルダのところで削除が途中で止まり、プラグインを一覧から外した後にファイルの一部がディスクに残ることがあります |
-| `GameplayCueMutation` 🧩 | GameplayCue タグの追加・削除、GameplayCueNotify アセットの作成、アクターへの Cue 実行（`GameplayAbilities` プラグイン必須） |
+| `GameplayCueMutation` 🧩 | GameplayCue タグの追加・削除、GameplayCueNotify アセットの作成、アクターへの Cue 実行（`GameplayAbilities` プラグイン必須）。`AddCueTag` と `RemoveCueTag`（`Toolset.` で始まる版も含む）は、タグのファイルがプロジェクト自身の `Config/` の外（プラグインのタグのファイルなど）にあるとき、`GameplayTagExternalSourceEdit` も必要。`RemoveCueTag` は Restricted タグの削除に `GameplayTagRestrictedEdit` も必要。`AddCueTag` は Restricted のタグ一覧には追加できない。権限が無いと `CapabilityNotAvailable`、設定で明示的に禁じていると `PolicyViolation` で断られる |
 | `EnhancedInputEdit` | Input Action / Input Mapping Context アセットの編集 — マッピング・Modifier・Trigger の追加・削除・変更 |
 | `EnhancedInputReferenceEdit` | Trigger または Modifier のプロパティが、あらゆる種類の参照（オブジェクト / クラス / ソフト / ウィーク / レイジー / インターフェース参照、デリゲート、フィールドパス）であるか、それを内包する値へ書き込む場合に `EnhancedInputEdit` に加えて必要。書き込み実行時にプロパティの型から決まるため、マッピング mutator 群の宣言する `RequiredCapabilities` には現れない — [Level / アクター / プロパティ編集](#level--アクター--プロパティ編集) の Note を参照。構造体・コンテナの書き込みにはさらに `PropertyStructuredEdit` が必要 |
 | `EnhancedInputCustomTypeEdit` | Trigger / Modifier のクラスが `/Script/EnhancedInput` モジュールの外に由来する場合に `EnhancedInputEdit` に加えて必要 — プロジェクトモジュール、プラグインモジュール、`UInputTrigger` / `UInputModifier` の Blueprint 派生クラスが該当する。そうしたクラスを名指しする `SetInputMappingTrigger` / `SetInputMappingModifier` / `SetInputActionTrigger` / `SetInputActionModifier` に加えて、そのインスタンスを保持する対象に対する `RemoveInputMapping` / `DeleteInputAction` / `DeleteMappingContext` もゲートする。コマンドではなくリクエストが名指しした（あるいは対象が保持していた）クラスから決まるため、どのハンドラの宣言する `RequiredCapabilities` にも現れない。このドメインに「危険な型」用の別 Capability は存在せず、`UInputTriggerChordBlocker`（Chorded Action が内部で生成する Trigger）はどの Capability を持っていても拒否される。`UInputTriggerChordAction` は他の Enhanced Input の Trigger と同じく受け付けられ、その `ChordAction`（Input Action への参照）の書き込みには `EnhancedInputReferenceEdit` が要る。[コマンドリファレンス — UAIP.Editor.EnhancedInput](commands.md#uaipeditorenhancedinput) を参照 |
@@ -1487,6 +1487,12 @@ AllowProjectNetDriverNetModeQuery=False
 ; 既定値はなく、AllowExternalTraceAnalysis だけでは何も開きません。
 ; ExternalTraceDirectory=D:/TraceDrop
 
+; ファイルのパスを受けるコマンドが、既定の場所のほかに使えるディレクトリ。
+; 1 行に絶対パスのディレクトリを 1 つ。「コマンドが読み・書き・実行できるディレクトリ」を参照。
+; +AdditionalReadDirectories=D:/Shared/Assets
+; +AdditionalWriteDirectories=D:/Shared/Exports
+; +AdditionalPythonScriptDirectories=D:/Shared/Scripts
+
 ; DefaultDenied の Capability を解除：
 ; +AllowedCapabilities=BlueprintEdit
 
@@ -1520,6 +1526,9 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowCheatCVarWrite` | `False` | `SetConsoleVariable` / `ResetConsoleVariable` による `ECVF_Cheat` フラグ付き CVar への書き込みを許可（`RuntimeCVarWrite` も別途必要） |
 | `AllowExternalTraceAnalysis` | `False` | UAIP 以外が採取した `.utrace` の `AnalyzeTrace` による読み取りを許可。**単体では何も許可しません** — `ExternalTraceDirectory` の設定も必須 |
 | `ExternalTraceDirectory` | 未設定 | UAIP 以外が採取した `.utrace` が置かれていなければならないルートディレクトリ。ini で設定（専用の CLI フラグなし。表の下の注を参照）で、意図的に既定値を持ちません |
+| `AdditionalReadDirectories` | 空 | パスでファイルを読むコマンド（MetaHuman の `.dna`、Groom の取り込み元、FBX の読み込み）が、既定の場所のほかに読めるディレクトリ。`+` 付きで 1 行に 1 つ。ini のみで、起動時に読まれる。[コマンドが読み・書き・実行できるディレクトリ](#コマンドが読み書き実行できるディレクトリ)を参照 |
+| `AdditionalWriteDirectories` | 空 | パスでファイルを書くコマンド（FBX の書き出し）が、既定の場所のほかに書けるディレクトリ。`AdditionalReadDirectories` とは別。ini のみで、起動時に読まれる |
+| `AdditionalPythonScriptDirectories` | 空 | `RunEditorPythonScript` の `ScriptPath` が、既定の場所のほかに実行できるディレクトリ。ほかの 2 つとは別。ini のみで、起動時に読まれる |
 | `AllowDisclosingTraceAttachment` | `False` | 採取した `.utrace` のチャネルが**ホスト側パス・画面内容・ネットワークアドレス**を記録しえた場合に、`StopTrace` がそのファイルを artifact として引き渡すことを許可。解析セクションはこれらをサニタイズ / マスク / メタデータ化して返しますが生ファイルは加工しないため、引き渡しは別の判断になります。**ログテキスト**の開示は本キーではなく `AllowLogDump` が担い、未分類チャネルは両方の設定に関わらず拒否されます。`RuntimeInsightsAttachTraceFile` Capability も別途必要。エディタではエンジンが log / screenshot チャネルを自分で有効化するため、通常は `AllowLogDump` との併用が必要です |
 | `AllowUserInteractionPrompt` | `False` | 保留中の対話（自力では完了せずエディタ内の人間へ処理を委ねるコマンド。例：`DrawPCGSpline`）の開始自体を許可する。無効時はリソースの予約やエディタへの変更が一切行われる前に `PolicyViolation` で拒否されます。対話型コマンド自身の DefaultDenied Capability（例：`PCGSplineDraw`）とは別の軸で、Capability が「何に触れてよいか」を表すのに対し、本フラグは「人間のビューポートと入力フォーカスを奪うこと自体を許可するか」を表します。本フラグとは独立に、人間へプロンプトを提示できるものが現在何も登録されていない場合も開始は拒否されます — [コマンドリファレンス](commands.md) の `UAIP.Editor.PCG` セクション参照 |
 | `AllowProjectNetDriverNetModeQuery` | `False` | 実行時コマンドが、プレイワールドの NetMode（と一時停止中かどうか）を通常の方法でエンジンに問い合わせることを許可する。この方法はネットドライバーの override できるサーバー判定に届きます。既定では、UAIP はエンジン自身の override できない状態から NetMode を求めるので、読み取り専用のコマンドの中でプロジェクトのネットドライバーのコードが実行されることはありません。プロジェクトのネットドライバーが「サーバーであること」の意味を変えていない限り、答えは同じです。そのようなドライバーのときだけオンにしてください。オンの間は、読み取り専用の実行時コマンドが、`ReadOnly` の下でもゲームループが止まっている間でもそのプロジェクトのコードを実行し、エディタまたはゲームは読み込み時に警告を 1 回出します。起動引数: `-uaip-policy-allow-project-net-driver-net-mode-query=True`。再起動後に効きます。`QueryCapabilities` の `OperationalConstraints` には出ません |
@@ -1528,7 +1537,39 @@ AllowProjectNetDriverNetModeQuery=False
 | `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
 | `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映） |
 
-**CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
+**CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory`・`AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
+
+### コマンドが読み・書き・実行できるディレクトリ
+
+ファイルやディレクトリのパスを受け取るコマンドは、許可されたディレクトリ内でのみ動作します。範囲外のパスは `NotAllowed` で拒否され、エラーメッセージには既定のディレクトリと、許可範囲を広げる設定があればその設定名が記載されます（指定したパス自体は含まれません）。
+
+| 操作種別 | 既定で許可されるディレクトリ | 追加許可の設定 |
+|---|---|---|
+| ファイルを読む: MetaHuman の `DnaFilePath`、Groom の `SourceFilePath`、`ImportFBXToRig` の `ImportFilePath` | プロジェクトのディレクトリ配下 | `AdditionalReadDirectories` |
+| ファイルを書く: `ExportFBXFromRig` の `ExportFilePath` | プロジェクトの `Saved` 配下 | `AdditionalWriteDirectories` |
+| スクリプトファイルを実行する: `RunEditorPythonScript` の `ScriptPath` | プロジェクトの `Content` 配下 | `AdditionalPythonScriptDirectories` |
+
+3 つの設定は互いに独立しています。読み取りを許可したディレクトリへ書き込むことはできず、その中の Python スクリプトも実行できません。用途ごとに必要な設定へ記載してください。
+
+**書き方**
+
+- `DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に、絶対パスのディレクトリを 1 行に 1 つ、`+` を付けて書きます。
+
+  ```ini
+  [UAIP.SafetyPolicy]
+  +AdditionalReadDirectories=D:/Shared/Assets
+  +AdditionalWriteDirectories=D:/Shared/Exports
+  +AdditionalPythonScriptDirectories=D:/Shared/Scripts
+  ```
+
+- 区切りは `/` を 1 つだけ使います。値の末尾に `\` を付けないでください。ini の読み込みが、`\` で終わる行を次の行と連結してしまいます。
+- **値の中に `//` を書かないでください。** ini の読み込みは `//` から行末までをコメントとして切り捨てるため、`D:/Data//Private` は `D:/Data` として解釈され、`D:/Data` 全体が許可されてしまいます。UAIP には切り詰められた値しか届かないため、警告も出ません。
+- 絶対パスのディレクトリとして不正な値は、起動時に警告をログへ出力して無視されます（他の行は有効のままです）。警告には設定名と何番目の値かが出力され、値自体は出力されません。無視されるのは、ドライブ直下（`D:/`）、ネットワークパス（`\\server\...`）、相対パス、`<ProjectDir>/...` のようなプレースホルダー形式、`\\?\` で始まるパス、空の値、および `..`・`NUL` などの予約デバイス名・ドライブの `D:` 以外のコロン・Windows がファイル名に使えない文字・不可視文字・末尾がドットまたは空白の要素を含む値です。
+- ディレクトリが起動時に存在する必要はありません。後から接続したドライブも再起動なしで使えます。ネットワークに割り当てたドライブ文字（`Z:/...`）も指定できます。
+
+**反映方法。** 設定は起動時に読み込まれます。変更後はエディタを再起動してください（`ReloadCapabilities` では反映されません）。`-uaip-policy-*` のフラグはなく、クライアントが送る値では変更できません。
+
+**リンク。** 書き込みと `ScriptPath` の実行では、リンク先の実際のパスも許可されたディレクトリ内にある必要があります。読み取りは指定されたパスのみで判定します。
 
 ### Toolset の失敗文
 

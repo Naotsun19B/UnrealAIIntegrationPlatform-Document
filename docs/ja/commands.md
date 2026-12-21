@@ -1253,7 +1253,7 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | `RunAutomationSpec` | UE Automation Spec を名前で実行し、テストごとのレポート（`RunAutomationTest` と同じ契約）を返す |
 | `GetAutomationTestStatus` | Automation Test マネージャの現在状態を返す（既定はインライン） |
 | `StopAutomationTests` | 実行中の Automation Test バッチのキャンセルを要求 |
-| `RunEditorPythonScript` 🧩 | インライン Python スクリプトまたは `.py` ファイルを実行（`PythonScriptPlugin` 必須） |
+| `RunEditorPythonScript` 🧩 | インライン Python スクリプト（`Script`。常に本文として扱い、ファイルのパスとしては読まない）または `.py` ファイル（`ScriptPath`。`Content` の下。相対パスは `Content` が起点。名前は小文字の `.py` で終わり、ほかに `.py` を含まない。`AdditionalPythonScriptDirectories` で場所を広げられる）を実行。`PythonScriptPlugin` 必須 |
 | `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行。`EditorExecution` と `EditorExecutionUtilityBlueprintExecute` が必要。後者は DefaultDenied で、付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照） |
 | `RunNamedEditorCommand` | `GUnrealEd->Exec` 経由で名前付き Editor コンソールコマンドを実行 |
 
@@ -2280,10 +2280,10 @@ GameFeature Plugin 管理。`GameFeatures` + `GameFeaturesEditor` プラグイ�
 | `CreateGameFeaturePlugin` 🧩 | プロジェクトの `Plugins/GameFeatures/` の下に新しい GameFeature Plugin を作り、Game Feature サブシステムに登録して `InitialState` まで進める。表の下の注記を参照 |
 | `DeleteGameFeaturePlugin` 🧩 | プロジェクトの `Plugins/GameFeatures/` にあるコンテンツのみの GameFeature Plugin を削除。`GameFeatureDelete` が必要。フォルダに別のプラグインやリンクがある、別のプラグインの中にある、またはリンク経由で届くときは、`GameFeatureDeleteNestedPlugin` / `GameFeatureDeleteLinks` も必要。`Plugins/` の下だが `Plugins/GameFeatures/` の外にあるプラグインは `GameFeatureDeleteOutsideGameFeatures`、中のフォルダを一覧にできなかったときは `GameFeatureDeleteUnscanned` も必要。`DisableSave` が有効なときは `PolicyViolation` で拒否。表の下の注記を参照 |
 
-> **`CreateGameFeaturePlugin`** には `GameFeatureCreate` と `PluginName`（英字で始まり、英数字と `_` を合わせて最大 64 文字）が必要です。省略可能な `OutputPath` の既定はプロジェクトの `Plugins/GameFeatures/` で、相対パスで指定するとプロジェクトルートが基準になります（`Plugins/GameFeatures/Combat` なら、`Plugins/GameFeatures/Combat/<PluginName>/` に作成）。省略可能な `InitialState`（`Installed` / `Registered` / `Loaded` / `Active`。既定は `Active`）は、作成後に進める状態で、再起動後に始まる状態でもあります。プラグインには同名の GameFeature データのアセットが作られ、作成したセッションのうちに（通常は数秒以内）GameFeature として登録されます。エディタを再起動しても同じように登録されます。`.uproject` は変更しません。
+> **`CreateGameFeaturePlugin`** には `GameFeatureCreate` と `PluginName`（英字で始まり、英数字と `_` を合わせて最大 64 文字）が必要です。省略可能な `OutputPath` の既定はプロジェクトの `Plugins/GameFeatures/` で、相対パスで指定するとプロジェクトルートが基準になります（`Plugins/GameFeatures/Combat` なら、`Plugins/GameFeatures/Combat/<PluginName>/` に作成）。パスは `Plugins/GameFeatures` かその下で、既にあるプラグインの中ではない場所に限ります。外のパスや、実際の場所が外になるパスは `NotAllowed` で断られます（広げる設定はありません）。省略可能な `InitialState`（`Installed` / `Registered` / `Loaded` / `Active`。既定は `Active`）は、作成後に進める状態で、再起動後に始まる状態でもあります。プラグインには同名の GameFeature データのアセットが作られ、作成したセッションのうちに（通常は数秒以内）GameFeature として登録されます。エディタを再起動しても同じように登録されます。`.uproject` は変更しません。
 >
 > - **成功**: `Data` に `PluginPath`（プロジェクトルートからの相対パス。実際の作成先）・`PluginUrl`・`State`・`Warnings` が入ります。プロジェクトに GameFeature データのアセット管理設定が無いときは、`Warnings` に、パッケージ版でこの GameFeature のデータが含まれない恐れがあることと、`DefaultGame.ini` に足す設定行が入ります。プロジェクトの設定をコマンドが書き換えることはありません。
-> - **`InvalidParams`**: `OutputPath` がプロジェクトの `Plugins/GameFeatures/` の外（`Plugins/` の直下やプロジェクトの外など）・既存プラグインの中・ジャンクション経由でプロジェクト外を指す場合、名前や `InitialState` が不正な場合。何も作りません。同名のフォルダやプラグインがあると `Conflict`、エディタが終了中・PIE 中・コマンドレット実行中は `NotAllowed`、安全ポリシーがディスク書き込みを無効にしていると `PolicyViolation` です。
+> - **`InvalidParams`**: `OutputPath` の書式不正、名前や `InitialState` が不正な場合。何も作りません。**`NotAllowed`**: `OutputPath` がプロジェクトの `Plugins/GameFeatures/` の外（`Plugins/` 直下やプロジェクト外など）・既存プラグインの中・リンク経由で範囲外を指す場合、またはエディタが終了中・PIE 中・コマンドレット実行中の場合。**`Conflict`**: 同名のフォルダやプラグインが既に存在する場合。**`PolicyViolation`**: 安全ポリシーでディスク書き込みが無効になっている場合。
 > - **`ExecutionFailed`**: 途中の手順（プラグイン作成・データアセットの作成や保存・登録）が失敗した、登録が 30 秒以内に終わらなかった、エディタの終了が始まった、または作成後にもう一度場所を確かめたらプロジェクトの外だった場合。作ったものは消さずに残し、`Data` にどこまで進んだか（`CreatedOnDisk` / `Mounted` / `DataAssetCreated` / `DataAssetSaved` / `Registered`）・到達した `State`・`PluginPath` を載せます。同じ内容を JSON の成果物にも残し、`.uplugin` があればその写しも付けます。後始末には `DeleteGameFeaturePlugin` を使ってください。ただし場所の確認で外れた場合は例外で、プラグインはエディタから外されますがファイルは残り、`DeleteGameFeaturePlugin` も拒否するので、手で確認して削除してください。
 >
 > **`DeleteGameFeaturePlugin`** は `PluginName` を取ります。GameFeature の登録を解除し（作成の途中で失敗して一度も登録されなかったものは、この手順を飛ばします）、アセットの読み込みを解除し、削除してよい対象かをもう一度確かめてから、プラグインを（中にあるプラグインから先に）プラグイン一覧から外し、フォルダを削除します。次の場合は拒否し、何も消しません。
@@ -2789,7 +2789,7 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | `GetFaceLandmarks` | 顔のランドマーク位置を JSON artifact として取得。配列内の位置が `TranslateFaceLandmarks` の指定するインデックスになる |
 | `TranslateFaceLandmarks` | 指定したランドマークを対応する差分だけ移動（1 件でも不正なら何も適用しない） |
 | `CommitFaceState` | 蓄積された造形編集をアセットへコミット（造形系コマンドは単体ではコミットしない） |
-| `ImportFaceFromDna` | プロジェクトディレクトリ内の `.dna` ファイルから顔を差し替え（`MetaHumanFileImport` 必須） |
+| `ImportFaceFromDna` | プロジェクトディレクトリの下の `.dna` ファイルから顔を差し替え（相対パスはプロジェクトのルートが起点。`AdditionalReadDirectories` で場所を広げられる。`MetaHumanFileImport` 必須） |
 | `ImportFaceFromTemplate` | MetaHuman ヘッドと同一トポロジのテンプレートヘッドメッシュに顔をフィット |
 | `ImportFaceFromIdentity` | MetaHuman Identity アセットのコンフォーム済みメッシュに顔をフィット（Identity はコンフォーム済みである必要あり） |
 | `CompareFaceState` | 2 キャラクターの全対応頂点・頂点法線が `Tolerance` 以内かを判定（真偽値のみ、頂点単位の内訳は返さない） |
@@ -2806,7 +2806,7 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | `CommitPosedStateAsAPose` ⬆️ | コンフォーム済みボディを MetaHuman A ポーズで評価し、そこから顔ステートを再構築（通常どおりポーズ・アニメーションできる状態にする） |
 | `FitStateToTargetVertices` | 反復ソルブを使わず、MetaHuman ヘッドのトポロジ・頂点順の目標頂点へ 1 パスでヘッドをフィット |
 | `FitFaceFromBodyWithEyesTeethTemplate` ⬆️ | 現在の体型からヘッドを再構築し、眼と歯をテンプレートメッシュで置き換え |
-| `FitFaceFromBodyWithEyesTeethDna` ⬆️ | 同上（眼と歯は顔 DNA ファイルから取得）。ヘッド形状は体型由来のため顔のインポート手段ではない（`MetaHumanFileImport` 必須） |
+| `FitFaceFromBodyWithEyesTeethDna` ⬆️ | 同上（眼と歯は顔 DNA ファイルから取得）。ヘッド形状は体型由来のため顔のインポート手段ではない。`.dna` の場所は `ImportFaceFromDna` と同じ判定で、既定はプロジェクトの下、`AdditionalReadDirectories` で広げられる（`MetaHumanFileImport` 必須） |
 | `GetAsyncConformState` ⬆️ | コンフォーム / アライン / リファインの実行中かを取得。エンジンが完了イベントを提供しないため `bIsRunning` が false になるまでポーリングする |
 
 #### ビルドパイプライン（6）
@@ -4086,7 +4086,7 @@ UE 5.8 の Control Rig アセットには 2 つの形式があります。ここ
 | Sequencer 問い合わせ | 4 | `GetSequencerControlRigs`・`GetSequencerControlsInfo`・`Get`/`SetControlRigTransformInSequencer` |
 | アニメーションモード設定 | 12 | `AnimModeGizmoScale`（`Scale` は旧ギズモの大きさに足すオフセットで、倍率ではない。範囲 -10〜150、既定 0。0 と負の値は受け付け、150 超・数値でない値・無限大は拒否される。ブリッジは動作中のエディタだけを変えて何も保存せず、UE 5.8 の既定ギズモは読まない。保存したいときは[ギズモの大きさ](#ギズモの大きさ2)のネイティブ 2 本を、既定ギズモには [`UAIP.Editor.Level.SetTransformGizmoSize`](#uaipeditorlevel) を使う）・`AnimModeHierarchy`・`AnimModeNulls`・`AnimModeHideManips`・`AnimModeOnlyRigSel`・`AnimModeLocalSpaces` の `Get`/`Set` |
 
-> ⚠️ **Control Rig のブリッジコマンド 5 本が書き込みの扱いになりました。** `SelectControl`・`ClearControlSelection`・`FrameControlSelection`・`SelectMirroredControls` はエディタの表示を変えるので、`SequencerPlaybackControl` が必要になりました。`ExportFBXFromRig` はファイルを書くので `SequencerFBXExport`（DefaultDenied。許可することは、指定した任意のパスへの書き込みを許可することと同じ）が必要です。以前は `EditorInspect` だけで動きました。5 本とも、安全ポリシーが `ReadOnly` のときは断り、`Experimental` です。選択の 4 本は PIE や Simulate の間も動きますが、`ExportFBXFromRig` はそのときも断ります。[Safety & Capabilities](safety.md) を参照。
+> ⚠️ **Control Rig のブリッジコマンド 5 本が書き込みの扱いになりました。** `SelectControl`・`ClearControlSelection`・`FrameControlSelection`・`SelectMirroredControls` はエディタの表示を変えるので、`SequencerPlaybackControl` が必要になりました。`ExportFBXFromRig` はファイルを書くので `SequencerFBXExport`（DefaultDenied）が必要です。書き出すファイルは `.fbx` で終わり、プロジェクトの `Saved` の下に置きます（相対パスは `Saved` が起点）。`AdditionalWriteDirectories` で場所を広げられます。`ImportFBXToRig` はプロジェクトの下の `.fbx` を読み、`AdditionalReadDirectories` で広げられます。範囲の外は `NotAllowed` で断られます。以前は `EditorInspect` だけで動きました。5 本とも、安全ポリシーが `ReadOnly` のときは断り、`Experimental` です。選択の 4 本は PIE や Simulate の間も動きますが、`ExportFBXFromRig` はそのときも断ります。[Safety & Capabilities](safety.md) を参照。
 
 ---
 
@@ -4226,8 +4226,8 @@ Enhanced Input アセット編集 — Input Action と Input Mapping Context。�
 
 | コマンド | 説明 |
 |---|---|
-| `AddCueTag` | `GameplayCue.*` タグをプロジェクトタグテーブルに追加 |
-| `RemoveCueTag` | `GameplayCue.*` タグを削除 |
+| `AddCueTag` | `GameplayCue.*` タグをプロジェクトタグテーブルに追加。`SourceName` は単一のファイル名（`.ini` は省略可。`../` などのパスは `InvalidParams`）。応答の `SourceName` は実際に書き込まれたソース名。ソースがプロジェクトの `Config/` の外にある場合は `GameplayTagExternalSourceEdit` も必要。既存のタグは `Conflict`。Restricted・C++・データテーブル由来のソースには追加不可（`InvalidParams`。通常の子タグを許可しない Restricted な親の配下は `NotAllowed`）。`Toolset.` 版も同様 |
+| `RemoveCueTag` | `SourceName` で指定したソースから `GameplayCue.*` タグを削除。そのソースに存在しない場合は `NotFound`。ほかの ini にも存在する場合は、該当ソース名を示して `NotAllowed` で拒否し、何も変更しない。プロジェクトの `Config/` 外のソースには `GameplayTagExternalSourceEdit`、Restricted タグには `GameplayTagRestrictedEdit` も必要。GameplayAbilities が無効な場合は `AbilityUnavailable`。C++ やデータテーブルにも登録されているタグは、応答の `TagStillRegistered` が `true` になる。`Toolset.` 版はソースを指定せず、タグを持つすべての ini から削除する（各ファイルに応じた権限が必要） |
 | `ListCues` | 全 GameplayCue タグを列挙 |
 | `GetCueInfo` | GameplayCue タグの詳細と登録済み Cue Notify アセットを取得 |
 | `FindCueNotifyAssets` | タグを扱う Cue Notify アセットを検索 |
@@ -4260,7 +4260,7 @@ Sandbox セッションのライフサイクル管理。`FileSandbox` プラグ�
 |---|---|
 | `GetSandboxStatus` 🧩 | 現在の Sandbox 状態を照会 — `Active`・`IsStale`・`SessionId`・`OwnerUAIPSessionId` を返す |
 | `GetSandboxChanges` 🧩 | アクティブな Sandbox 内の保留中変更一覧を取得 — `FilePath`・`ChangeKind`（Added / Edited / Removed）・`SizeBytes`・`TotalCount` |
-| `BeginSandboxSession` 🧩 | 新しい FileSandbox セッションを開始。以降のアセット書き込みは Sandbox にリダイレクトされる |
+| `BeginSandboxSession` 🧩 | 新しい FileSandbox セッションを開始。以降のアセット書き込みは Sandbox にリダイレクトされる。`SandboxName` は英数字・`_`・`-` だけ。`NUL` などの予約名は `InvalidParams`。リンクで Sandbox のフォルダが許可された場所の外になるときは、セッションを閉じて `NotAllowed` を返し、サンドボックスが作ったものだけを消す（作成の前からあったフォルダ、ほかのファイル、リンクとその先は消さない。消し残しがあるときは応答の文が示す）。閉じられなかったときは何も消さず、動いたまま残り、`EndSandboxSession` で終える。UE 5.8 以降のみ |
 | `EndSandboxSession` 🧩 | アクティブな Sandbox セッションを終了。未コミットの変更は自動的に Revert される |
 | `CommitSandboxChanges` 🧩 | 選択した（または全ての）Sandbox 変更をディスクにフラッシュ。`CommittedFiles`・`SkippedFiles`・`CommittedCount` を返す |
 | `RevertSandboxChanges` 🧩 | 保留中の Sandbox 変更を全て破棄（コミットしない） |
@@ -4726,7 +4726,7 @@ Subsonic オーディオイベントシステム向け `USubsonicEventCollection
 
 | コマンド | Capability | 説明 |
 |---|---|---|
-| `ReimportGroom` | `GroomCurveEdit` | Groom のヘア記述を、元ファイル（省略時はアセット自身の既存の取り込みファイル）から新たに翻訳した内容で置き換え、派生データをその場で再ビルドする。元ファイルの翻訳自体が失敗した場合、アセットは変更されない。翻訳は成功したが後続の取り込み/再ビルドが失敗した場合、アセットの以前の内容が保たれる保証はない。対象が Dataflow アセットを参照している場合は `bAllowOverwrite` を指定して再取り込みする |
+| `ReimportGroom` | `GroomCurveEdit` | Groom のヘア記述を、元ファイル（省略時はアセット自身の既存の取り込みファイル）から新たに翻訳した内容で置き換え、派生データをその場で再ビルドする。元ファイルの翻訳自体が失敗した場合、アセットは変更されない。翻訳は成功したが後続の取り込み/再ビルドが失敗した場合、アセットの以前の内容が保たれる保証はない。対象が Dataflow アセットを参照している場合は `bAllowOverwrite` を指定して再取り込みする。元ファイル（`SourceFilePath` を省いたときは記録された取り込み元）はプロジェクトの下に置く（相対パスはプロジェクトのルートが起点）。`AdditionalReadDirectories` で広げられる。記録された取り込み元がネットワークのパス（`\\server\...`）のときは `InvalidParams` |
 | `BakeGroomRBFDeformation` | `GroomAssetCreate` | バインディングの RBF 変形を、そのバインディングの元 Groom から複製した（カード/メッシュのジオメトリを含む）新規の `UGroomAsset` へ焼き込む。元の Groom とバインディングは一切変更しない。バインディングが元/対象両方の SkeletalMesh を持ち、かつ全グループのデシメーションが無効（`VertexDecimation=1`、`CurveDecimation=1`）であることを要求し、満たさない場合は事前に拒否する。**検証可能な前提条件をすべて満たしていても、エンジン自身の RBF ルートデータ生成が予測不能な形で失敗し、エディタプロセスがクラッシュすることがある** — このコマンドが `GroomAssetCreate`（既定無効）の背後にあるのは、まさにこの残存リスクのためである |
 
 ---
@@ -5524,8 +5524,8 @@ Mass シミュレーションの元になるデータの読み取りと組み立
 
 | コマンド | 説明 |
 |---|---|
-| 🆓 `GetConfigValue` | セクション名とキー名を指定して ini キーの文字列値を読み取る。Capability 不要。シークレットのキーは `***` と `IsMasked: true` で返る。セクションが設定クラス（`/Script/<モジュール>.<クラス>`）ならそのクラスのプロパティで、そうでなければキー名で判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
-| `SetConfigValue` | raw ini キーを書き込みまたは削除。`ConfigSettingsEdit` 必要。パッケージ版ビルドでは実行不可。キー・値フィールドへの ini インジェクション文字（`[`・`]`）は拒否 応答の `OldValue` は、シークレットのキーなら `GetConfigValue` と同じ判定で `***` と `IsMasked: true` になり、`IncludeSecretValues` で平文を返せる — [シークレット値の読み取り](#reading-secret-values)を参照。隠れるのはこの `OldValue` だけで、書き込む値は監査ログでは伏せられない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| 🆓 `GetConfigValue` | セクション名とキー名を指定して ini キーの文字列値を読み取る。`IniFile` は 64 文字までの 1 つの名前（`../x` のようなパスは `InvalidParams`）。Capability 不要。シークレットのキーは `***` と `IsMasked: true` で返る。セクションが設定クラス（`/Script/<モジュール>.<クラス>`）ならそのクラスのプロパティで、そうでなければキー名で判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
+| `SetConfigValue` | raw ini キーを書き込みまたは削除。`IniFile` は `GameUserSettings` だけ。ファイルの実際の場所が許可された場所の外なら `NotAllowed`。`ConfigSettingsEdit` 必要。パッケージ版ビルドでは実行不可。キー・値フィールドへの ini インジェクション文字（`[`・`]`）は拒否 応答の `OldValue` は、シークレットのキーなら `GetConfigValue` と同じ判定で `***` と `IsMasked: true` になり、`IncludeSecretValues` で平文を返せる — [シークレット値の読み取り](#reading-secret-values)を参照。隠れるのはこの `OldValue` だけで、書き込む値は監査ログでは伏せられない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 
 ---
 
@@ -5574,7 +5574,7 @@ Unreal Insights のトレース採取を制御するコマンド群。トレー�
 
 | コマンド | 説明 |
 |---|---|
-| `AnalyzeTrace` | トレースファイルの解析を開始し `AnalysisId` を返します。**開始した解析はこの呼び出しの `SessionId` に紐づき**、以後の照会・取得も同じ `SessionId` からのみ行えます。`FileName` は `ListTraceFiles` が報告した名前（パスではない）である必要があります。UAIP 以外が採取したトレースは `ExternalTracePath` を渡して解析しますが、これには外部解析のポリシー設定が必要です。省略可のパラメータは `Sections`・`StartTimeSeconds` / `EndTimeSeconds`・`TopN`（既定 32）・`MaxSeries`（既定 256）・`MaxSamplesPerSeries`（既定 1024）・`NameFilter`・`HitchThresholdMs`（既定 33.3）。512 MB を超えるトレースは拒否します。要求された各セクションは完了した順に個別の JSON artifact として書き出されるため、本コマンドは read-only ではありません。チャネルが記録されていないセクションや SafetyPolicy が秘匿するセクションは、実行を失敗させるのではなく理由付きで unavailable として報告されます |
+| `AnalyzeTrace` | トレースファイルの解析を開始し `AnalysisId` を返します。**開始した解析はこの呼び出しの `SessionId` に紐づき**、以後の照会・取得も同じ `SessionId` からのみ行えます。`FileName` は `ListTraceFiles` が報告した名前（パスではない）である必要があります。UAIP 以外が採取したトレースは `ExternalTracePath` を渡して解析しますが、これには外部解析のポリシー設定が必要です。書き方が正しくない・拡張子が `.utrace` でない・大きすぎるパスは `InvalidParams`、`ExternalTraceDirectory` の外は `NotAllowed` になります。省略可のパラメータは `Sections`・`StartTimeSeconds` / `EndTimeSeconds`・`TopN`（既定 32）・`MaxSeries`（既定 256）・`MaxSamplesPerSeries`（既定 1024）・`NameFilter`・`HitchThresholdMs`（既定 33.3）。512 MB を超えるトレースは拒否します。要求された各セクションは完了した順に個別の JSON artifact として書き出されるため、本コマンドは read-only ではありません。チャネルが記録されていないセクションや SafetyPolicy が秘匿するセクションは、実行を失敗させるのではなく理由付きで unavailable として報告されます |
 | `GetTraceAnalysisStatus` | 解析の進行状況を報告します — `Running`（パース中）・`Extracting`（セクション抽出中）・`Completed`・`Failed` と経過時間、`CompletedSections`・`AvailableSections`・`UnavailableSections`（それぞれ理由付き）。`FailureReason` は固定の値集合から選ばれ、`State` が `Failed` のときのみ意味を持ちます。解析エンジン自身が報告したメッセージは絶対パスを含みうるため返さず、出力ログにのみ記録します。**開始時と同じ `SessionId` が必須** — 未知・保持時間切れ・他セッションの `AnalysisId` はいずれも区別されず `NotFound` になります。read-only |
 | `GetTraceAnalysisResult` | 完了した解析が生成した artifact をセクションごとに返します（セクションごとの `TotalCount` / `ReturnedCount`、いずれかが上限に達した場合の `Truncated` を含む）。読めるのは `State` が `Completed` の解析のみで、**開始時と同じ `SessionId` からのみ**読めます（それ以外のセッションからは未知の識別子と同じく `NotFound`）。本コマンドは参照を返すだけで何も読まないため、必要なセクションだけを取得できます。元の `AnalyzeTrace` が要求しなかったセクションは、ここで解析し直すのではなく拒否されます。結果を読むたびに保持時間が延長されます（1 回の読み取りにつき 15 分、絶対上限 1 時間） |
 
