@@ -118,6 +118,28 @@ If omitted, the bridge supplies an ordinary name, `MCP-<hex>`. MCP issues an ano
 
 **Since UAIP 1.2.0**, `TimeoutSeconds` is accepted here too — same field, same rules as §2.1 (1–1800, default 120, top level rather than inside `Params`, refused before the command runs when it is out of range or the wrong type). The refusal is a JSON-RPC invalid-params error rather than HTTP 400. The bridge extends its own wait, and the window during which it suppresses health polling, to match — see [MCP Bridge → Long-running commands](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/usage.md#long-running-commands-and-the-120-s-async-timeout).
 
+### 2.5 Checks on the request text (every transport)
+
+Before inspecting any field, every entry point (HTTP, WebSocket, CLI, MCP, and the scenario endpoints) validates the raw request text the same way. The first violation found is reported.
+
+| Check | Rule | Refused with |
+|---|---|---|
+| Encoding | The text must be valid UTF-8 (a leading BOM is ignored). Overlong encodings, surrogates, code points above U+10FFFF, and truncated byte sequences are refused rather than replaced | `InvalidParams` (MCP: JSON-RPC `-32602`) |
+| Nesting | At most 64 levels of objects and arrays, counting the outermost one as level 1. Brackets inside strings are not counted | `InvalidParams` (MCP: `-32602`) |
+| `\u0000` | Strings containing the `\u0000` escape are refused. Commands cannot accept NUL characters over the wire | `InvalidParams` (MCP: `-32602`) |
+| Empty or not JSON | Empty text or input that does not parse as a JSON object. A raw NUL byte in the text falls under this rule rather than `\u0000` | `InvalidParams` (MCP: `-32700`, `Parse error`) |
+
+- A CLI request file in UTF-16 (with a BOM) is accepted and read as text; files in other encodings such as ANSI or CP932 are refused.
+- The nesting limit of 64 is counted over the entire request text, so when an outer object wraps `Params` (an MCP call, a WebSocket frame, or a scenario step), `Params` itself has that many fewer levels available. In a scenario, the limit also applies to a step's `Params` after `${...}` expansion. A step's `Params` written directly with deep nesting still hits the existing 32-level template resolution limit first (about 16 levels of objects); any preceding steps will already have run by then.
+- A step's `Params` must be an object. `null`, an array, or any other value is refused with `InvalidParams`, as is a step `CommandName` that is not a valid command name.
+- `SessionId` must be a string matching the format in §2.1. `null`, an object, or an array is refused, including the `SessionId` of a WebSocket `ScenarioRequest`. The HTTP and CLI scenario endpoints do not read `SessionId` from the body.
+
+**`RequestId` (WebSocket).** A JSON string of at most 128 characters without invisible characters (control characters, zero-width characters, and the like). It does not have to be a UUID, so `"req-001"` is accepted. After authentication, a frame whose text cannot be read (see the table above) or whose `RequestId` is itself refused receives a `CommandResponse` with an **empty** `RequestId` and `InvalidParams`, and the connection stays open. Once `RequestId` has passed, a later refusal (for `Command`, `SessionId`, or `Params`, for example) echoes that `RequestId` back as usual. Before authentication, an unreadable frame receives no response and the connection is closed. A refused request arriving while another command is running now returns `InvalidParams` instead of `TooManyRequests`.
+
+**`id` (MCP).** The JSON-RPC `id` must be a string of at most 128 characters without invisible characters, or an integer within ±(2^53−1). Any other `id` (a fraction, a larger number, an object, or `true`) is refused with `-32602` and `id: null`; the MCP bridge refuses it with `-32600` and `id: null` before it reaches the editor. The `id` in a response is always normalized (integers have no decimal point, so `1.0` is returned as `1`).
+
+**`arguments` (MCP).** `arguments` in `tools/call` must be an object; a missing or `null` value is treated as empty. A string, number, array, or boolean is refused with `-32602`. A request body exceeding the single-command size limit is refused with HTTP 413 regardless of its contents (`uaip_run_scenario` has its own, larger limit).
+
 ---
 
 ## 3. Response format

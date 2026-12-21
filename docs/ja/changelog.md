@@ -87,6 +87,16 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **匿名セッションにおいて、Validation コマンドが宣言する安全フラグで拒否される呼び出しは、`NotAllowed` ではなく `PolicyViolation` を返すようになりました。** 対象は `ValidateAssets` と `StartValidationJob`（`ReadOnly`）、`ApplyValidationFix`（`DisableSave`）で、そのフラグが呼び出しを禁止しているときだけです。フラグが禁止していないときの匿名セッションは従来どおり `NotAllowed` で拒否されます。**対処:** `PolicyViolation` を拒否として扱い、メッセージが示す安全フラグを変更してください。フラグを変更しても匿名セッションの `NotAllowed` 自体は解除されないため、名前のあるセッションを使ってください。
 - `DescribeCommand` が `RequiredSafetyFlags`、`ConditionalSafetyFlags`、`ConditionalCapabilities`、`HasVariableRequirements` を返すようになり、拡張の作者は `GetRequiredSafetyFlags()` と `GetRequirementsResolver()` で安全フラグや引数に応じて変わる要件を宣言できます（[コマンドリファレンス](commands.md#引数しだいで変わる要件)、[アーキテクチャ](architecture.md#9-拡張ポイント)）。
 - ⚠️ **コマンドの期限切れ**は HTTP 504、直結 MCP は HTTP 200 のツール結果（`isError: true`）、WebSocket は `CommandResponse` で返します。再送前に `Result.WorkAfterTimeout` を確認してください。未実行を確認できるのは `Timeout` と `NotStarted` の組み合わせだけです。
+- ⚠️ **どの入口も同じ方法でリクエストテキストを検証するようになり、従来通っていた不正な入力を拒否します**（HTTP・WebSocket・CLI・MCP・シナリオのエンドポイント。[リクエスト形式 → リクエストテキストの検査](api.md#25-リクエストテキストの検査全-transport-共通)）。不正な UTF-8（ANSI や CP932 のリクエストファイルなど）、64 段を超える入れ子、`\u0000` を含む文字列、オブジェクトでない MCP の `arguments`、`Params` がオブジェクトでないシナリオステップ、MCP や WebSocket のシナリオ要求で `null`・オブジェクト・配列になっている `SessionId` は、`InvalidParams`（MCP は `-32602`）で拒否します。従来は一部が変換・無視されたり、受付後に失敗したりしていました。**対処:** UTF-8 で送信し、`Params` と `arguments` はオブジェクトにしてください。閉じていない括弧と `\u0000` が両方含まれる本文は `-32700` ではなく `-32602` を返します。`${...}` 展開後のシナリオの `Params` にも同じ 64 段上限が適用されます。64 段はリクエスト全体で数えるため、`Params` を包む外側のオブジェクトや配列の分だけ `Params` に使える段数が減ります。ステップの `Params` に直接書いた深い入れ子は、従来どおり既存のテンプレート解決の上限 32 段に先に達します。
+- ⚠️ **WebSocket の `RequestId` と MCP の `id` に制限を設けました。** `RequestId` は 128 文字以下で不可視文字を含まない文字列である必要があります（UUID である必要はなく、`"req-001"` も受け付けます）。MCP の `id` はそのような文字列か ±(2^53−1) 以内の整数に限られ、それ以外の `id` は `-32602`（MCP ブリッジでは `-32600`）と `id: null` で拒否されます。応答の `id` は常に正規化されるため、`1.0` は `1` として返ります。**対処:** 短い表示可能な文字列か整数を使ってください。
+- ⚠️ **拒否された WebSocket フレームへの応答が変わりました。** 認証後にテキストを解釈できないフレーム（不正な JSON など）や `RequestId` 自体を拒否したフレームには、`RequestId` が空で `InvalidParams` の `CommandResponse` を返し、接続は閉じません。`RequestId` が通った後の拒否では、その `RequestId` をそのまま応答に含めて返します。認証前に解釈できなかったフレームには何も返さず、接続を閉じます。別のコマンドの実行中に届いた不正なリクエストは、`TooManyRequests` ではなく `InvalidParams` を返します。単発コマンドの本文が上限を超える場合は、`method` が無くても HTTP 413 で拒否します。
+- 拒否されたシナリオは、拒否した値を含めずにエディタのログへ Warning を 1 行出力します。入口で拒否されたリクエストに対して MCP の匿名セッションを作成しなくなりました。
+
+**開発者向け**（UAIP を拡張する C++ プラグイン）:
+
+- ⚠️ `UAIPCore`: `FCommandRequestJsonParser` を削除しました。リクエストテキストは新しい `FValidatedJsonReader`（`ReadBytes`・`ReadText`・`DescribeFailure`）で読み取ります。戻り値は `FValidatedJsonObject` または `EJsonReadFailure` です。リクエストは `FCommandRequestBuilder::Build` で構築します。
+- ⚠️ `UAIPScenario`: `FScenarioJsonConverter::ParseAndValidate(const TSharedPtr<FJsonObject>&, const FString& SessionId)` を `ParseAndValidate(const FValidatedJsonObject&)` に置き換えました。シナリオは本文から `SessionId` を取りません。
+- `UAIPCore`: 新しい `FUtf8Validator`・`FJsonTextScanner`・`FJsonDepthChecker::ExceedsTreeDepth`・`FEchoedValuePolicy`・`FCommandRequestFieldValidator`（`ValidateCommandName`・`ReadSessionId`）・`FCommandRequestFieldNames`、`FStringCharPredicates` の新しい `IsInvisibleCharacter` と `ContainsInvisibleCharacter`、定数 `Constraints::MaxJsonDepth`（64）と `Constraints::MaxEchoedValueLength`（128）。
 
 ### UAIP Plugin 1.3.1 — 2026-12-17
 
