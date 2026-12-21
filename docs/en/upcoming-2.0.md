@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-20 (see "Update history" at the end)
+> Last updated: 2026-12-21 (see "Update history" at the end)
 
 ## About this page
 
@@ -26,6 +26,7 @@ Everything here already works in 1.3.0.
 - When a refusal for an open modal dialog comes back, read `RejectReason: ModalActive`. Do not rely on `ErrorCode`, which changes.
 - Read `IsMasked` and `MaskedFields` in the responses that already return them. Read `Result.Reason` in the responses that already return it. Responses that do not return them yet gain them in 2.0.0.
 - Pass `SessionId` to `GET /uaip/artifacts/:id`, and read `ActiveAssetPath` instead of `ActiveTabId` in the artifact of `OpenAsset` and `NormalizeEditorLayout`. To try the 2.0.0 behavior, start the editor with `-uaip-require-artifact-session-id` and `-uaip-active-tab-id-as-layout-id`. Both switches are removed in 2.0.0.
+- For HTTP commands whose results you need later, supply an ordinary `SessionId` such as `build-review` from the start.
 
 ## Toolset entry point
 
@@ -344,6 +345,11 @@ Everything here already works in 1.3.0.
 - **Now:** A name that matches several targets is used anyway: `FocusOnActors` and `SelectActors` act on all of them, and for Niagara, Sequencer Control Rig and `TabId`, the first match is used, even for a write. For example, the labels of `SelectMenuItem` and `FocusEditorTab` use the first match.
 - **2.0.0:** The call returns `InvalidParams`, with the candidates.
 - **Migrate:** Give a name or an id that matches one target.
+
+### ⚠️ Breaking: anonymous `SessionId` values work only while the session is live in the issuing process
+- **Now:** You can create a session by supplying a new `SessionId` on an HTTP command. This can also work with a name that looks like an anonymous ID.
+- **2.0.0:** UAIP reserves `anonymous-` and issues IDs starting with `HTTP-Anonymous-`, `MCP-Anonymous-`, `CLI-Anonymous-` or `WS-Anonymous-`. Prefix checks ignore case. You can reuse only an exact match for an ID issued by the same process before the session starts ending. Unissued IDs, IDs of ended sessions and IDs from before a restart return `InvalidParams` (`-32602` at MCP intake). If the session expires while an accepted MCP command is queued, the response has `result.isError=true` and `InvalidParams` in `content`.
+- **Migrate:** To start fresh, omit the ID or use an ordinary name such as `build-review` on an HTTP command or through MCP. Copy the ID from the response exactly when querying a pending result. On WebSocket, omit the ID or use your connection's `Welcome` ID. Reconnect if it expires. Disconnecting alone leaves the session alive. A CLI stream keeps the ID of the first line that passes format and session checks. Omit the ID if only the one supplied on a later line expires. Restart the stream if the original ID expires.
 
 ## Secret values
 
@@ -801,3 +807,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
+- 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
