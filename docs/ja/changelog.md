@@ -98,6 +98,18 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **`RemoveCueTag` は指定したソースからのみタグを削除するようになりました。** 従来はタグを持つすべてのファイルから削除され、指定したソースに存在しなくても別ソースから削除して成功することがありました。今後は、指定したソースに存在しない場合（名前がリダイレクトのみの場合も含む）は `NotFound`、ほかの ini にも存在する場合は `NotAllowed` を返します（何も変更せず、応答にほかのソース名が載ります）。C++ やデータテーブルにも登録されているタグはファイルからのみ削除され、応答の `TagStillRegistered` が `true` になります。GameplayAbilities プラグインが無効な場合は `AbilityUnavailable` を返します。`Toolset.` 版は従来どおりタグを持つすべてのファイルから削除します。
 - ⚠️ **`AddCueTag` は書き込み前に拒否する不正ケースが増えました。** 既存のタグは `Conflict`（従来は `ExecutionFailed` または成功）、書式が不正なタグおよび Restricted・C++・データテーブル由来のソースは `InvalidParams`、通常の子タグを許可しない Restricted な親タグの配下は `NotAllowed` を返します。`SourceName` は `.ini` を省略できます。応答の `SourceName` は実際に書き込まれたソース名なので、削除時はこの名前を `RemoveCueTag` に渡してください。
 - ini 設定 `AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` を追加しました（[Safety & Capabilities](safety.md#safetypolicy-設定一覧)）。絶対パスのディレクトリとして不正な値は起動時に警告をログへ出力して無視され（値自体は出力されません）、ほかの行は有効のまま残ります。
+- ⚠️ **シーケンスの中の部品をプロパティのコマンドで書くには、Sequencer の Capability が必要になりました。** 対象は `SetSectionProperty`、共有のプロパティ経路を通って書くコマンド（`SetAssetProperty`・`SetBlueprintDefault` など）、そうしたオブジェクトを参照や instanced subobject プロパティに入れる書き込みです。Capability を付与するまで、これらの呼び出しは `CapabilityNotAvailable` で断られます。**対処:** 文に出る名前を `AllowedCapabilities` に追加します。必要な Capability は [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) にあります。
+  - `SetSectionProperty` は、`SequencerPropertyEdit` に加えて `SequencerStructureEdit` が必要です。
+  - セクションは `SequencerPropertyEdit` と `SequencerStructureEdit`、トラック・フォルダー・レイヤー・MovieScene とその時計・条件・イージング関数・Decoration は `SequencerStructureEdit`、タイムワープや再生速度のカーブ・チャンネルの上書きとその入れ物は `SequencerStructureEdit` と `SequencerKeyframeEdit`、キーの代理は `SequencerKeyframeEdit`、カスタムバインディングは `SequencerBindingEdit` が必要です。
+  - 信頼するモジュールの外のクラスには `SequencerCustomTypeEdit` も必要です。一覧に無いエンジンのプラグイン（Niagara・Control Rig・Live Link など）と、エンジンのキーの代理も含みます。
+  - 必要な Capability はクラスで決まるので、テンプレートシーケンスや ActorSequence コンポーネントなど、レベルシーケンス以外の中でも同じです。
+  - 関数を選ぶ設定（`DirectorBlueprintConditionData`、Director Blueprint のバインディングの `DynamicBinding`、イベントのリピーターのセクションの `Event`）には、既定で拒否される新しい Capability `SequencerFunctionBindingEdit` も必要です。
+- ⚠️ **一部のシーケンスへの書き込みは、何を付与しても断るようになりました。** **対処:** 呼び出しを直します。
+  - `SetSectionRange` は、`StartFrame` より小さい `EndFrame` と、大きすぎて tick に直せないフレームを `InvalidParams` で、ロック中のセクションと読み取り専用のシーケンスを `PreconditionFailed` で断ります。以前は、範囲を変えないまま成功を返すことがありました。
+  - そのままでは使えない Decoration のクラス（抽象・非推奨など）を参照に入れると `InvalidParams` です。`AddDecoration` と同じ確認です。
+  - Sequencer の Capability が必要な書き込みをセッションなしで送ると `CapabilityNotAvailable` です。先にセッションを始めてください。
+  - アニメーションのセクションの `Params` の中の `Weight` と、トラックやセクションの `Decorations` は、プロパティのコマンドでは書けなくなりました。`InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に使うコマンドが入ります。読んだ `Params` をそのまま書き戻すと `Weight` を含むので、除いて書いてください。
+- ⚠️ **プロパティのコマンドで `SectionRange` を書くと、`PolicyViolation` ではなく `InvalidParams` を返すようになりました。**`Result.Reason: PropertyHasDedicatedCommands` が付き、`Result.SuggestedCommands` に `SetSectionRange` と `SetMixerSectionRange` が入ります。以前から断っていた書き込みです。**対処:** これらのコマンドを使ってください。
 
 **開発者向け**（UAIP を拡張する C++ プラグイン）:
 
