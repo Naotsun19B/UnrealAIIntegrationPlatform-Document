@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-21 (see "Update history" at the end)
+> Last updated: 2026-12-23 (see "Update history" at the end)
 
 ## About this page
 
@@ -278,6 +278,20 @@ Everything here already works in 1.3.0.
 - **2.0.0:** A call that a closed safety flag refuses returns `PolicyViolation` before any of those. A missing capability is still reported before the flag.
 - **Migrate:** On `PolicyViolation`, open the flag that the message names, or stop making the call. If you branch on the `ErrorCode` of a call that a flag refuses, check it.
 
+### ⚠️ Breaking: some writes to a sequence are refused whatever is granted
+- **Now:** `SetSectionRange` can report success without changing the range. `SetSectionProperty` and the generic property commands write structs and containers.
+- **2.0.0:** The following are refused, and granting a capability does not change that.
+  - `SetSectionRange` refuses an `EndFrame` less than `StartFrame`, and frames too large to convert to ticks, with `InvalidParams`, and a locked section or a read-only sequence with `PreconditionFailed`.
+  - Placing a decoration class that cannot be used (abstract, deprecated and so on) into a reference is `InvalidParams`, the same check as `AddDecoration`.
+  - A write that needs a Sequencer capability, sent without a session, is `CapabilityNotAvailable`.
+  - `Weight` inside the `Params` of an animation section and the `Decorations` of a track or section can no longer be written with property commands. The refusal is `InvalidParams` with `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names the commands to use.
+- **Migrate:** When you move to 2.0.0, change the call. Start a session before a write that needs a Sequencer capability. A whole `Params` value written back as it was read contains `Weight`, so leave `Weight` out.
+
+### ⚠️ Breaking: a property command that writes `SectionRange` returns `InvalidParams`
+- **Now:** A property command that writes `SectionRange` is refused with `PolicyViolation`.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetSectionRange` and `SetMixerSectionRange`.
+- **Migrate:** Use those commands. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams` when you move to 2.0.0.
+
 ### ⚠️ Breaking: an unavailable GameFeature operation in a commandlet is `AbilityUnavailable`
 - **Now:** `CreateGameFeaturePlugin` and `DeleteGameFeaturePlugin` return `NotAllowed` in a commandlet.
 - **2.0.0:** They return `AbilityUnavailable`.
@@ -497,6 +511,16 @@ Everything here already works in 1.3.0.
 - **Now:** The write requirements of the generic commands report `WriteInputForm` (`TextOrJson`, `JsonOnly` or `None`), which says which field the value has to be given in.
 - **2.0.0:** The key is removed, because the value is always JSON.
 - **Migrate:** Do not branch on it.
+
+### ⚠️ Breaking: writing the parts of a sequence with property commands needs the Sequencer capabilities
+- **Now:** `SetSectionProperty` asks for `SequencerPropertyEdit`. The generic property commands, such as `SetAssetProperty`, write under their own capability (`PropertyEdit` for `SetAssetProperty`).
+- **2.0.0:** The objects a sequence is made of also need the Sequencer capabilities. This applies to `SetSectionProperty`, to the commands that write through the shared property path (`SetAssetProperty`, `SetBlueprintDefault` and others), and to placing such an object into a reference or instanced-subobject property. All these capabilities are `DefaultDenied`, and a call without them returns `CapabilityNotAvailable`.
+  - `SetSectionProperty` needs `SequencerStructureEdit` in addition to `SequencerPropertyEdit`.
+  - Sections need `SequencerPropertyEdit` and `SequencerStructureEdit`; tracks, folders, layers, the MovieScene and its clock, conditions, easing functions and decorations need `SequencerStructureEdit`; time warp and play rate curves, channel overrides and their registry need `SequencerStructureEdit` and `SequencerKeyframeEdit`; key proxies need `SequencerKeyframeEdit`; custom bindings need `SequencerBindingEdit`.
+  - Classes outside the trusted modules also need `SequencerCustomTypeEdit`, including engine plugins that are not listed (Niagara, Control Rig and Live Link, for example) and the engine's key proxies.
+  - The capabilities follow the class, so this also applies outside Level Sequences, such as in Template Sequences and ActorSequence components.
+  - The settings that select a function (`DirectorBlueprintConditionData`, `DynamicBinding` of a Director Blueprint binding, `Event` of an event repeater section) also need `SequencerFunctionBindingEdit` (added in 2.0.0, `DefaultDenied`).
+- **Migrate:** When you move to 2.0.0, add the capabilities that the refusal names to `AllowedCapabilities`.
 
 ### ⚠️ Breaking: several properties are written as an array
 - **Now:** The argument of a call that writes several properties is an object keyed by name. Its own key is `Properties` in four commands, `Params` in four, `Parameters` in two and `InitialProperties` in one, and the responses have eight shapes. For example, this affects `SetWidgetProperties` and `SetSlotProperties`.
@@ -808,3 +832,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
+- 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
