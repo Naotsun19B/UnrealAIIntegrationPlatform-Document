@@ -248,8 +248,9 @@
 ### ⚠️ 破壊的変更: 自分の期限で止まるコマンドは `Timeout` を返します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、期限に達しても成功します。前の 3 つは成果物に `Status: "Timeout"`（または `CompileState: "Timeout"`）を入れ、`FindGameplayTagReferencers` は成果物に `TimedOut: true` を入れます。`FillForm` も、手を付けていない欄が残ったまま全体の期限に達しても成功します。`WaitForCondition` と `RunFunctionalTest` は、`Data.TimedOut: true` を伴う `ExecutionFailed` を返します。例: `StartPIE`・`LoadMap`・`WaitForWidget`・`CompileNiagaraSystem`・`FillForm` も違います。
-- **2.0.0:** これらは `Success: false` の `Timeout` を返します。成功から失敗に変わるのは、`WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers`・`FillForm` の 5 つです（`FillForm` は、全体の期限で手を付けていない欄が残るときだけです。処理した欄に失敗があっても `Timeout` を返し、各欄の結果は `FieldResults` に残ります）。成果物の `Status: "Timeout"` と `CompileState: "Timeout"` は残ります。`FindGameplayTagReferencers` は、それまでに見つけた参照元を `Result` に載せるので、見落としがあっても成功と読み違えません。`RecompileGlobalShaders` は、期限のあとにコンパイルの完了を待ち続けなくなります。期限で返り、コンパイルはエディタで続きます（`WaitForShaderCompilation` で確かめます）。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
-- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。5 つのコマンドの成功の応答を「終わった」と扱っていたスクリプトは、`ErrorCode: Timeout` も確かめてください。
+- **2.0.0:** これらは `Success: false` の `Timeout` を返します。成功から失敗に変わるのは、`WaitForShaderCompilation`・`CompileLiveCoding`・`FindGameplayTagReferencers`・`FillForm` の 4 つです（`FillForm` は、全体の期限で手を付けていない欄が残るときだけです。処理した欄に失敗があっても `Timeout` を返し、各欄の結果は `FieldResults` に残ります）。成果物の `Status: "Timeout"` と `CompileState: "Timeout"` は残ります。`FindGameplayTagReferencers` は、それまでに見つけた参照元を `Result` に載せるので、見落としがあっても成功と読み違えません。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
+- **2.0.0 の `RecompileGlobalShaders`:** 自身の期限を持たなくなり、引数 `TimeoutSeconds` は廃止されます（これも知らない引数も `InvalidParams` を返します）。有効な Feature Level の全グローバルシェーダーを更新し終えてから返り、それまでエディタは応答しないので、先に作業を保存してください。始めた後でコンパイルに失敗すると、`ExecutionFailed` と `Reason: ShaderCompilationFailed`（元のグローバルシェーダーに戻した）か `ShaderRestoreIncomplete`（始める前からシェーダーが不完全だったので、戻しても完全にはならない）を返します。始める前の拒否は 3 つで、何も変えません。`PreconditionFailed` と `Reason: ShaderSourceNotFound`・`ShaderCompilationPaused`・`SafeguardUnavailable` のどれかです。ほかのシェーダーのコンパイルのジョブが動いているときは、`TooManyRequests` と `Reason: OperationInProgress` で断ります。要求自身の期限が過ぎても更新は止まらずに続きます。コマンドを送り直さず、エディタが応答するようになってから、コマンドがエディタのログに書く `finished` の行で結果を確かめてください。
+- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。4 つのコマンドの成功の応答を「終わった」と扱っていたスクリプトは、`ErrorCode: Timeout` も確かめてください。`RecompileGlobalShaders` の呼び出しからは `TimeoutSeconds` を外し、その前に `WaitForShaderCompilation` を呼んでください（シナリオでは、そのステップの前に `WaitForShaderCompilation` のステップを置きます）。失敗は `ErrorCode` と `Result.Reason` で確かめます。シナリオは `ExecutionFailed` のステップを再試行するので、失敗し続けるコンパイルは、再試行のたびにエディタを止めます。
 
 ### ⚠️ 破壊的変更: `Timeout` の HTTP ステータスは 504 です
 - **現在:** `Timeout` は、`api.md` に書いたとおり HTTP 408 です。
@@ -876,4 +877,5 @@
 - 2026-12-20: 廃止予定の旧ブリッジ名と新しい呼び出し方、表外ツールの解禁方法を明記しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
 - 2026-12-21: 改名したコマンドの旧い名前と新しい名前のどちらを `DeniedCommands` に書いても両方が禁止されること（`UAIP.Runtime.World` の CVar の 2 件を含む）と、`UAIP.Core.ListPlugins` の削除を告知しなくなったことを追加しました。
+- 2026-12-21: 期限切れの項目の `RecompileGlobalShaders` を変更しました。期限の引数は無くなり、同期で更新し、失敗したときは元のシェーダーに戻し、ほかのシェーダーのコンパイルのジョブが動いている間は断ります。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
