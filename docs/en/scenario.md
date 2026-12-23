@@ -298,7 +298,7 @@ Matching the limits does not guarantee a single call always rolls back the whole
 ### Caveats
 
 - Undo acts on the editor's single, shared history and **does not distinguish who made the edit**. Edits from another concurrent session, or made by hand by a human operator, sit in the same history and can get rolled back too if you request a large `StepCount`.
-- **`GetUndoHistory` shows you what would be undone before you undo it.** It executes nothing and returns how many steps can be undone or redone, together with their names. It needs only `EditorInspect` — not the `EditorUndoRedo` capability undo itself requires (denied by default) — so the history stays readable even where undo is not permitted.
+- **`GetUndoHistory` shows you what would be undone before you undo it.** It executes nothing and returns how many steps can be undone or redone, together with their names. It needs only `EditorInspect` — not the `EditorUndoHistoryControl` capability undo itself requires (denied by default) — so the history stays readable even where undo is not permitted.
 - Check the target with it before passing a large `StepCount`. Calling `Undo` in small increments and reading the names it returns still works too.
 
 ---

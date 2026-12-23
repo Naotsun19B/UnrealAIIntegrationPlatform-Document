@@ -275,9 +275,15 @@ UAIP は、本体をフォークしなくてもプロジェクト独自のコマ
 
 `DescribeCommand` は、[コマンドリファレンス](commands.md#引数しだいで変わる要件)のとおり、この宣言を下限として返します。
 
+独自の Capability：
+
+- コマンドに挙げるだけでなく、`FCapabilityRegistry` に既定と一緒に登録してください。
+- 改名するときは、新しい名前を `RegisterWithAliases(Name, DefaultPolicy, Aliases[, OwnerId])` で登録します。旧い名前は運用者の設定で引き続き効きます。
+- 2.0.0 では組み込みの Capability と、その C++ の定数を改名しました。[更新履歴](changelog.md#uaip-plugin-200--未リリース)の開発者向けの項目と、[名前の一覧](safety.md#200-で改名した-capability)を参照してください。
+
 その他の拡張フック：
 
-- **Python `@uaip_command`** — Python の関数を UAIP のコマンドとして登録できます（`PythonScriptPlugin` と `PythonExtensionReload` Capability が必要）
+- **Python `@uaip_command`** — Python の関数を UAIP のコマンドとして登録できます（`PythonScriptPlugin` と `PythonExtensionLoad` Capability が必要）
 
 プロジェクト固有の拡張は、UAIP のソースツリーに入れず、**別プラグインまたは別モジュール** として作成してください。UAIP をアップデートしたときに `git pull` がきれいに通るようにするためです。
 

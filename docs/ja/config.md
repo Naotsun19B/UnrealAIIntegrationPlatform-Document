@@ -59,13 +59,13 @@ Shipping 以外のビルドでは、エンジン標準の `-ini:UAIP:[<セクシ
 
 対応する CLI フラグ：`-uaip-command-pump-starved-tick-allow-list=...`
 
-書き込みが開いたダイアログに AI が答えられるようにするには（[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照）、`UAIP.Editor.UIAutomation.AcceptDialog`、`UAIP.Editor.UIAutomation.CancelDialog`、またはその両方をこの一覧に足します（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.AcceptDialog,UAIP.Editor.UIAutomation.CancelDialog`）。既定の項目は残し、エディタを再起動し、起動ログの 1 行で確かめてください。これは `[UAIP.ModalDialog] HandleDialogsOpenedByWrites` を `true` にしたときのための設定です。既定の `false` では、ダイアログを開いた書き込みに早期の応答が返らないので、その呼び出し側はダイアログのことを知らされません。答えるのは人か、`EditorDialogCrossSessionAnswer` を持つ別のセッションです（[Safety & Capabilities](safety.md#別のセッションのモーダルダイアログへの回答)を参照）。このとき他のセッションの要求は、上の説明のように断られるのではなく、ダイアログが閉じるまで待ちます。注意が 3 つあります。
+書き込みが開いたダイアログに AI が答えられるようにするには（[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照）、`UAIP.Editor.UIAutomation.AcceptDialog`、`UAIP.Editor.UIAutomation.CancelDialog`、またはその両方をこの一覧に足します（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.AcceptDialog,UAIP.Editor.UIAutomation.CancelDialog`）。既定の項目は残し、エディタを再起動し、起動ログの 1 行で確かめてください。これは `[UAIP.ModalDialog] HandleDialogsOpenedByWrites` を `true` にしたときのための設定です。既定の `false` では、ダイアログを開いた書き込みに早期の応答が返らないので、その呼び出し側はダイアログのことを知らされません。答えるのは人か、`EditorCrossSessionDialogControl` を持つ別のセッションです（[Safety & Capabilities](safety.md#別のセッションのモーダルダイアログへの回答)を参照）。このとき他のセッションの要求は、上の説明のように断られるのではなく、ダイアログが閉じるまで待ちます。注意が 3 つあります。
 
 - **`ShutdownEditor` と `RestartEditor` は一覧に載せないでください。** エディタは要求を受け付けますが、ダイアログが閉じるまで終了せず、ブリッジも回復できなくなります。
 - **`CancelDialog` だけでは、中止のみを許せません。** 一覧はコマンド単位で、`ButtonLabel` を指定すれば `Continue` を含む任意のボタンを押せます。
 - `GetActiveDialog` と `HealthCheck` は、ダイアログが開いている間は常に通り、一覧への記載は要りません。[`[UAIP.ModalDialog]`](#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効) の `HandleDialogsOpenedByWrites` が `true` のとき、`AcceptDialog` も `CancelDialog` も一覧に無いと、Material の Apply と `Undo` / `Redo` の確認は、表示されず中止を選んだ扱いになります。既定の `false` では、一覧はこれに影響しません。Material の Apply の確認は常に表示せずに中止され、`Undo` / `Redo` の確認は常に表示されます。
 
-答えるには付与も必要です。`AcceptDialog` と `CancelDialog` は `EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）が必要なので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も追加してください。付与すると任意の処理の実行を許可することになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。2 つのコマンドを一覧に載せたまま 1.3.1 へ更新し、答えさせ続けるなら、付与の行はプラグインを差し替えた後、最初にエディタを起動する前に追加してください。付与の無いまま開いたダイアログには答えられず、開いた後に ini を直しても `ReloadCapabilities` を呼んでも間に合いません。
+答えるには付与も必要です。`AcceptDialog` と `CancelDialog` は `EditorUIAutomationControl` に加えて `EditorUIAutomationExecute`（DefaultDenied）が必要なので、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` も追加してください。付与すると任意の処理の実行を許可することになり、ロールで外していないすべてのセッションに届きます（[Safety & Capabilities](safety.md#エディタ操作) を参照）。付与が無いと、答えるコマンドは一覧に載っていても答えられず、エディタは起動時にそのコマンドの名前を挙げた警告をログに出します。ダイアログを人に任せるなら、2 つのコマンドをこの一覧から外してください。2 つのコマンドを一覧に載せたまま 1.3.1 へ更新し、答えさせ続けるなら、付与の行はプラグインを差し替えた後、最初にエディタを起動する前に追加してください。付与の無いまま開いたダイアログには答えられず、開いた後に ini を直しても `ReloadCapabilities` を呼んでも間に合いません。
 
 モーダルダイアログの中から開いたメニューを閉じるには、このリストに `UAIP.Editor.UIAutomation.DismissMenus` を足し（例：`StarvedTickAllowList=UAIP.Core.HealthCheck,UAIP.Core.QueryCapabilities,UAIP.Editor.UIAutomation.DismissMenus`。このキーは既定値を置き換えるので、既定のエントリも値に残してください）、エディタを再起動します。コマンドポンプの有効化は不要です。足さないと、`DismissMenus` はダイアログが開いている間は断られます（ポンプが有効なら、ダイアログが閉じるまでキューで待ちます）。足すことを想定しているのはこの UI コマンドだけです。変えるのは Slate のメニュースタックの状態だけだからです。
 
@@ -179,7 +179,7 @@ CLI フラグ：`-uaip-gc-enabled=True` / `-uaip-gc-max-age-hours=N` / `-uaip-gc
 
 ### `[UAIP.PythonExtension]` — Python コマンド拡張（🧩 `PythonScriptPlugin`）
 
-`@uaip_command` デコレータ付き Python ファイルをスキャンする場所を指定します。このプロバイダは `PythonScriptPlugin` が有効な場合のみ登録されます — エディタがこのディレクトリを起動時に自動スキャンするのは、`PythonExtensionReload` Capability（既定拒否）が**すでに許可されている場合だけ**です。許可されていなければ、`UAIP.Editor.PythonExtension.ReloadPythonCommands` を呼ぶまで Python コマンドは 1 つも登録されません。[Safety & Capabilities → スクリプト実行](safety.md#スクリプト実行) を参照。
+`@uaip_command` デコレータ付き Python ファイルをスキャンする場所を指定します。このプロバイダは `PythonScriptPlugin` が有効な場合のみ登録されます — エディタがこのディレクトリを起動時に自動スキャンするのは、`PythonExtensionLoad` Capability（既定拒否）が**すでに許可されている場合だけ**です。許可されていなければ、`UAIP.Editor.PythonExtension.ReloadPythonCommands` を呼ぶまで Python コマンドは 1 つも登録されません。[Safety & Capabilities → スクリプト実行](safety.md#スクリプト実行) を参照。
 
 | キー | 型 | デフォルト | 説明 |
 |---|---|---|---|
@@ -552,7 +552,7 @@ UnrealEditor-Cmd.exe MyProject.uproject \
 ;
 ; Example:
 ;   [UAIP.SafetyPolicy]
-;   +AllowedCapabilities=RuntimeExecCommand
+;   +AllowedCapabilities=RuntimeConsoleCommandExecute
 ```
 
 - ファイルがない場合はコメント付きテンプレートが生成される

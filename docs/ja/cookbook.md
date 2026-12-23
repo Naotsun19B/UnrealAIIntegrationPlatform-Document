@@ -51,7 +51,7 @@ UAIP でよく出てくるワークフローを、すぐに動かせるレシピ
 
 **すべてのステップに `AbortOnFailure: false` を付けている理由**：このフラグは **失敗したステップ自身** に対して評価され、後続のステップに設定した値は参照されません。`Load` 〜 `Shot` をデフォルトの `true` のままにすると、最初の失敗でシナリオが終了し `Stop` がディスパッチされず、PIE が起動したまま残ります。`Stop` に到達させるには手前のステップを `false` にする必要があります。代償としてシナリオは最初の失敗で止まらなくなるため、失敗箇所は `StepResults` から特定してください。詳細は [シナリオ実行 → 失敗時の挙動とクリーンアップ](scenario.md#失敗時の挙動とクリーンアップ) を参照してください。
 
-**必要な Capability**：`PIEControl` と `RuntimeCapture`。どちらも DefaultAllow です。
+**必要な Capability**：`RuntimePIEControl` と `RuntimeCapture`。どちらも DefaultAllow です。
 
 ---
 
@@ -76,7 +76,7 @@ UAIP でよく出てくるワークフローを、すぐに動かせるレシピ
 
 **デモ版利用時の注意**：キャプチャコマンドが出力する PNG には `UAIP Demo` の透かしが入りますが、レイアウト評価には支障ありません。
 
-**必要な Capability**：`EditorObservation` と `EditorInspect`（いずれも DefaultAllow）。
+**必要な Capability**：`EditorWidgetInspect` と `EditorInspect`（いずれも DefaultAllow）。
 
 ---
 
@@ -199,7 +199,7 @@ ref が失効していたら、`SnapshotUI` をもう一度呼んで取り直し
 
 対話的なフローを組む場合は `ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog` を組み合わせてください。
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンド（`SelectMenuItem`・`ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog`）は、DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`SnapshotUI`・`WaitForWidget`・スクリーンショットは基本だけで使えます。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInput`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
+**必要な Capability**：`EditorUIAutomationControl`（DefaultAllow）が基本です。UI を操作するコマンド（`SelectMenuItem`・`ClickWidget`・`InputText`・`SetComboSelection`・`AcceptDialog`）は、DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`SnapshotUI`・`WaitForWidget`・スクリーンショットは基本だけで使えます。サブ機能のなかには明示的な opt-in が必要なものがあります — `PressKey` には `EditorKeyboardInputInject`、`InvokeContextMenuAction` には `AllowContextMenuMutation` を有効化してください。詳細は [Safety & Capabilities](safety.md) を参照してください。
 
 ---
 
@@ -237,7 +237,7 @@ ref が失効していたら、`SnapshotUI` をもう一度呼んで取り直し
 
 `Stop` より前のステップをすべて `AbortOnFailure: false` にしている理由はレシピ 1 と同じで、これを省くと最初の失敗でシナリオが終了し `Stop` が実行されません。アサーションの成否は `Check` ステップの `StepResults[].Success` で確認できます。
 
-**必要な Capability**：`PIEControl`・`RuntimeCapture`・`RuntimeInspect`（いずれも DefaultAllow）。
+**必要な Capability**：`RuntimePIEControl`・`RuntimeCapture`・`RuntimeInspect`（いずれも DefaultAllow）。
 
 ---
 

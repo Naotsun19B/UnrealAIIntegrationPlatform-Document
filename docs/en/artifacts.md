@@ -15,7 +15,7 @@ A successful UAIP command response carries its result in `Result`, in **artifact
 | `Log` | `.log` / `.txt` | OutputLog / MessageLog dumps |
 | `Report` | `.json` | Automation test results |
 | `Bundle` | archive | Several artifacts grouped (e.g. `CheckpointCapture`) |
-| `Trace` | `.utrace` | An Unreal Insights capture handed over by `StopTrace`. ⚠️ Requires the `RuntimeInsightsAttachTraceFile` capability, and always discloses the process command line — see [Safety & Capabilities](safety.md#runtime-insights-trace-capture) |
+| `Trace` | `.utrace` | An Unreal Insights capture handed over by `StopTrace`. ⚠️ Requires the `RuntimeInsightsTraceFileRead` capability, and always discloses the process command line — see [Safety & Capabilities](safety.md#runtime-insights-trace-capture) |
 
 ---
 

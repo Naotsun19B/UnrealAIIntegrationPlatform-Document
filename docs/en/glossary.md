@@ -13,7 +13,7 @@ A file produced by a command (PNG screenshot, JSON dump, text log, report bundle
 The 32-character random token UAIP writes at startup to authenticate HTTP and WebSocket requests. Stored at `Saved/UAIP/EditorHttpAuthToken.txt` and `EditorWsAuthToken.txt`. Passed in the `Authorization: Bearer <token>` header (HTTP) or in the first handshake frame (WebSocket). See [Connection Methods](connections.md).
 
 ### Capability
-A per-command authorization tag (e.g., `BlueprintEdit`, `PIEControl`). Each command handler declares its required capabilities; a command runs only when the effective set for the requesting session owns every one of them. Two classes: **DefaultAllow** (granted automatically) and **DefaultDenied** (must be enabled in `Config/DefaultUAIP.ini`). See [Safety & Capabilities](safety.md).
+A per-command authorization tag (e.g., `BlueprintEdit`, `RuntimePIEControl`). Each command handler declares its required capabilities; a command runs only when the effective set for the requesting session owns every one of them. Two classes: **DefaultAllow** (granted automatically) and **DefaultDenied** (must be enabled in `Config/DefaultUAIP.ini`). See [Safety & Capabilities](safety.md).
 
 ### Capability Set
 The **process-wide** set of capabilities, computed once at editor startup from the project's SafetyPolicy and shared by every session (Layer 1). When the session is bound to a [Role](#role), that role's deny list narrows this set further for that session only (Layer 1.5) — a role can only take capabilities away, never add one the process doesn't already have. `UAIP.Core.QueryCapabilities` returns this narrowed, per-session effective set, not the raw process set.
@@ -25,7 +25,7 @@ The Core component that receives a `CommandRequest`, checks capability + policy,
 The Core component that maps a fully-qualified command name (e.g., `UAIP.Editor.Blueprint.CompileBlueprint`) to the handler that implements it. Populated at module startup. Queried by `uaip_list_commands` / `uaip_describe_command`.
 
 ### DefaultAllow / DefaultDenied
-The two classes of capability. **DefaultAllow** capabilities are granted to every new session automatically (e.g., `EditorInspect`, `PIEControl`). **DefaultDenied** capabilities require an explicit `+AllowedCapabilities=<name>` line in `Config/DefaultUAIP.ini`. The distinction roughly maps to read vs write.
+The two classes of capability. **DefaultAllow** capabilities are granted to every new session automatically (e.g., `EditorInspect`, `RuntimePIEControl`). **DefaultDenied** capabilities require an explicit `+AllowedCapabilities=<name>` line in `Config/DefaultUAIP.ini`. The distinction roughly maps to read vs write.
 
 ### Demo / Pro
 Two distribution forms of UAIP. **Demo** is the free, feature-limited binary on GitHub Releases (MCP transport only, observation + PIE + assertions + UI automation, capture watermarked). **Pro** is the full product (all transports, full editor + runtime editing, no watermark), [available on Fab](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff). See [Demo Version Guide](demo.md).
@@ -61,7 +61,7 @@ A named, deny-only downgrade of the process-wide [Capability Set](#capability-se
 A process-wide configuration (in `Config/DefaultUAIP.ini` under `[UAIP.SafetyPolicy]`) that gates entire categories of operations regardless of capability set — read-only mode, log dump permission, keyboard input permission, scenario opt-in, etc. The AI cannot lift SafetyPolicy at runtime; only the operator can change it (and an editor restart is usually required). See [Safety & Capabilities](safety.md).
 
 ### Sandbox / Sandbox Session
-A UAIP workflow (Pro only) where AI-proposed asset edits are staged in a **FileSandbox** session and written to disk only after a human commits them — or discarded on revert — without relying on Undo. Driven by `UAIP.Editor.Sandbox.*` commands (`BeginSandboxSession`, `GetSandboxChanges`, `CommitSandboxChanges`, `RevertSandboxChanges`, …) and gated by the `SandboxSessionControl` / `SandboxPersist` / `SandboxRevert` capabilities. Requires the UE 5.8 `FileSandbox` plugin. See [Changelog](changelog.md).
+A UAIP workflow (Pro only) where AI-proposed asset edits are staged in a **FileSandbox** session and written to disk only after a human commits them — or discarded on revert — without relying on Undo. Driven by `UAIP.Editor.Sandbox.*` commands (`BeginSandboxSession`, `GetSandboxChanges`, `CommitSandboxChanges`, `RevertSandboxChanges`, …) and gated by the `SandboxSessionControl` / `SandboxChangeSave` / `SandboxChangeRevert` capabilities. Requires the UE 5.8 `FileSandbox` plugin. See [Changelog](changelog.md).
 
 ### Scenario
 An ordered list of commands submitted as one request via `uaip_run_scenario`, `POST /uaip/scenarios`, the WebSocket `ScenarioRequest` frame, or the `-uaip-scenario-file=…` CLI flag. Supports per-step `AbortOnFailure`, `RetryCount`, `TimeoutSeconds`, and template expressions (`${StepName.Data.x}`) to pipe earlier-step output into later steps. See [Scenario Execution](scenario.md).

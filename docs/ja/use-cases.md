@@ -21,7 +21,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.Property.*` でアセットやアクターのフィールドを変更
 - `CompileBlueprint` とエラー取得（[コマンドリファレンス → `UAIP.Editor.Blueprint`](commands.md#uaipeditorblueprint)）で「編集 → 検証 → 修正」のループを閉じる
 
-**必要な Capability**：`BlueprintEdit`・`BlueprintGraphEdit`・`BlueprintVariableEdit`・`WidgetTreeEdit`・`EditorActorEdit`・`PropertyEdit` はいずれも DefaultDenied です。実際のワークフローで必要なものだけを明示的に有効化してください（[セキュリティ → 推奨セキュリティプロファイル](security.md#推奨セキュリティプロファイル) を参照）。
+**必要な Capability**：`BlueprintEdit`・`BlueprintGraphEdit`・`BlueprintVariableEdit`・`WidgetTreeEdit`・`ActorEdit`・`PropertyEdit` はいずれも DefaultDenied です。実際のワークフローで必要なものだけを明示的に有効化してください（[セキュリティ → 推奨セキュリティプロファイル](security.md#推奨セキュリティプロファイル) を参照）。
 
 **製品版限定**：編集系モジュールはデモバイナリには含まれません。
 
@@ -42,7 +42,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Runtime.Assertion.AssertActorProperty` / `AssertWorldState` で事後条件を宣言的にチェック
 - シナリオ機能で一連の流れを単一の監査可能なレコードにまとめる
 
-**必要な Capability**：`PIEControl`・`RuntimeCapture`・`RuntimeInspect`（いずれも DefaultAllow）。キャラクタを操作する場合はさらに `RuntimeActorManipulation` と `RuntimeInputInjection` が必要です。
+**必要な Capability**：`RuntimePIEControl`・`RuntimeCapture`・`RuntimeInspect`（いずれも DefaultAllow）。キャラクタを操作する場合はさらに `RuntimeActorEdit` と `RuntimeInputInject` が必要です。
 
 **Cookbook の対応レシピ**：[PIE スモークテスト](cookbook.md#1-pie-スモークテスト)、[PIE プレイテスト + キャプチャ](cookbook.md#6-pie-プレイテスト--キャプチャ)。
 
@@ -61,7 +61,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.Blueprint.ListBlueprintPins` で構造レベルの解析を可能にする（ピクセル比較ではない）
 - `UAIP.Editor.Observation.DumpEditorState` で同時に開いている他のアセットの状態も把握させる
 
-**必要な Capability**：`EditorInspect`・`EditorObservation`・`EditorWorkspaceControl`（いずれも DefaultAllow）。**書き込み系の Capability は不要** なので、デモバイナリだけで実現できます。
+**必要な Capability**：`EditorInspect`・`EditorWidgetInspect`・`EditorWorkspaceControl`（いずれも DefaultAllow）。**書き込み系の Capability は不要** なので、デモバイナリだけで実現できます。
 
 **Cookbook の対応レシピ**：[AI コード / Blueprint レビュー](cookbook.md#2-ai-コード--blueprint-レビュー)。
 
@@ -79,7 +79,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.GameplayTags.FindGameplayTagReferencers` でタグの使用箇所を追跡
 - エディタの UI 変更に左右されにくい、意味レベルの安定したコマンド面
 
-**必要な Capability**：`EditorInspect`（DefaultAllow）のみ。AI に違反の報告だけでなく修正まで任せたい場合は `AssetDelete` / `AssetFolderRefactor` を追加してください。
+**必要な Capability**：`EditorInspect`（DefaultAllow）のみ。AI に違反の報告だけでなく修正まで任せたい場合は `AssetDelete` / `AssetFolderEdit` を追加してください。
 
 **Cookbook の対応レシピ**：[アセット監査と命名チェック](cookbook.md#3-アセット監査と命名チェック)。
 
@@ -99,7 +99,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `AcceptDialog` / `CancelDialog` でモーダルダイアログの応答
 - `CaptureActiveWindowImage` で視覚的なリグレッション証跡を残す
 
-**必要な Capability**：`EditorUIAutomation`（DefaultAllow）が基本です。UI を操作するコマンドには DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`PressKey` を使う場合は `EditorKeyboardInput` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
+**必要な Capability**：`EditorUIAutomationControl`（DefaultAllow）が基本です。UI を操作するコマンドには DefaultDenied の `EditorUIAutomationExecute` も必要です。`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorUIAutomationExecute` を追加してください（任意の処理の実行を許可することになります）。`PressKey` を使う場合は `EditorKeyboardInputInject` を、`InvokeContextMenuAction` を使う場合は `AllowContextMenuMutation` を追加で有効化します。
 
 **Cookbook の対応レシピ**：[UI 自動化テスト](cookbook.md#5-ui-自動化テスト)。
 
@@ -138,7 +138,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.Physics.*` で物理アセットを調整
 - `UAIP.Runtime.PIE.*` 経由の Runtime 検証と、計画中の Anim 観測（[ロードマップ → AnimInstance Runtime 状態](roadmap.md#animinstance-runtime-状態) を参照）
 
-**必要な Capability**：`AnimBlueprintGraphEdit`・`AnimStateMachineEdit`・`ControlRigGraphEdit`・`ControlRigHierarchyEdit`・`SequencerStructureEdit`・`SequencerKeyframeEdit`・`SkeletonAssetEdit`・`PhysicsAssetEdit`・`PhysicsBodyEdit`（いずれも DefaultDenied）。
+**必要な Capability**：`AnimBlueprintGraphEdit`・`AnimStateMachineEdit`・`ControlRigGraphEdit`・`ControlRigHierarchyEdit`・`SequencerStructureEdit`・`SequencerKeyframeEdit`・`SkeletonAssetEdit`・`PhysicsAssetEdit`・`PhysicsAssetBodyEdit`（いずれも DefaultDenied）。
 
 **製品版限定**。
 
@@ -156,7 +156,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - 計画中：AI Perception、BehaviorTree / StateTree の Runtime 状態、AnimInstance 状態、Network / Replication 状態（[ロードマップ → Runtime — 検査・デバッグ](roadmap.md#runtime--検査デバッグ)）
 - シナリオ機能で不具合状態を再現させ、証跡を一度の実行でまとめて残す
 
-**必要な Capability**：`PIEControl`・`RuntimeInspect`・`RuntimeGASInspect`（いずれも DefaultAllow）。書き込みが必要な場合は `RuntimeActorManipulation` を追加。
+**必要な Capability**：`RuntimePIEControl`・`RuntimeInspect`・`RuntimeGASInspect`（いずれも DefaultAllow）。書き込みが必要な場合は `RuntimeActorEdit` を追加。
 
 ---
 
@@ -172,7 +172,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - 計画中：`ValidateAsset` / `ValidateFolder`（[ロードマップ → アセット検証（Validation）](roadmap.md#アセット検証validation)）
 - 計画中：Build / Package パイプライン（[ロードマップ → Build / Package パイプライン](roadmap.md#build--package-パイプライン)）
 
-**必要な Capability**：`EditorInspect`・`EditorExecution`（いずれも DefaultAllow）。
+**必要な Capability**：`EditorInspect`・`EditorExecute`（いずれも DefaultAllow）。
 
 **Cookbook の対応レシピ**：[CI から Automation Test を実行（製品版）](cookbook.md#7-ci-から-automation-test-を実行製品版)。
 
@@ -192,7 +192,7 @@ UAIP は「誰が」「何のために」「なぜ」使うのか。本ページ
 - `UAIP.Editor.Property.GetProjectSetting` / `SetProjectSetting` で `UDeveloperSettings` ベースの設定を変更
 - `UAIP.Runtime.GAS.*` で属性 / アビリティに反映された結果を PIE 内で検証
 
-**必要な Capability**：`DataTableRowEdit`・`DataTableImport`・`BlueprintEdit`・`ProjectConfigEdit`（いずれも DefaultDenied）。
+**必要な Capability**：`DataTableRowEdit`・`DataTableImport`・`BlueprintEdit`・`ConfigProjectFileEdit`（いずれも DefaultDenied）。
 
 **製品版限定**。
 

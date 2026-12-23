@@ -13,7 +13,7 @@ UAIP のドキュメントで繰り返し登場する用語の定義です。ア
 HTTP / WebSocket リクエストの認証に使う、32 文字のランダムな文字列です。エディタ起動時に生成され、`Saved/UAIP/EditorHttpAuthToken.txt` と `EditorWsAuthToken.txt` に書き出されます。HTTP は `Authorization: Bearer <token>` ヘッダで、WebSocket は最初のハンドシェイクフレームで渡します。詳細は [接続方法](connections.md) を参照してください。
 
 ### Capability
-コマンド単位の認可タグのことです（例：`BlueprintEdit`、`PIEControl`）。各コマンドハンドラは必要な Capability を宣言しており、リクエスト元セッションの実効セットがそれらをすべて所有しているときだけコマンドを実行できます。Capability には 2 種類あります — **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）。詳細は [Safety & Capabilities](safety.md) を参照してください。
+コマンド単位の認可タグのことです（例：`BlueprintEdit`、`RuntimePIEControl`）。各コマンドハンドラは必要な Capability を宣言しており、リクエスト元セッションの実効セットがそれらをすべて所有しているときだけコマンドを実行できます。Capability には 2 種類あります — **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）。詳細は [Safety & Capabilities](safety.md) を参照してください。
 
 ### Capability Set
 **プロセス全体**の Capability の集合のことです。エディタ起動時にプロジェクトの SafetyPolicy から一度だけ計算され、すべてのセッションが共有します（Layer 1）。セッションが [役割（Role）](#role役割) に束縛されている場合、その役割の deny リストがそのセッションに限ってさらにこの集合を狭めます（Layer 1.5）— 役割は Capability を取り上げることしかできず、プロセスが持たない Capability を追加することはできません。`UAIP.Core.QueryCapabilities` は、生のプロセス集合ではなく、この役割で絞り込んだ後のセッション単位の実効集合を返します。
@@ -25,7 +25,7 @@ HTTP / WebSocket リクエストの認証に使う、32 文字のランダムな
 完全修飾コマンド名（例：`UAIP.Editor.Blueprint.CompileBlueprint`）と実装ハンドラを対応付ける Core コンポーネントです。モジュールの起動時に登録され、`uaip_list_commands` / `uaip_describe_command` から問い合わせできます。
 
 ### DefaultAllow / DefaultDenied
-Capability の 2 つのクラスを指します。**DefaultAllow** は新規セッションに自動で付与されます（例：`EditorInspect`、`PIEControl`）。**DefaultDenied** は `Config/DefaultUAIP.ini` に `+AllowedCapabilities=<名前>` を明示的に書く必要があります。この区別はおおまかに「読み取り」と「書き込み」の境界に対応しています。
+Capability の 2 つのクラスを指します。**DefaultAllow** は新規セッションに自動で付与されます（例：`EditorInspect`、`RuntimePIEControl`）。**DefaultDenied** は `Config/DefaultUAIP.ini` に `+AllowedCapabilities=<名前>` を明示的に書く必要があります。この区別はおおまかに「読み取り」と「書き込み」の境界に対応しています。
 
 ### Demo / Pro（デモ版 / 製品版）
 UAIP には 2 つの配布形式があります。**デモ版** は GitHub Releases で配布している無償の機能制限版です（MCP トランスポートのみ、観測 / PIE / アサート / UI 自動化、キャプチャに透かしあり）。**製品版** は Fab で公開している完全版です（全トランスポート、Editor と Runtime の完全な編集機能、透かしなし、[Fab で公開中](https://www.fab.com/listings/0eedf909-00ac-4d95-b109-8fda51800fff)）。詳細は [デモ版ガイド](demo.md) を参照してください。
@@ -61,7 +61,7 @@ AI クライアントと UE Editor をつなぐ単一の実行ファイルのプ
 プロセス全体に適用される設定です（`Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` セクション）。Capability セットの内容に関係なく、カテゴリ全体の操作をゲートできます — Read-Only モード、ログダンプ許可、キーボード入力許可、シナリオ opt-in などです。AI が Runtime で SafetyPolicy を解除することはできず、変更できるのはオペレーターだけです（通常はエディタの再起動も必要）。詳細は [Safety & Capabilities](safety.md) を参照してください。
 
 ### Sandbox / Sandbox セッション
-AI が提案したアセット編集を **FileSandbox** セッションに仮置きし、人間がコミットしたときにのみディスクへ反映（リバート時は破棄）する UAIP のワークフローです（製品版限定）。Undo には依存しません。`UAIP.Editor.Sandbox.*` コマンド（`BeginSandboxSession`・`GetSandboxChanges`・`CommitSandboxChanges`・`RevertSandboxChanges` など）で駆動し、`SandboxSessionControl` / `SandboxPersist` / `SandboxRevert` Capability でゲートされます。UE 5.8 の `FileSandbox` プラグインが必要です。詳細は [更新履歴](changelog.md) を参照してください。
+AI が提案したアセット編集を **FileSandbox** セッションに仮置きし、人間がコミットしたときにのみディスクへ反映（リバート時は破棄）する UAIP のワークフローです（製品版限定）。Undo には依存しません。`UAIP.Editor.Sandbox.*` コマンド（`BeginSandboxSession`・`GetSandboxChanges`・`CommitSandboxChanges`・`RevertSandboxChanges` など）で駆動し、`SandboxSessionControl` / `SandboxChangeSave` / `SandboxChangeRevert` Capability でゲートされます。UE 5.8 の `FileSandbox` プラグインが必要です。詳細は [更新履歴](changelog.md) を参照してください。
 
 ### Scenario（シナリオ）
 順序付きのコマンドリストを 1 リクエストで送信する仕組みのことです（`uaip_run_scenario`、`POST /uaip/scenarios`、WebSocket の `ScenarioRequest` フレーム、CLI の `-uaip-scenario-file=…` フラグから利用可能）。ステップごとの `AbortOnFailure`・`RetryCount`・`TimeoutSeconds`、および前ステップの出力を後ステップに渡すテンプレート式（`${StepName.Data.x}`）に対応しています。詳細は [シナリオ実行](scenario.md) を参照してください。

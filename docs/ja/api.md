@@ -426,12 +426,15 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities")
 
 ```json
 {
-  "Capabilities": ["EditorInspect", "PIEControl", "RuntimeCapture", "..."],
+  "Capabilities": ["EditorInspect", "RuntimeCapture", "RuntimePIEControl", "..."],
   "RegisteredCapabilityCount": 163,
   "UngrantedCapabilityCount": 41,
+  "DeprecatedCapabilityNames": [],
   "OperationalConstraints": { "...": "下記参照" }
 }
 ```
+
+`DeprecatedCapabilityNames` は、設定に残っている Capability の旧名の一覧で、該当がなければ空の配列です。[安全性 → 2.0.0 で改名した Capability](safety.md#200-で改名した-capability) を参照。
 
 ロード済みモジュールが宣言したすべての Capability を保有の有無に関わらず列挙する `RegisteredCapabilities` カタログは、この応答には**含まれません**。通常のエディタでは 100 件を優に超えるため、`uaip_list_commands` が既定で利用不可のコマンドを隠すのと同じくオプトインです。2 つの件数は常に返るので、一度もオプトインしていない呼び出し側でも、カタログの存在と「このセッションが使えない件数」は分かります。
 
@@ -446,9 +449,10 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 
 ```json
 {
-  "Capabilities": ["EditorInspect", "PIEControl", "RuntimeCapture", "..."],
+  "Capabilities": ["EditorInspect", "RuntimeCapture", "RuntimePIEControl", "..."],
   "RegisteredCapabilityCount": 163,
   "UngrantedCapabilityCount": 41,
+  "DeprecatedCapabilityNames": [],
   "RegisteredCapabilities": [
     { "Name": "EditorInspect",         "DefaultPolicy": "Allowed", "IsGranted": true  },
     { "Name": "PropertyReferenceEdit", "DefaultPolicy": "Denied",  "IsGranted": false },
@@ -474,7 +478,7 @@ uaip_execute(CommandName="UAIP.Core.QueryCapabilities",
 }
 ```
 
-2 つの配列は別の問いに答えます。`Capabilities` は**実効セット**で、このセッションが今使えるものです。`RegisteredCapabilities` は**カタログ**で、ロード済みモジュールが宣言したすべての Capability を保有の有無に関わらず列挙します。したがって、ある名前が `IsGranted: false` でカタログに現れ、同時に `Capabilities` には現れない、という状態が普通に起こります。上記の 3 件は抜粋で、実際の件数は `RegisteredCapabilityCount` が示します（この値は `IncludeUnavailable` によって変わりません）。
+`Capabilities` と `RegisteredCapabilities` は別の問いに答えます。`Capabilities` は**実効セット**で、このセッションが今使えるものです。`RegisteredCapabilities` は**カタログ**で、ロード済みモジュールが宣言したすべての Capability を保有の有無に関わらず列挙します。したがって、ある名前が `IsGranted: false` でカタログに現れ、同時に `Capabilities` には現れない、という状態が普通に起こります。上記の 3 件は抜粋で、実際の件数は `RegisteredCapabilityCount` が示します（この値は `IncludeUnavailable` によって変わりません）。
 
 既定で拒否される Capability の一覧を返す専用フィールドはありません。導出できるからです — **運用者が有効化しなければならないものは、カタログのうち `DefaultPolicy` が `Denied` の要素**です。[安全性 → どんな Capability が存在するかを調べる](safety.md#どんな-capability-が存在するかを調べる) を参照。
 
@@ -742,7 +746,7 @@ python docs/scripts/generate_command_schema.py `
 ```json
 {
   "Name": "UAIP.Editor.Level.SetActorTransform",
-  "RequiredCapabilities": ["EditorActorEdit"],
+  "RequiredCapabilities": ["ActorEdit"],
   "IsReadOnly": false,
   "ParameterSchema": {
     "Type": "Object", "AdditionalProperties": false,

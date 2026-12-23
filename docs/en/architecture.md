@@ -275,9 +275,15 @@ With these two, custom commands appear to AI clients exactly like built-in ones:
 
 `DescribeCommand` reports the declaration as lower bounds, as described in [Commands Reference](commands.md#requirements-that-depend-on-the-arguments).
 
+Capabilities of your own:
+
+- Register each one with `FCapabilityRegistry` together with its default policy, not only by listing it on commands.
+- To rename one, register the new name with `RegisterWithAliases(Name, DefaultPolicy, Aliases[, OwnerId])`. The former names keep working in operators' settings.
+- 2.0.0 renames the built-in capabilities and their C++ constants. See the developer notes in the [changelog](changelog.md#uaip-plugin-200--unreleased) and the [table of names](safety.md#renamed-capabilities-in-200).
+
 Other hooks:
 
-- **Python `@uaip_command`** — register a Python function as a UAIP command (requires `PythonScriptPlugin` + `PythonExtensionReload` capability)
+- **Python `@uaip_command`** — register a Python function as a UAIP command (requires `PythonScriptPlugin` + `PythonExtensionLoad` capability)
 
 Project-specific extensions go in **separate plugins or modules**, not in the UAIP source tree. This keeps `git pull` clean when UAIP is updated.
 

@@ -87,19 +87,19 @@ Then restart the editor, or — if `AllowCapabilityReload=True` is set — call 
 
 Full reference: [Safety & Capabilities](safety.md).
 
-### Why is `PressKey` rejected even after I added `EditorKeyboardInput`?
+### Why is `PressKey` rejected even after I added `EditorKeyboardInputInject`?
 
 `PressKey` also requires the SafetyPolicy switch `AllowKeyboardInput=True` (deny-by-default at process level). Modifier keys (Ctrl/Alt/Shift/Cmd) additionally require `AllowKeyboardModifierInput=True`. The capability gates *which sessions can ask*; SafetyPolicy gates *whether the request is accepted at all*.
 
 ### Why is `ClickWidget` (or `InputText`, `FillForm`, `AcceptDialog`, …) refused with `CapabilityNotAvailable`?
 
-The commands that act on the editor UI need `EditorUIAutomationExecute` as well as `EditorUIAutomation`, and `EditorUIAutomationExecute` is DefaultDenied. Add this line under `[UAIP.SafetyPolicy]` in `Config/DefaultUAIP.ini` and restart the editor (or call `ReloadCapabilities`):
+The commands that act on the editor UI need `EditorUIAutomationExecute` as well as `EditorUIAutomationControl`, and `EditorUIAutomationExecute` is DefaultDenied. Add this line under `[UAIP.SafetyPolicy]` in `Config/DefaultUAIP.ini` and restart the editor (or call `ReloadCapabilities`):
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
 ```
 
-Granting it allows arbitrary code to run, and it reaches every session that no role excludes; read [Safety & Capabilities](safety.md#editor-operations) first. `RunEditorUtilityBlueprint` is the same kind of case with `EditorExecutionUtilityBlueprintExecute`.
+Granting it allows arbitrary code to run, and it reaches every session that no role excludes; read [Safety & Capabilities](safety.md#editor-operations) first. `RunEditorUtilityBlueprint` is the same kind of case with `EditorUtilityBlueprintExecute`.
 
 ### Does UAIP's safety cover the official MCP server of UE 5.9?
 

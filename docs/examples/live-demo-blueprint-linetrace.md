@@ -278,8 +278,8 @@ After Phase 3, the AI was asked to walk through the full command surface.
 ### Numbers on this build
 
 - **Total commands registered**: ~430 across all domains
-- **Capabilities granted**: 41 (`BlueprintGraphEdit`, `MaterialParameterEdit`, `PIEControl`,
-  `RuntimeInputInjection`, …)
+- **Capabilities granted**: 41 (`BlueprintGraphEdit`, `MaterialParameterEdit`, `RuntimePIEControl`,
+  `RuntimeInputInject`, …)
 - **Toolset bridge**: 0 in this session (requires `ToolsetRegistry` plugin)
 
 ### Domain breakdown
@@ -315,7 +315,7 @@ After Phase 3, the AI was asked to walk through the full command surface.
 Two layers gate every call:
 
 1. **Capabilities** (per-session) — observation commands are default-allow; mutations
-   (`BlueprintGraphEdit`, `RuntimeInputInjection`, etc.) are default-deny and must be
+   (`BlueprintGraphEdit`, `RuntimeInputInject`, etc.) are default-deny and must be
    explicitly listed in `Config/DefaultUAIP.ini`:
    ```ini
    [UAIP.SafetyPolicy]

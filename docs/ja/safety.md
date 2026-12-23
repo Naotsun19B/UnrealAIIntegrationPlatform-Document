@@ -83,7 +83,7 @@ flowchart LR
 
 ```ini
 [UAIP.Roles]
-+Role=(Name="reviewer", DeniedCapabilities=("BlueprintEdit","AssetCreate","AssetDelete","EditorActorEdit"))
++Role=(Name="reviewer", DeniedCapabilities=("BlueprintEdit","AssetCreate","AssetDelete","ActorEdit"))
 +Role=(Name="implementer", DeniedCapabilities=())
 
 ; 役割を運べない Transport（後述）も併用する場合のみ必要
@@ -170,7 +170,7 @@ UE 5.8 / 5.9 では、公式 MCP の組み込み条件が Game 部品の生成�
 
 ## Capability リファレンス
 
-各コマンドは必要な Capability を宣言しています。プロセスが必要な Capability をすべて持っており（Layer 1）、かつセッションが役割に束縛されている場合はその役割がいずれも拒否していないとき（Layer 1.5）だけコマンドを実行できます。Capability には **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）の 2 種類があります。
+各コマンドは必要な Capability を宣言しています。プロセスが必要な Capability をすべて持っており（Layer 1）、かつセッションが役割に束縛されている場合はその役割がいずれも拒否していないとき（Layer 1.5）だけコマンドを実行できます。Capability には **DefaultAllow**（自動付与）と **DefaultDenied**（`Config/DefaultUAIP.ini` で明示的に有効化が必要）の 2 種類があります。2.0.0 では 102 個の Capability を改名し、旧名も引き続き効きます。[2.0.0 で改名した Capability](#200-で改名した-capability) を参照してください。
 
 🧩 付きの Capability はオプションプラグインへの依存があります。エディタビルド（ソースビルドでも Fab 配布の製品版バイナリでも同じ）では、**利用しているエンジンにそのプラグインが存在する限り** Capability は登録されます — プロジェクトの `.uproject` での明示宣言もリビルドも不要です。問題になるのはそのプラグインが**有効かどうか**だけです。無効なら Capability は登録されず、必要とするコマンドは `CommandNotFound` を返します — プラグインを有効にしてエディタを再起動すれば読み込まれます。プラグイン自体がこのエンジンバージョンに存在しない場合は有効化のしようがなく、`CommandNotFound` はその旨を案内します。`CompiledOut` の統合は、コードがバイナリに組み込まれていない統合です。ビルド時に統合先のプラグインが有効と判定されなかったか、エンジンバージョンが統合の対応バージョンより古い場合で、後者では `MissingPlugins` が空になり、`Remedy` に必要な最小エンジンバージョンが書かれます。パッケージしたゲームでは、組み込まれる統合はビルド構成で変わります。Shipping のゲームは従来どおりで、プロジェクトの `.uproject` で有効にしたプラグインの統合だけが組み込まれます。Shipping 以外（Development・DebugGame・Test）のゲームは、プラグインが存在する統合をすべて組み込むので、UAIP をエンジンにインストールしている場合（Fab 配布版など）でも、プロジェクトで有効にしたプラグインとの統合が使えます。パッケージで使えるのはそれらのプラグインとの統合だけです。プロジェクトで有効にしていないプラグインはパッケージに入らないためです。ビルド済みのバイナリとして UAIP をエンジンにインストールしている場合、`.uproject` にそのプラグインの `"Enabled": false` があっても、Shipping 以外のビルドからその統合は外れず、ビルドが Warning を出します。その記述を効かせるには、UAIP をプロジェクトの `Plugins` フォルダーに置き、プロジェクトと一緒にコンパイルしてください。例外は GameplayAbilities と CommonUI の統合で、Shipping 以外のゲームでも Shipping と同じく、UAIP をプロジェクトの `Plugins` フォルダーに置き、`.uproject` でプラグインを有効にしたときだけ組み込まれます。これらのプラグインは無効でも起動時にネイティブの Gameplay Tag を登録し（CommonUI はさらに自身のコンテンツを探し）、有効にしていないゲームで ensure を起こすためです。ビルド済みのバイナリは、ビルドしたエンジンと同じバージョンのエンジンの標準のプラグインの組を前提にしています。いずれの場合も `UAIP.Core.ListIntegrations` を呼べば、すべてのオプション統合の状態と対処が一度に分かり、該当コマンドの `CommandNotFound` 応答にも統合名と対処が直接付きます。
 
@@ -197,11 +197,11 @@ UE 5.8 / 5.9 では、公式 MCP の組み込み条件が Game 部品の生成�
 無償のデモ版は含まれるコマンドが一部だけですが、含まれないコマンドの Capability も、通常の既定ポリシーのまま**登録**します。そのため、Capability のカタログの形はどちらのエディションでも同じです。デモ版のどのコマンドも要求しない Capability には、**「このエディションでは使えない」の印**が付きます。印の付いた Capability は次のように振る舞います。
 
 - `QueryCapabilities` は、`RegisteredCapabilities` に `UnavailableReason: "NotInThisEdition"` と `IsGranted: false` を付けて列挙し、`UngrantedCapabilityCount` にも数えます。
-- 付与される経路が何であっても付与されません。`+AllowedCapabilities` への記載、コマンド Provider の宣言、DefaultAllow のいずれでも同じです（DefaultAllow の `LiveCoding` も、デモ版では付与されません）。`UAIP.Core.ReloadCapabilities` を呼んでも変わりません。
+- 付与される経路が何であっても付与されません。`+AllowedCapabilities` への記載、コマンド Provider の宣言、DefaultAllow のいずれでも同じです（DefaultAllow の `LiveCodingExecute` も、デモ版では付与されません）。`UAIP.Core.ReloadCapabilities` を呼んでも変わりません。
 - `[UAIP.SafetyPolicy]` の `AllowedCapabilities` に書くと、起動時にエディタが警告を出します: `Capability '<Name>' is granted in [UAIP.SafetyPolicy] but is not available in this edition of UAIP. The grant has no effect.` `DeniedCapabilities` に書いた場合は実際の状態と一致するので、この警告は出ません。
 - 製品版は何にも印を付けません。カタログも実効セットも従来と同じです。
 
-印は Capability の既定ポリシーを変えません。また、**デモ版の利用者が使えない Capability のすべてに印が付くわけではありません**。デモ版がそもそも登録しない Capability（`CommonUIProjectCodeExecution` が例）はカタログに現れず、印もありません。ini に書いても効果がない点は同じです。デモ版のコマンドが要求しうる Capability（`RuntimeCVarRead`、`BlackboardValueRead` など）には印が付きません。`EditorWindowStateControl` は、`SetEditorWindowState` がデモ版に含まれるので、デモ版にも登録され、印は付きません。
+印は Capability の既定ポリシーを変えません。また、**デモ版の利用者が使えない Capability のすべてに印が付くわけではありません**。デモ版がそもそも登録しない Capability（`RuntimeCommonUIProjectCodeExecute` が例）はカタログに現れず、印もありません。ini に書いても効果がない点は同じです。デモ版のコマンドが要求しうる Capability（`RuntimeCVarRead`、`RuntimeBlackboardValueRead` など）には印が付きません。`EditorWindowStateControl` は、`SetEditorWindowState` がデモ版に含まれるので、デモ版にも登録され、印は付きません。
 
 ---
 
@@ -264,24 +264,24 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorObservation` | スクリーンショット（`CaptureActiveWindowImage`、`CaptureEditorTabImage`、`CaptureGraphViewportImage`）および JSON 状態ダンプ（`DumpEditorState`、`DumpSlateTree`、`DumpSelectionState`、`DumpOutputLog`、`DumpMessageLog` など） |
+| `EditorWidgetInspect` | スクリーンショット（`CaptureActiveWindowImage`、`CaptureEditorTabImage`、`CaptureGraphViewportImage`）および JSON 状態ダンプ（`DumpEditorState`、`DumpSlateTree`、`DumpSelectionState`、`DumpOutputLog`、`DumpMessageLog` など） |
 | `EditorInspect` | Editor 状態の読み取り専用検査 — アセット・詳細パネル・ビューポート・グラフ情報。共有インフラコマンドが使用 |
-| `EditorUIAutomation` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた）。1.3.1 から、UI を操作する 15 のコマンド（一覧は [Editor operations](#エディタ操作) の `EditorUIAutomationExecute`）は `EditorUIAutomationExecute`（DefaultDenied）も要ります。見るだけのコマンドは、これまでどおりこの Capability だけで使えます |
+| `EditorUIAutomationControl` | UI 駆動コマンド — `ClickWidget`、`SelectMenuItem`、`InputText`、`SetCheckboxState`、`DragGraphNode`、`AcceptDialog`、`CancelDialog`、`InvokeContextMenuAction`、`WaitForWidget`、`FillForm`、`SnapshotUI`、`DismissMenus` など、およびその `Toolset.Editor.SlateInspector.*` ブリッジ版。ブリッジ版も同じ Capability を要求するようになった（旧リリースでは Capability チェックなしにディスパッチされていた）。1.3.1 から、UI を操作する 15 のコマンド（一覧は [Editor operations](#エディタ操作) の `EditorUIAutomationExecute`）は `EditorUIAutomationExecute`（DefaultDenied）も要ります。見るだけのコマンドは、これまでどおりこの Capability だけで使えます |
 | `EditorWorkspaceControl` | タブ・パネル管理 — タブの開閉、グラフエディタのフォーカス、エディタレイアウトの制御 |
-| `EditorLifecycle` | エディタライフサイクル操作 — `SaveAll`、`ShutdownEditor`、`RestartEditor` |
-| `EditorExecution` | エディタからの Automation Test 実行。`RunEditorUtilityBlueprint` は、さらに DefaultDenied の `EditorExecutionUtilityBlueprintExecute` も要ります（[Editor operations](#エディタ操作) を参照） |
-| `LiveCoding` | ホットリロード・Live Coding コンパイルのトリガー |
+| `EditorLifecycleControl` | エディタライフサイクル操作 — `SaveAll`、`ShutdownEditor`、`RestartEditor` |
+| `EditorExecute` | エディタからの Automation Test 実行。`RunEditorUtilityBlueprint` は、さらに DefaultDenied の `EditorUtilityBlueprintExecute` も要ります（[Editor operations](#エディタ操作) を参照） |
+| `LiveCodingExecute` | ホットリロード・Live Coding コンパイルのトリガー |
 | `CrashReportRead` | クラッシュレポート診断情報へのアクセス |
 | `AssetCreate` | コンテンツブラウザでの新規アセット作成 |
-| `AssetMutate` | 既存アセットのプロパティ変更 |
+| `AssetEdit` | 既存アセットのプロパティ変更 |
 | `AssetWindowControl` | アセットエディタの開閉 |
-| `PIEControl` | PIE セッション制御 — `StartPIE`、`StopPIE`、`PausePIE`、`ResumePIE`、`LoadMap` |
-| `RuntimeInspect` | ランタイムワールド状態の読み取り専用検査 — `DumpWorldState`、`DumpActorState`、`DumpComponentState`、`DumpRuntimeLog`、`CapturePerformanceSnapshot`、`SearchLoadedClasses`、および AI の感知を観測する 6 コマンド `DumpAIPerceptionState`、`GetPerceivedActors`、`GetActorPerceivers`、`DumpAIPerceptionSystemState`、`ExplainSightPerception`、`DumpAIPerceptionSenseConfigs`（最後の 1 つは `AIPerceptionConfigDump` も必要。[Runtime AI の感知](#runtime-ai-の感知) を参照）、BehaviorTree・Blackboard・StateTree の 15 コマンド `ListBehaviorTreeAgents`・`GetActiveBehaviorTreeNode`・`DumpBehaviorTreeState`・`GetBlackboardValues`・`DescribeBehaviorTreeWithProjectCode`・`StartBehaviorTreeCapture`・`GetBehaviorTreeEventLog`・`StopBehaviorTreeCapture`・`ListStateTreeComponents`・`GetActiveStateTreeState`・`DumpStateTreeState`・`DumpStateTreeInstanceData`・`StartStateTreeCapture`・`GetStateTreeEventLog`・`StopStateTreeCapture`（`GetBlackboardValues` は `BlackboardValueRead` も、`DescribeBehaviorTreeWithProjectCode` は `BlackboardValueRead` と `AIBehaviorProjectCodeExecution` も、`DumpStateTreeInstanceData` は `StateTreeInstanceDataDump` も必要。[Runtime AI のビヘイビアツリーと Blackboard](#runtime-ai-のビヘイビアツリーと-blackboard) と [Runtime StateTree の観測](#runtime-statetree-の観測) を参照）、および Chaos 破壊の 8 コマンド `ListGeometryCollections`、`DumpGeometryCollectionState`、`DumpChaosFieldState`、`StartDestructionCapture`、`GetDestructionEventLog`、`StopDestructionCapture`、`CaptureGeometryCollectionStrain`、`EnableForcedDestructionNotify`（最後の 1 つは `ChaosDestructionForceNotify` も必要で、これはデモ版では提供されない。[Runtime Chaos 破壊](#runtime-chaos-破壊) を参照）、および読み取り専用のナビゲーション 7 コマンド `DumpNavigationSystemState`、`FindPath`、`IsLocationReachable`、`DumpNavMeshTiles`、`QueryNavModifiers`、`GetPathFollowingState`、`WaitForNavigationBuild`（`FindPath` と `IsLocationReachable` は、8192 を超える探索ノードでは `RuntimeNavigationExtendedSearch` も必要。[Runtime ナビゲーション](#runtime-ナビゲーション) を参照）、およびアニメーションの 7 コマンド `DumpAnimInstanceState`、`GetAnimStateMachineStates`、`GetAnimBlendWeights`、`GetActiveMontages`、`GetAnimCurveValues`、`DumpAnimInstanceVariables`、`GetMotionMatchingState`（`DumpAnimInstanceVariables` は `AnimInstanceVariableDump` も必要。[Runtime アニメーション](#runtime-アニメーション) を参照）、およびネットワークの 5 コマンド `GetNetDriverState`、`ListNetConnections`、`DumpActorReplication`、`DumpReplicatedPropertyValues`、`CompareReplicatedProperties`（後ろの 2 つは `RuntimeReplicatedPropertyValueRead` も、`IncludeRemoteAddress` を指定した `ListNetConnections` は `RuntimeNetConnectionAddressRead` も必要。[Runtime ネットワークとレプリケーション](#runtime-ネットワークとレプリケーション) を参照）、および Subsystem の 2 コマンド `ListSubsystems`、`DumpSubsystemState`（後者は `SubsystemStateDump` も必要。[Runtime Subsystem](#runtime-subsystem) を参照）、およびゲームビューポートの UI の 3 コマンド `DumpGameViewportWidgets`、`FindGameViewportWidgets`、`DumpHUDState`（[Runtime ゲームビューポートの UI](#runtime-ゲームビューポートの-ui) を参照）、CommonUI の 4 コマンド `DumpActivatableStacks`、`GetInputState`、`GetActionDisplayNames`、`DescribeActivatableWidgetsWithProjectCode`（`GetActionDisplayNames` は `RuntimeWidgetTextRead` も、`DescribeActivatableWidgetsWithProjectCode` は `CommonUIProjectCodeExecution` も必要。[Runtime CommonUI の観測](#runtime-commonui-の観測) を参照）、および `EvaluateInputGateWithProjectCode`（`InputProjectCodeExecution` も必要。[Runtime ゲーム入力のゲート](#runtime-ゲーム入力のゲート) を参照） |
+| `RuntimePIEControl` | PIE セッション制御 — `StartPIE`、`StopPIE`、`PausePIE`、`ResumePIE`、`LoadMap` |
+| `RuntimeInspect` | ランタイムワールド状態の読み取り専用検査 — `DumpWorldState`、`DumpActorState`、`DumpComponentState`、`DumpRuntimeLog`、`CapturePerformanceSnapshot`、`SearchLoadedClasses`、および AI の感知を観測する 6 コマンド `DumpAIPerceptionState`、`GetPerceivedActors`、`GetActorPerceivers`、`DumpAIPerceptionSystemState`、`ExplainSightPerception`、`DumpAIPerceptionSenseConfigs`（最後の 1 つは `RuntimeAIPerceptionConfigRead` も必要。[Runtime AI の感知](#runtime-ai-の感知) を参照）、BehaviorTree・Blackboard・StateTree の 15 コマンド `ListBehaviorTreeAgents`・`GetActiveBehaviorTreeNode`・`DumpBehaviorTreeState`・`GetBlackboardValues`・`DescribeBehaviorTreeWithProjectCode`・`StartBehaviorTreeCapture`・`GetBehaviorTreeEventLog`・`StopBehaviorTreeCapture`・`ListStateTreeComponents`・`GetActiveStateTreeState`・`DumpStateTreeState`・`DumpStateTreeInstanceData`・`StartStateTreeCapture`・`GetStateTreeEventLog`・`StopStateTreeCapture`（`GetBlackboardValues` は `RuntimeBlackboardValueRead` も、`DescribeBehaviorTreeWithProjectCode` は `RuntimeBlackboardValueRead` と `RuntimeAIBehaviorProjectCodeExecute` も、`DumpStateTreeInstanceData` は `RuntimeStateTreeInstanceDataRead` も必要。[Runtime AI のビヘイビアツリーと Blackboard](#runtime-ai-のビヘイビアツリーと-blackboard) と [Runtime StateTree の観測](#runtime-statetree-の観測) を参照）、および Chaos 破壊の 8 コマンド `ListGeometryCollections`、`DumpGeometryCollectionState`、`DumpChaosFieldState`、`StartDestructionCapture`、`GetDestructionEventLog`、`StopDestructionCapture`、`CaptureGeometryCollectionStrain`、`EnableForcedDestructionNotify`（最後の 1 つは `RuntimeChaosDestructionForcedNotifyControl` も必要で、これはデモ版では提供されない。[Runtime Chaos 破壊](#runtime-chaos-破壊) を参照）、および読み取り専用のナビゲーション 7 コマンド `DumpNavigationSystemState`、`FindPath`、`IsLocationReachable`、`DumpNavMeshTiles`、`QueryNavModifiers`、`GetPathFollowingState`、`WaitForNavigationBuild`（`FindPath` と `IsLocationReachable` は、8192 を超える探索ノードでは `RuntimeNavigationExtendedSearchExecute` も必要。[Runtime ナビゲーション](#runtime-ナビゲーション) を参照）、およびアニメーションの 7 コマンド `DumpAnimInstanceState`、`GetAnimStateMachineStates`、`GetAnimBlendWeights`、`GetActiveMontages`、`GetAnimCurveValues`、`DumpAnimInstanceVariables`、`GetMotionMatchingState`（`DumpAnimInstanceVariables` は `RuntimeAnimInstanceVariableRead` も必要。[Runtime アニメーション](#runtime-アニメーション) を参照）、およびネットワークの 5 コマンド `GetNetDriverState`、`ListNetConnections`、`DumpActorReplication`、`DumpReplicatedPropertyValues`、`CompareReplicatedProperties`（後ろの 2 つは `RuntimeNetworkReplicatedPropertyValueRead` も、`IncludeRemoteAddress` を指定した `ListNetConnections` は `RuntimeNetworkConnectionAddressRead` も必要。[Runtime ネットワークとレプリケーション](#runtime-ネットワークとレプリケーション) を参照）、および Subsystem の 2 コマンド `ListSubsystems`、`DumpSubsystemState`（後者は `RuntimeSubsystemStateRead` も必要。[Runtime Subsystem](#runtime-subsystem) を参照）、およびゲームビューポートの UI の 3 コマンド `DumpGameViewportWidgets`、`FindGameViewportWidgets`、`DumpHUDState`（[Runtime ゲームビューポートの UI](#runtime-ゲームビューポートの-ui) を参照）、CommonUI の 4 コマンド `DumpActivatableStacks`、`GetInputState`、`GetActionDisplayNames`、`DescribeActivatableWidgetsWithProjectCode`（`GetActionDisplayNames` は `RuntimeWidgetTextRead` も、`DescribeActivatableWidgetsWithProjectCode` は `RuntimeCommonUIProjectCodeExecute` も必要。[Runtime CommonUI の観測](#runtime-commonui-の観測) を参照）、および `EvaluateInputGateWithProjectCode`（`RuntimeInputProjectCodeExecute` も必要。[Runtime ゲーム入力のゲート](#runtime-ゲーム入力のゲート) を参照） |
 | `RuntimeCapture` | ランタイムキャプチャ — `CaptureViewportImage`、`CheckpointCapture`（後者は `RuntimeInspect` も必要） |
-| `RuntimeExecution` | PIE または Standalone での機能テスト・Automation Test の実行 |
+| `RuntimeAutomationTestExecute` | PIE または Standalone での機能テスト・Automation Test の実行 |
 | `RuntimeGASInspect` 🧩 | PIE 中の GAS 状態読み取り — `GetAttributeValues`、`GetActiveEffects`、`GetGrantedAbilities`、`GetActiveTags`、`FindAttributeSetClasses`（`GameplayAbilities` プラグイン必須） |
 | `RuntimeNiagaraInspect` 🧩 | PIE 中の Niagara コンポーネント状態読み取り — `GetUserVariables`、`GetVariable`（`Niagara` プラグイン必須） |
-| `SandboxObserve` 🧩 | アクティブな Sandbox の観測 — `GetSandboxStatus`、`GetSandboxChanges`（`FileSandbox` プラグイン必須） |
+| `SandboxInspect` 🧩 | アクティブな Sandbox の観測 — `GetSandboxStatus`、`GetSandboxChanges`（`FileSandbox` プラグイン必須） |
 | `RuntimeInsightsInspect` | Unreal Insights トレースの読み取り専用検査 — `ListTraceChannels`、`GetTraceStatus`、`ListTraceFiles`。トレースの開始・停止・変更は一切できません |
 | `RuntimeSaveGameInspect` | セーブスロットとスナップショットの読み取り専用の確認 — `ListSaveGameSlots`、`GetSaveGameInfo`、`ListSaveGameSnapshots`。名前・サイズ・日時・ヘッダのメタ情報・内容のハッシュを返します。スロットに保存された値は返さず、クラスも読み込みません。[Runtime SaveGame スロット](#runtime-savegame-スロット) を参照 |
 | `ArtifactContentRead` | セッションが生成した成果物の保存内容を読み出す — `UAIP.Core.Artifacts.GetArtifact`。他のセッションの成果物には届かない |
@@ -300,9 +300,9 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | `BlueprintEdit` | Blueprint アセットのコンパイルと構造検査 |
 | `BlueprintVariableEdit` | Blueprint 変数の追加・削除・変更 |
 | `BlueprintGraphEdit` | Blueprint グラフへのノード追加・削除・接続、親クラスまたはインターフェースの関数をオーバーライドする関数グラフの追加、`ApplyBlueprintGraphEdit` によるグラフの宣言的な編集（Experimental）。⚠️ **エディタで開いているすべてのマップのレベル Blueprint** にも届くようになった — 下の注記を参照 |
-| `BlueprintUnrestrictedNodePlace` | 次の場合に `BlueprintGraphEdit` に**加えて**必要: コードを実行しうる関数（コンソールコマンドの実行、URL やほかのアプリケーションの起動、エディタの終了、呼び出し側が選んだパスへのファイルの書き込み、エディタ専用・開発用・クック対象外のモジュールの関数すべて（Python を含む）、モジュールを判別できない関数）の呼び出しを置くとき、Editor Utility の Blueprint にあらゆる関数の呼び出しを置くとき、そうした呼び出しのピンを書き換える・接続するとき（`SetPinDefaultValue`、`ConnectBlueprintPins`）。`AddGraphNodeByAction` は、何を置くかに関わらず常に要求し、`ApplyBlueprintGraphEdit` も `ActionId` でアクションを置くノード定義には要求する。コマンドの実行中に解決した関数から決まるので、`AddGraphNode`・`ApplyBlueprintGraphEdit`・`SetPinDefaultValue`・`ConnectBlueprintPins` の宣言する `RequiredCapabilities` には現れない。拒否のメッセージが名前を示す。[コマンド — コードを実行しうる関数の呼び出し](commands.md#コードを実行しうる関数の呼び出し) を参照 |
-| `BlueprintReferencedGuidRegenerate` | `RegenerateGraphNodeGuid` と `RegenerateGraphGuid` が、ほかのアセットから参照されうるノードやグラフに新しい ID を振るときに必要: コンポーネントノード、Anim Blueprint のすべてのノードとグラフ、クラスがエンジンの `BlueprintGraph` モジュールで定義されていないノード（プロジェクトやプラグインのモジュールのクラス。エンジンの Event ノードの派生を含む）、折りたたみノードが持つグラフ以外のすべてのグラフ。イベントとカスタムイベントのノードは Capability なしで振り直せ、呼び出し側の Blueprint を保存するまで名前は変わらないという警告が付く。コマンドの実行中に対象から決まるので、どちらのコマンドの宣言する `RequiredCapabilities` にも現れない。無ければ `CapabilityNotAvailable` で断られる（明示的に拒否していれば `PolicyViolation`）。持っているときは、新しい ID で壊れうる参照が `Warnings` に載る。[コマンド — グラフの読み取りと GUID の修復](commands.md#グラフの読み取りと-guid-の修復4) を参照 |
-| `BlueprintUnrestrictedVariableType` | `AddBlueprintVariable` が、エンジンの変数型の規則が断る型の変数を追加するときに必要: `BlueprintType`（または `BlueprintSpawnableComponent`）が自身にも祖先にも無いクラス、`NotBlueprintType` のクラス、`BlueprintType` の無い構造体、`BlueprintInternalUseOnly` の構造体。既定で拒否。無ければ `CapabilityNotAvailable` と `Result.Reason: DisallowedBlueprintVariableType` で拒否し（運用者が明示的に拒否していれば `PolicyViolation` と `Result.Reason: DisallowedBlueprintVariableTypeDenied`）、Blueprint は変わりません。以前は `InvalidParams` で拒否していました。付与すると、エディタの変数型メニューが出さない型の変数を追加できます。そうした変数はグラフで使えない、または Blueprint がコンパイルできなくなることがあります |
+| `BlueprintUnrestrictedNodeEdit` | 次の場合に `BlueprintGraphEdit` に**加えて**必要: コードを実行しうる関数（コンソールコマンドの実行、URL やほかのアプリケーションの起動、エディタの終了、呼び出し側が選んだパスへのファイルの書き込み、エディタ専用・開発用・クック対象外のモジュールの関数すべて（Python を含む）、モジュールを判別できない関数）の呼び出しを置くとき、Editor Utility の Blueprint にあらゆる関数の呼び出しを置くとき、そうした呼び出しのピンを書き換える・接続するとき（`SetPinDefaultValue`、`ConnectBlueprintPins`）。`AddGraphNodeByAction` は、何を置くかに関わらず常に要求し、`ApplyBlueprintGraphEdit` も `ActionId` でアクションを置くノード定義には要求する。コマンドの実行中に解決した関数から決まるので、`AddGraphNode`・`ApplyBlueprintGraphEdit`・`SetPinDefaultValue`・`ConnectBlueprintPins` の宣言する `RequiredCapabilities` には現れない。拒否のメッセージが名前を示す。[コマンド — コードを実行しうる関数の呼び出し](commands.md#コードを実行しうる関数の呼び出し) を参照 |
+| `BlueprintReferencedGuidEdit` | `RegenerateGraphNodeGuid` と `RegenerateGraphGuid` が、ほかのアセットから参照されうるノードやグラフに新しい ID を振るときに必要: コンポーネントノード、Anim Blueprint のすべてのノードとグラフ、クラスがエンジンの `BlueprintGraph` モジュールで定義されていないノード（プロジェクトやプラグインのモジュールのクラス。エンジンの Event ノードの派生を含む）、折りたたみノードが持つグラフ以外のすべてのグラフ。イベントとカスタムイベントのノードは Capability なしで振り直せ、呼び出し側の Blueprint を保存するまで名前は変わらないという警告が付く。コマンドの実行中に対象から決まるので、どちらのコマンドの宣言する `RequiredCapabilities` にも現れない。無ければ `CapabilityNotAvailable` で断られる（明示的に拒否していれば `PolicyViolation`）。持っているときは、新しい ID で壊れうる参照が `Warnings` に載る。[コマンド — グラフの読み取りと GUID の修復](commands.md#グラフの読み取りと-guid-の修復4) を参照 |
+| `BlueprintUnrestrictedVariableTypeEdit` | `AddBlueprintVariable` が、エンジンの変数型の規則が断る型の変数を追加するときに必要: `BlueprintType`（または `BlueprintSpawnableComponent`）が自身にも祖先にも無いクラス、`NotBlueprintType` のクラス、`BlueprintType` の無い構造体、`BlueprintInternalUseOnly` の構造体。既定で拒否。無ければ `CapabilityNotAvailable` と `Result.Reason: DisallowedBlueprintVariableType` で拒否し（運用者が明示的に拒否していれば `PolicyViolation` と `Result.Reason: DisallowedBlueprintVariableTypeDenied`）、Blueprint は変わりません。以前は `InvalidParams` で拒否していました。付与すると、エディタの変数型メニューが出さない型の変数を追加できます。そうした変数はグラフで使えない、または Blueprint がコンパイルできなくなることがあります |
 | `BlueprintUnverifiedPinValueRead` | `GetPinDefaultValue` が、定義を解決できなかったピン（`UnverifiedMaskedFields` に載るピン）の平文を返すために、秘密値の設定の 3 層（[秘密値の平文での読み取り](#秘密値の平文での読み取り) を参照）に**加えて**必要。そうしたピンに限り、かつ 3 層がすでに平文を許しているときにだけ問われます。無い、または運用者が拒否しているときは、ピンは伏せられたままで、`Result.SecretValuesWithheldReason` は `SecretValuesWithheldUnverified` になり、`SecretFieldValues` は返りません。ほかの読み取りコマンドには影響しません。付与すると、秘密かどうか UAIP が判別できなかったピンの値が漏れうります |
 | `BlueprintComponentEdit` | Blueprint SCS コンポーネントの追加・削除・リネーム・親変更・複製・プロパティ編集 |
 | `AnimBlueprintGraphEdit` | AnimGraph へのノード追加・削除・接続、Anim Blueprint のコンパイル |
@@ -318,7 +318,7 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 > - **その警告が区別できないもの。** 警告は UAIP の Blueprint 編集とそれ以外を区別するので、ほかの UAIP のコマンドによる変更（`SetActorTransform` でアクターを動かしたなど）も「Blueprint 編集によらない変更」として警告の対象になります。UAIP の Blueprint 編集の後、保存の前に人が同じマップに加えた変更は区別できないので、警告は出ません。World Partition のマップでは、外部アクタのパッケージにだけある変更は、警告がマップのパッケージを見るため拾えないことがあります。
 > - **マップを切り替える前に保存してください。** レベル Blueprint はマップの中にあるので、その未保存の変更はマップと一緒に扱われます。
 >
-> ⚠️ **`BlueprintUnrestrictedNodePlace` が塞がないもの。** この Capability が制御するのは、コードを実行しうる関数の呼び出しの配置と、そのピンの書き換え・接続です。次の経路は、通常の Blueprint の Capability だけを持つセッションにも開いたままです。コードを実行させたくないセッションに `BlueprintGraphEdit` / `BlueprintVariableEdit` を付与する前に考慮してください。
+> ⚠️ **`BlueprintUnrestrictedNodeEdit` が塞がないもの。** この Capability が制御するのは、コードを実行しうる関数の呼び出しの配置と、そのピンの書き換え・接続です。次の経路は、通常の Blueprint の Capability だけを持つセッションにも開いたままです。コードを実行させたくないセッションに `BlueprintGraphEdit` / `BlueprintVariableEdit` を付与する前に考慮してください。
 >
 > - この Capability が判定に使う一覧に無い、コードを実行しうる関数。
 > - コードを実行するノードの引数にすでにつながっている変数の既定値を、`SetBlueprintVariableDefault` で変える。
@@ -326,16 +326,16 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 > - 人が作った、コードを実行する処理を包んでその引数をパラメータとして受け取る Blueprint の関数・マクロを呼び、引数を入れる — Blueprint 自身の関数の普通の `FunctionCall` には追加の Capability は要りません。
 > - コードを実行するノードの引数の上流にある Pure なノード（文字列の結合など）のピンを書き換える。判定するのは関数の呼び出しのノードそのものだけです。
 > - 非同期タスクのノードのように、関数を参照せずにコードを実行しうるノード。置くには常にこの Capability を要求する `AddGraphNodeByAction` が要りますが、すでにあるノードのピンの書き換え・接続は判定しません。
-> - Widget Blueprint の PreConstruct イベント（Designer のプレビューのために実行される）と Construction Script。どちらもエディタが `EditorExecution` 無しに実行します。
+> - Widget Blueprint の PreConstruct イベント（Designer のプレビューのために実行される）と Construction Script。どちらもエディタが `EditorExecute` 無しに実行します。
 
 #### Level / アクター / プロパティ編集
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorActorEdit` | Level Editor でのアクターの生成・削除・トランスフォーム変更、`UAIP.Editor.Level.SelectActors` によるアクター選択の変更（`EditorInspect` も必要） |
-| `EditorLevelLoad` | エディタビューポートでのレベルオープン・新規作成 |
+| `ActorEdit` | Level Editor でのアクターの生成・削除・トランスフォーム変更、`UAIP.Editor.Level.SelectActors` によるアクター選択の変更（`EditorInspect` も必要） |
+| `LevelLoad` | エディタビューポートでのレベルオープン・新規作成 |
 | `EditorViewportControl` | Level Editor ビューポートカメラの操作 — `FocusOnActors`、`GetCameraTransform`、`SetCameraTransform`。UE 5.8 以前の `FocusOnActors` は `EditorInspect` も必要 |
-| `ActorComponentEdit` | **レベルに配置済みのアクター**に対するコンポーネントの追加・削除・付け替えと、そのプロパティの書き込み — `AddActorComponent`、`DeleteActorComponent`、`ReparentActorComponent`、`SetActorComponentProperty`。`EditorActorEdit` と分けてあるのは、変えるものが違うため — あちらはアクターそのものを動かし・消すもので、こちらはアクターが何でできていて、どう設定されているかを変えるもの。コンポーネントのプロパティの読み取り（`GetActorComponentProperty`）と一覧取得（`ListActorComponents`）には `EditorInspect` だけで足りる。値が参照や複合型である書き込みには、加えて `PropertyReferenceEdit` / `PropertyStructuredEdit` が必要 — どちらが要るかは先に `GetActorComponentProperty` を呼べば分かる |
+| `ActorComponentEdit` | **レベルに配置済みのアクター**に対するコンポーネントの追加・削除・付け替えと、そのプロパティの書き込み — `AddActorComponent`、`DeleteActorComponent`、`ReparentActorComponent`、`SetActorComponentProperty`。`ActorEdit` と分けてあるのは、変えるものが違うため — あちらはアクターそのものを動かし・消すもので、こちらはアクターが何でできていて、どう設定されているかを変えるもの。コンポーネントのプロパティの読み取り（`GetActorComponentProperty`）と一覧取得（`ListActorComponents`）には `EditorInspect` だけで足りる。値が参照や複合型である書き込みには、加えて `PropertyReferenceEdit` / `PropertyStructuredEdit` が必要 — どちらが要るかは先に `GetActorComponentProperty` を呼べば分かる |
 | `ComponentCustomTypeEdit` | そのクラスのコンポーネントの**インスタンス数が増える**操作で、かつそのクラスが `/Script/Engine` と `/Script/LiveLinkComponents` のいずれでも宣言されていない場合に、コマンド自身の Capability に**加えて**必要になる（プロジェクトの C++ が定義したコンポーネント、他プラグイン（Niagara などエンジン同梱プラグインを含む）が定義したもの、Blueprint 由来のコンポーネントクラスが該当）。該当する 3 コマンドが共有する — `AddActorComponent`（インスタンス側。`ActorComponentEdit` と併用）と `AddBlueprintComponent` / `DuplicateBlueprintComponent`（Blueprint / SCS 側。`BlueprintComponentEdit` と併用）。1 つの名前に統一しているのは、片方の経路にだけ付与しても、もう一方から同じクラスへ到達できてしまわないようにするため。⚠️ **Blueprint 側の 2 コマンドにとっては挙動の変更です** — 下の Note を参照。コンポーネントの削除・リネーム・付け替え・プロパティ書き込みは対象**外**（いずれもインスタンス数を増やさないため） |
 | `PropertyEdit` | 詳細パネル経由でのアクター / アセットプロパティの読み書き（`GetActorProperty`、`SetActorProperty`、`GetAssetProperty`、`SetAssetProperty` など）。⚠️ `SetAssetProperty` は、専用のコマンドが扱う Blueprint の中のオブジェクト — ウィジェット、ウィジェットのスロットやアニメーション、Blueprint で追加したコンポーネント、コンポーネントの構成、グラフやノード、クラスの既定値 — を書かなくなった。このため `PropertyEdit` で `WidgetPropertyEdit`・`BlueprintComponentEdit`・`BlueprintGraphEdit` など、それらのコマンドの Capability を迂回することはできない。拒否のメッセージが使うべきコマンドを示す。[コマンド — UAIP.Editor.Property](commands.md#uaipeditorproperty) を参照。シーケンスの中の部品（セクション・トラックなど）を書くには、Sequencer の Capability も必要です — [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) |
 | `PropertyReferenceEdit` | 値がオブジェクト / クラス / ソフト / ウィーク / レイジー / インターフェース参照、デリゲート、フィールドパスであるか、それらを（どの深さであれ）内包するプロパティの書き込み。参照を空にする操作にも必要 — 依存関係を付けることと外すことは同じ種類の変更であるため |
@@ -344,9 +344,9 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | `StateTreeNodeReferenceEdit` | 参照へ到達しうる型を持つ StateTree ノードプロパティの書き込み。汎用の `PropertyReferenceEdit` ではなくこちらを要求するのは、StateTree の参照を開くことが他のすべての参照を開くことにならないようにするため |
 | `EQSNodePropertyReferenceEdit` | 参照へ到達しうる型を持つ EQS の生成器・テストのプロパティの書き込み。`FAIDataProvider` のプロパティにも必要で、これは値が定数を表すかバインディングを表すかに関わらず `UAIDataProvider` のポインタを保持するため |
 | `BehaviorTreeNodeReferenceEdit` | 参照へ到達しうる型を持つビヘイビアツリーのノードプロパティの書き込み。ブラックボードのキー選択は専用の経路で書かれるため対象外 |
-| `WorldConditionPropertyReferenceEdit` | 参照へ到達しうる型を持つ World Condition のプロパティの書き込み |
-| `ProjectConfigEdit` | プロジェクト設定の読み書き（`GetProjectSetting`、`SetProjectSetting`） |
-| `EditorUndoRedo` | エディタ操作の Undo / Redo。⚠️ Widget Blueprint のコマンドと組み合わせると、パスワード欄の門が弱まる: `SetWidgetProperties` でパスワード欄を普通の欄に変えるには秘密値を読む許可が要るが、同じエディタのセッションで先に行われた `IsPassword` の変更（人によるものなど）を Undo で戻すのには要らない |
+| `WorldConditionsPropertyReferenceEdit` | 参照へ到達しうる型を持つ World Condition のプロパティの書き込み |
+| `ConfigProjectFileEdit` | プロジェクト設定の読み書き（`GetProjectSetting`、`SetProjectSetting`） |
+| `EditorUndoHistoryControl` | エディタ操作の Undo / Redo。⚠️ Widget Blueprint のコマンドと組み合わせると、パスワード欄の門が弱まる: `SetWidgetProperties` でパスワード欄を普通の欄に変えるには秘密値を読む許可が要るが、同じエディタのセッションで先に行われた `IsPassword` の変更（人によるものなど）を Undo で戻すのには要らない |
 | `PropertyDefaultValuePropagationOutsideContentRootsEdit` | `SetBlueprintComponentProperty`・`SetBlueprintDefault`・`SetBlueprintVariableDefault` が書く値が、UAIP が書き込みを届かせる場所の外のインスタンスにも届くときに要る（下の注を参照）。既定では禁止 |
 
 > **`PropertyDefaultValuePropagationOutsideContentRootsEdit`**: Blueprint の既定値や Blueprint のコンポーネントのプロパティを書くと、詳細パネルと同じく、その Blueprint のインスタンスのうち、値を受け継いでいるもの（レベルに置いたアクターと、派生した Blueprint）へ新しい値が届きます。個別の値を持つインスタンスは値を保ちますが、エディタはそれにも手を触れるので、下の判定に数えます。詳細パネルはマウントポイントを区別しませんが、UAIP は書き込みを `/Game/` と、運用者が `AdditionalContentRoots` で足した場所にだけ届かせ、それ以外のマウントポイントは AI から読み取り専用として扱います。そのため、その Blueprint のインスタンス（個別の値を持つものも含む）にこれらのルートの外のパッケージ（プラグインのコンテンツフォルダーのレベルなど）のものがあると、この Capability が無い限り、3 つのコマンドは何も変えずに書き込み全体を断ります。断るときのエラーは `CapabilityNotAvailable`（`Result.MissingCapabilities` を伴う）で、運用者がこの Capability を明示的に禁止している場合は `PolicyViolation`（`Result.DeniedCapabilities` を伴う）です。どちらにも、ルートの外のパッケージの名前を `Result.PackagesOutsideWritableRoots` に載せます。この Capability を付与すると、詳細パネルと同じく値が届きます。
@@ -368,14 +368,14 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | Capability | 有効になる操作 |
 |---|---|
 | `AssetDelete` | アセットの永続削除 |
-| `FolderDelete` | コンテンツフォルダの永続削除 |
-| `AssetFolderRefactor` | アセットとフォルダの移動・リネーム |
-| `RedirectorFixup` | 古いアセットリダイレクタの修正 |
-| `ShaderCompilation` | シェーダーコンパイルの制御とステータス照会 |
-| `ContentBrowserNavigate` | Content Browser のナビゲートとアセット選択 — `SelectAssets`、`SetContentBrowserPath`（native および bridge） |
-| `PrimaryAssetTypeAdd` | `PrimaryAssetType` を `PrimaryAssetTypesToScan` に追加（`AddPrimaryAssetType`、`DefaultGame.ini` へ永続化） |
-| `PrimaryAssetTypeRemove` | `PrimaryAssetType` を `PrimaryAssetTypesToScan` から削除（`RemovePrimaryAssetType`、永続化） |
-| `PrimaryAssetRulesOverride` | 指定 `PrimaryAssetId` の Rule をメモリ内で一時的に上書き（`SetPrimaryAssetRules`、非永続） |
+| `AssetFolderDelete` | コンテンツフォルダの永続削除 |
+| `AssetFolderEdit` | アセットとフォルダの移動・リネーム |
+| `AssetRedirectorEdit` | 古いアセットリダイレクタの修正 |
+| `ShaderBuild` | シェーダーコンパイルの制御とステータス照会 |
+| `ContentBrowserControl` | Content Browser のナビゲートとアセット選択 — `SelectAssets`、`SetContentBrowserPath`（native および bridge） |
+| `PrimaryAssetTypeRegistrationCreate` | `PrimaryAssetType` を `PrimaryAssetTypesToScan` に追加（`AddPrimaryAssetType`、`DefaultGame.ini` へ永続化） |
+| `PrimaryAssetTypeRegistrationDelete` | `PrimaryAssetType` を `PrimaryAssetTypesToScan` から削除（`RemovePrimaryAssetType`、永続化） |
+| `PrimaryAssetRuleOverrideEdit` | 指定 `PrimaryAssetId` の Rule をメモリ内で一時的に上書き（`SetPrimaryAssetRules`、非永続） |
 | `PrimaryAssetLoad` | `PrimaryAsset` を明示的にメモリへロード（`LoadPrimaryAsset`） |
 | `PrimaryAssetUnload` | `PrimaryAsset` を明示的にメモリからアンロード（`UnloadPrimaryAsset`） |
 
@@ -387,7 +387,7 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | `MaterialParameterEdit` | Material パラメータ値とデフォルト値の変更 |
 | `MaterialCustomNodeEdit` | `AddMaterialNode` の `ExpressionClass` が `UMaterialExpressionCustom` / `UMaterialExpressionCustomOutput`、またはそのいずれかの派生クラス（任意の HLSL を含められる）のとき、どのモジュール由来かに関わらず必要。この変更以前から登録されていたが、これまでどのコマンドも要求していなかった |
 | `MaterialCustomTypeEdit` | `AddMaterialNode` の `ExpressionClass` がエンジン組み込みモジュール（`Engine` / `RenderCore` / `MaterialEditor` / `Landscape`）以外 — プロジェクトやプラグインが定義した `UMaterialExpression` 派生クラス — のとき必要。プロジェクト定義かつカスタム HLSL のクラスは `MaterialCustomNodeEdit` とあわせて両方が必要 |
-| `MaterialUnappliedEditorChangesApply` | Material の書き込みのコマンドのうち Apply するもの（`AddMaterialNode`・`DeleteMaterialNode`・`ConnectMaterialPins`・`DisconnectMaterialPins`・`SetMaterialParameterValue`）と `CompileMaterial` が、開いた Material エディタにまだ適用していない変更があっても、作業コピーをアセットへ適用できるようにする。適用は作業コピーを丸ごと写すので、その変更（人の編集、または先の書き込みが作業コピーに残したもの）もコマンドの結果と一緒に確定する。既定で拒否。付与が無くてもコマンドは成功し、結果を作業コピーに残す（`EditorSync.ApplyDeferredReason: UnappliedEditorChanges`、`WorkingCopyOnly: true`）。そのとき `EditorSync.ApplyRequiredCapability` にこの Capability の名前が入る。コンパイルエラーがあれば、付与があっても `CompileErrors` で Apply を止める。`ArrangeMaterialGraph` と `RefreshMaterial` は Apply しないので、効かない。[コマンド — Material](commands.md#uaipeditormaterial) を参照 |
+| `MaterialUnappliedEditorChangeApply` | Material の書き込みのコマンドのうち Apply するもの（`AddMaterialNode`・`DeleteMaterialNode`・`ConnectMaterialPins`・`DisconnectMaterialPins`・`SetMaterialParameterValue`）と `CompileMaterial` が、開いた Material エディタにまだ適用していない変更があっても、作業コピーをアセットへ適用できるようにする。適用は作業コピーを丸ごと写すので、その変更（人の編集、または先の書き込みが作業コピーに残したもの）もコマンドの結果と一緒に確定する。既定で拒否。付与が無くてもコマンドは成功し、結果を作業コピーに残す（`EditorSync.ApplyDeferredReason: UnappliedEditorChanges`、`WorkingCopyOnly: true`）。そのとき `EditorSync.ApplyRequiredCapability` にこの Capability の名前が入る。コンパイルエラーがあれば、付与があっても `CompileErrors` で Apply を止める。`ArrangeMaterialGraph` と `RefreshMaterial` は Apply しないので、効かない。[コマンド — Material](commands.md#uaipeditormaterial) を参照 |
 
 > **Note**: `MaterialCustomNodeEdit` / `MaterialCustomTypeEdit`、（上の [Blueprint・AnimBlueprint 編集](#blueprintanimblueprint-編集) にある）`AnimBlueprintCustomTypeEdit`、（下の [Motion Matching / Pose Search 編集](#motion-matching--pose-search-編集) にある）`MotionMatchingCustomTypeEdit`、（下の [Sequencer 編集](#sequencer-編集) にある）`SequencerCustomTypeEdit`、（下の [ControlRig 編集](#controlrig-編集) にある）`ControlRigCustomTypeEdit`、（下の [AI システム](#ai-システム) にある）`BehaviorTreeCustomTypeEdit` / `BehaviorTreeExternalBehaviorNodeEdit` / `BlackboardReferenceKeyTypeEdit`、（下の [StateTree 編集](#statetree-編集) にある）`StateTreeCustomTypeEdit`、（下の [SoundCue 編集](#soundcue-編集) にある）`SoundCueCustomTypeEdit`、（下の [ゲームプレイシステム](#ゲームプレイシステム) にある）`EnhancedInputCustomTypeEdit`、および（下の [オプショングラフエディタ](#オプショングラフエディタ) にある）`MetaSoundCustomTypeEdit` / `EQSCustomTypeEdit` / `EQSDelegatedGeneratorEdit` / `WorldConditionsCustomTypeEdit` / `ConversationCustomTypeEdit` は、ゲートされた型のノードを追加するときだけでなく、その既存ノードに触るあらゆる操作 — 編集・接続・切断・コンパイル・Reparent・削除 — でも同じ Capability があらためて確認されます。⚠️ この変更以前は、こうしたノードの削除・切断は無条件でゲートされていませんでした。もう追加できない型であることは、それ自体では既存ノードを削除・切断できない理由にはなりません。詳細は [コマンドリファレンス — Capability でゲートされたカスタム型](commands.md#capability-でゲートされたカスタム型) を参照してください。
 
@@ -404,7 +404,7 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | Capability | 有効になる操作 |
 |---|---|
 | `PhysicsAssetEdit` | Physics Asset のシェイプと制約の追加・削除・変更。`SetBodyPhysicsMode` と `SetBodyMassScale` にも `PhysicsBodyEdit` とあわせて必要 |
-| `PhysicsBodyEdit` | Physics Asset ボディの追加・削除およびボディプロパティの変更（PhysicsMode、MassScale、CollisionProfile、Damping、Offset）。`SetBodyPhysicsMode` と `SetBodyMassScale` は `PhysicsAssetEdit` も必要 |
+| `PhysicsAssetBodyEdit` | Physics Asset ボディの追加・削除およびボディプロパティの変更（PhysicsMode、MassScale、CollisionProfile、Damping、Offset）。`SetBodyPhysicsMode` と `SetBodyMassScale` は `PhysicsAssetEdit` も必要 |
 
 #### Skeleton / SkeletalMesh 編集
 
@@ -430,15 +430,15 @@ Engine 本体の `UAF` プラグインが必要で、無効な場合は以下の
 | Capability | 有効になる操作 |
 |---|---|
 | `GeometryCollectionCreate` | Static Mesh から新規 `UGeometryCollection` を作成（`CreateGeometryCollectionFromStaticMesh` 🧩、`GeometryCollectionPlugin` が必要）、および片方のコレクションのジオメトリをもう片方へマージ（`MergeGeometryCollectionAssets`、プラグイン依存なし） |
-| `GeometryCollectionFracture` 🧩 | コレクションをフラクチャ（`FractureGeometryCollectionUniform` / `Voronoi` / `Plane` / `Slice` / `Brick` / `WithMesh` / `WithMeshArray`）、ボーンのマージ・削除（`MergeGeometryCollectionBones`・`DeleteGeometryCollectionBranch`）、微小ジオメトリのマージ（`FixGeometryCollectionTinyGeometry`）、非連結アイランドの分割（`SplitGeometryCollectionIslands`）、構造的不整合のクリーンアップ（`ValidateGeometryCollection`）— 計 12 コマンド、いずれも `Fracture` プラグインが必要 |
+| `GeometryCollectionTopologyEdit` 🧩 | コレクションをフラクチャ（`FractureGeometryCollectionUniform` / `Voronoi` / `Plane` / `Slice` / `Brick` / `WithMesh` / `WithMeshArray`）、ボーンのマージ・削除（`MergeGeometryCollectionBones`・`DeleteGeometryCollectionBranch`）、微小ジオメトリのマージ（`FixGeometryCollectionTinyGeometry`）、非連結アイランドの分割（`SplitGeometryCollectionIslands`）、構造的不整合のクリーンアップ（`ValidateGeometryCollection`）— 計 12 コマンド、いずれも `Fracture` プラグインが必要 |
 | `GeometryCollectionEdit` | ボーンのクラスタ階層編集（`ClusterGeometryCollectionBones`・`UnclusterGeometryCollectionBones`・`RenameGeometryCollectionBone`）、ジオメトリの表示 / 派生データ属性編集（可視性・マテリアル・法線・凸包・分解ビュー・ボーンカラー）、ダメージモデル / クラスタリング設定（`SetGeometryCollectionDestructionSettings`）— 計 11 コマンド。`AutoClusterGeometryCollection` と属性編集系 6 コマンド（🧩 印）は追加で `Fracture` プラグインが必要、残る 4 コマンドにプラグイン依存は無い |
 
 #### Motion Matching / Pose Search 編集
 
 | Capability | 有効になる操作 |
 |---|---|
-| `PoseSearchAssetEdit` 🧩 | PoseSearch Schema アセットへのチャンネル・互換 Skeleton の追加・削除・並べ替え・設定、PoseSearch Database アセットへのアニメーション追加・削除、データベーススキーマ・アニメーション設定・Normalization Set 所属の変更、データベースインデックスビルドの開始（`PoseSearch` プラグイン必須）。`SetPoseSearchSchemaChannelProperty` で構造体・コンテナを書き込むにはさらに `PropertyStructuredEdit` が必要。参照を内包する型は一律拒否され、これを解除できる Capability は存在しない |
-| `MotionMatchingCustomTypeEdit` 🧩 | チャンネルクラス、または書き込み対象のチャンネルプロパティを宣言するクラスが `/Script/PoseSearch` 以外（プロジェクトモジュール、プラグインモジュール、Blueprint 生成クラス）の場合、`PoseSearchAssetEdit` に加えて必要。1 つの名前が両方の面をカバーするのは意図的 — プロジェクト自身のチャンネルは自分自身のプロパティを宣言するため、プロパティ面に別の Capability を要求する理由がない。そのようなクラスが指定された場合の `AddPoseSearchSchemaChannel` と、対象のチャンネルまたは書き込み対象プロパティを宣言するクラスがそれに該当する場合の `RemovePoseSearchSchemaChannel` / `MovePoseSearchSchemaChannel` / `SetPoseSearchSchemaChannelProperty` / `StartPoseSearchDatabaseIndexBuild` をゲートする — 削除はそれが持ち去るネストしたサブツリー全体について、移動は移動対象のチャンネル自身のクラスのみについて、インデックスビルドの開始は対象 Schema が保持する全チャンネルクラスについて判定される。Schema に既に置かれているプロパティへの書き込みにも必要 — これは既存の制限の維持ではなく新規の制限であり、この Capability が存在する以前は、プロジェクト定義チャンネルのプロパティは宣言クラスに関する Capability チェックなしに書き込めていた。Blueprint 生成のチャンネルクラスは、何を保有していても拒否される — このドメインが解禁できる種類のカスタム型ではない。リクエストで指定された型（または対象から見つかった型）から判定されるため、いかなるハンドラの宣言済み `RequiredCapabilities` にも現れない。このドメインには「危険な型」用の対になる Capability は存在しない — チャンネルクラスの `Finalize` / `BuildQuery` / `IndexAsset` はそのクラスの作者が書いたコードであり、リクエストが持ち込むものではない。[コマンド — UAIP.Editor.MotionMatching](commands.md#uaipeditormotionmatching-) を参照 |
+| `MotionMatchingAssetEdit` 🧩 | PoseSearch Schema アセットへのチャンネル・互換 Skeleton の追加・削除・並べ替え・設定、PoseSearch Database アセットへのアニメーション追加・削除、データベーススキーマ・アニメーション設定・Normalization Set 所属の変更、データベースインデックスビルドの開始（`PoseSearch` プラグイン必須）。`SetPoseSearchSchemaChannelProperty` で構造体・コンテナを書き込むにはさらに `PropertyStructuredEdit` が必要。参照を内包する型は一律拒否され、これを解除できる Capability は存在しない |
+| `MotionMatchingCustomTypeEdit` 🧩 | チャンネルクラス、または書き込み対象のチャンネルプロパティを宣言するクラスが `/Script/PoseSearch` 以外（プロジェクトモジュール、プラグインモジュール、Blueprint 生成クラス）の場合、`MotionMatchingAssetEdit` に加えて必要。1 つの名前が両方の面をカバーするのは意図的 — プロジェクト自身のチャンネルは自分自身のプロパティを宣言するため、プロパティ面に別の Capability を要求する理由がない。そのようなクラスが指定された場合の `AddPoseSearchSchemaChannel` と、対象のチャンネルまたは書き込み対象プロパティを宣言するクラスがそれに該当する場合の `RemovePoseSearchSchemaChannel` / `MovePoseSearchSchemaChannel` / `SetPoseSearchSchemaChannelProperty` / `StartPoseSearchDatabaseIndexBuild` をゲートする — 削除はそれが持ち去るネストしたサブツリー全体について、移動は移動対象のチャンネル自身のクラスのみについて、インデックスビルドの開始は対象 Schema が保持する全チャンネルクラスについて判定される。Schema に既に置かれているプロパティへの書き込みにも必要 — これは既存の制限の維持ではなく新規の制限であり、この Capability が存在する以前は、プロジェクト定義チャンネルのプロパティは宣言クラスに関する Capability チェックなしに書き込めていた。Blueprint 生成のチャンネルクラスは、何を保有していても拒否される — このドメインが解禁できる種類のカスタム型ではない。リクエストで指定された型（または対象から見つかった型）から判定されるため、いかなるハンドラの宣言済み `RequiredCapabilities` にも現れない。このドメインには「危険な型」用の対になる Capability は存在しない — チャンネルクラスの `Finalize` / `BuildQuery` / `IndexAsset` はそのクラスの作者が書いたコードであり、リクエストが持ち込むものではない。[コマンド — UAIP.Editor.MotionMatching](commands.md#uaipeditormotionmatching-) を参照 |
 
 #### Chooser テーブル編集
 
@@ -489,8 +489,8 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 | `MetaHumanAssetCreate` 🧩 | MetaHuman キャラクターアセットの新規作成 — ネイティブ `CreateMetaHumanCharacter` とブリッジ `Toolset.Editor.MetaHuman.Create`。汎用の `UAIP.Editor.Assets.CreateAsset` も、この Capability がない限り `UMetaHumanCharacter`（およびその派生クラス）に対しては拒否されるため、DefaultAllow の `AssetCreate` で迂回することはできません |
 | `MetaHumanEdit` 🧩 | 既存キャラクターへのローカルな変更すべて — 体型制約・体型、肌・眼・メイク・ヘッドモデル・顔評価設定、顔の造形とランドマーク編集、コンフォーム / フィッティング、ワードローブスロットの割り当て、プレビュービューポート設定、ビルド前提条件の確認と状態ポーリング、`ReleaseEditSession` — に加え、編集セッションを必要とするため読み取り専用を宣言できない読み取り系コマンド。`Create` を除く全ての `Toolset.Editor.MetaHuman.*` ブリッジコマンドもこの Capability でゲートされます |
 | `MetaHumanFileImport` 🧩 | OS ファイルシステム上の顔 DNA ファイルの読み込み — `ImportFaceFromDna`・`FitFaceFromBodyWithEyesTeethDna`。読み込むファイルはエンジン側パーサへ渡される信頼できないバイナリであるため、通常の編集とは別にゲートしています |
-| `MetaHumanTextureSynthesis` 🧩 | 高解像度フェイステクスチャ合成の開始 — `RequestTextureSources`。数分間実行され結果をディスクへ書き出すため、通常のパラメータ編集とはまとめて付与しません |
-| `MetaHumanCloudRigging` 🧩 | フェイスリグ生成の開始 — `RequestAutoRigging`。⚠️ 本モジュールで唯一、キャラクターデータを外部サービス（Epic のクラウドリギングサービス）へ送信するコマンドであるため、常に明示的な判断を必要とします |
+| `MetaHumanTextureSynthesisExecute` 🧩 | 高解像度フェイステクスチャ合成の開始 — `RequestTextureSources`。数分間実行され結果をディスクへ書き出すため、通常のパラメータ編集とはまとめて付与しません |
+| `MetaHumanCloudRigExecute` 🧩 | フェイスリグ生成の開始 — `RequestAutoRigging`。⚠️ 本モジュールで唯一、キャラクターデータを外部サービス（Epic のクラウドリギングサービス）へ送信するコマンドであるため、常に明示的な判断を必要とします |
 | `MetaHumanBuild` 🧩 | MetaHuman アセットビルドパイプラインの実行 — `BuildMetaHuman`。ビルド完了までゲームスレッドをブロックし、失敗時には作成したアセットを削除するため、応答性と破壊性の両面を持ちます |
 
 #### UMG / Widget 編集
@@ -525,8 +525,8 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 | `ControlRigGraphEdit` | RigVM グラフへのノード追加・削除・ピン接続、ControlRig のコンパイル |
 | `ControlRigBlueprintCreate` | `CreateAsset` 経由での Control Rig アセット作成（どちらの形式も。[Control Rig アセットの形式](commands.md#control-rig-アセットの形式) を参照）。この判定は、形式とプロジェクト設定の一致の確認や既存アセットの確認より先に行われるため、権限が無い場合はそちらが先に報告されます。この確認はプロセス全体ではなく呼び出し元セッションに対して行われるようになったため、この Capability を拒む role に紐づいたセッションは、従来通っていたところで拒否されます（`PolicyViolation`）。リクエストが `FactoryParams.ParentClass` で名指しする親クラスは別の問題です — 下の `ControlRigCustomTypeEdit` を参照 |
 | `ControlRigComponentEdit` | ヒエラルキー要素に付くコンポーネント（`FRigBaseComponent` 派生構造体）の追加・削除・改名・付け替え・内容の書き換え — `UAIP.Editor.ControlRig` の汎用コンポーネントコマンドと、`UAIP.Editor.ControlRig.Dynamics` / `UAIP.Editor.ControlRig.Physics` のすべての書き込みが対象。1 つの capability でまとめているのは意図的で、初期内容付きでコンポーネントを作る経路は既存コンポーネントの内容を置き換える経路と同じインポート処理に到達するため、個別に付与できると一方が他方の検査を迂回する手段になる |
-| `ControlRigOffMenuVariableType` | Control Rig エディタの変数型メニューには無いが、変数としては動く型（BlueprintType でない構造体・列挙型・クラス、Control Rig のグラフのスキーマが受けない型）を、ネイティブの `AddVariable` と `ChangeVariableType` で使えるようにします。既定で拒否。無いときは `CapabilityNotAvailable`（明示的に禁止していれば `PolicyViolation`）で拒否します。動く変数にならない型（テキスト、64 ビット整数、インターフェース、実行ピン・実行コンテキストの構造体、スケルトンや置き換えられた型、レベルスクリプトのクラス、更新されていないユーザー定義構造体。非推奨のクラスは下の `ControlRigDeprecatedClassVariableType` を参照）の拒否は解除しません。Toolset ブリッジはこれを判定せず、拒否を解除しません。UE 5.7 では、クラス型はセッションの Capability に関わらず `UnsupportedOperation` です。この種の型には Get / Set ノードを置けないものもあります — [コマンド — 変数の型](commands.md#変数の型名前とエディタに届く前の検証) を参照 |
-| `ControlRigDeprecatedClassVariableType` | UE 5.8 以降で、ネイティブの `AddVariable` と `ChangeVariableType` が非推奨のクラスを変数の型に使えるようにします。既定で拒否。無いときは `CapabilityNotAvailable` と `Result.Reason: DeprecatedControlRigVariableClass` で拒否します（運用者が明示的に拒否していれば `PolicyViolation` と `Result.Reason: DeprecatedControlRigVariableClassDenied`）。以前は `InvalidParams` で拒否していました。片方を許してももう片方を許すことにならないよう、`ControlRigOffMenuVariableType` とは分けてあります。Toolset ブリッジはこれを判定せず、拒否を解除しません。Control Rig の変数型メニューが出さない基本型（テキスト、64 ビットなどのサイズ付き整数、素のバイト）は、どの Capability でも解除しません。エンジンが動く変数を作れないため、ネイティブのコマンドは `InvalidParams` と `Result.Reason: UnsupportedControlRigVariableBasicType` で拒否します。更新されていない、または新しい版に置き換わったユーザー定義構造体は、セッションの権限にかかわらず `InvalidParams` と `Result.Reason: StaleControlRigVariableStruct` で拒否します。構造体を保存・コンパイルして最新にしてから呼び直してください。UE 5.7 ではこの Capability は効かず、非推奨のクラスは `InvalidParams`（`Result.Reason` なし）のままです — [コマンド — 変数の型](commands.md#変数の型名前とエディタに届く前の検証) を参照 |
+| `ControlRigOffMenuVariableTypeEdit` | Control Rig エディタの変数型メニューには無いが、変数としては動く型（BlueprintType でない構造体・列挙型・クラス、Control Rig のグラフのスキーマが受けない型）を、ネイティブの `AddVariable` と `ChangeVariableType` で使えるようにします。既定で拒否。無いときは `CapabilityNotAvailable`（明示的に禁止していれば `PolicyViolation`）で拒否します。動く変数にならない型（テキスト、64 ビット整数、インターフェース、実行ピン・実行コンテキストの構造体、スケルトンや置き換えられた型、レベルスクリプトのクラス、更新されていないユーザー定義構造体。非推奨のクラスは下の `ControlRigDeprecatedClassVariableTypeEdit` を参照）の拒否は解除しません。Toolset ブリッジはこれを判定せず、拒否を解除しません。UE 5.7 では、クラス型はセッションの Capability に関わらず `UnsupportedOperation` です。この種の型には Get / Set ノードを置けないものもあります — [コマンド — 変数の型](commands.md#変数の型名前とエディタに届く前の検証) を参照 |
+| `ControlRigDeprecatedClassVariableTypeEdit` | UE 5.8 以降で、ネイティブの `AddVariable` と `ChangeVariableType` が非推奨のクラスを変数の型に使えるようにします。既定で拒否。無いときは `CapabilityNotAvailable` と `Result.Reason: DeprecatedControlRigVariableClass` で拒否します（運用者が明示的に拒否していれば `PolicyViolation` と `Result.Reason: DeprecatedControlRigVariableClassDenied`）。以前は `InvalidParams` で拒否していました。片方を許してももう片方を許すことにならないよう、`ControlRigOffMenuVariableTypeEdit` とは分けてあります。Toolset ブリッジはこれを判定せず、拒否を解除しません。Control Rig の変数型メニューが出さない基本型（テキスト、64 ビットなどのサイズ付き整数、素のバイト）は、どの Capability でも解除しません。エンジンが動く変数を作れないため、ネイティブのコマンドは `InvalidParams` と `Result.Reason: UnsupportedControlRigVariableBasicType` で拒否します。更新されていない、または新しい版に置き換わったユーザー定義構造体は、セッションの権限にかかわらず `InvalidParams` と `Result.Reason: StaleControlRigVariableStruct` で拒否します。構造体を保存・コンパイルして最新にしてから呼び直してください。UE 5.7 ではこの Capability は効かず、非推奨のクラスは `InvalidParams`（`Result.Reason` なし）のままです — [コマンド — 変数の型](commands.md#変数の型名前とエディタに届く前の検証) を参照 |
 | `ControlRigUnverifiedPinValueRead` | `GetPinValue` が、秘密かどうかを判定できなかったピン（`UnverifiedMaskedFields` に載るもの。例: 関数グラフのローカル変数や入力引数を読む変数ノードの値ピン）の平文を `SecretFieldValues` で返せるようにする。秘密の値の設定の 3 層（[秘密値の平文での読み取り](#秘密値の平文での読み取り) を参照）に加えて要る。既定で拒否。無いときは値を伏せたまま、`SecretValuesWithheldReason` に `SecretValuesWithheldUnverified` を付ける。問うのはそのようなピンのときだけで、3 層が平文を許しているときに限る。Toolset ブリッジ `Toolset.Editor.ControlRig.GetPinValue` も同じように判定する |
 | `ControlRigCustomTypeEdit` | RigVM unit 構造体または rig ヒエラルキー component 構造体が、このドメインの受け入れる 7 モジュール（`/Script/ControlRig` / `/Script/ControlRigDynamics` / `/Script/ControlRigPhysics` / `/Script/ControlRigSpline` / `/Script/ControlRigModules` / `/Script/AnimationCore` / `/Script/Engine`）の外に由来する場合に必要 — プロジェクトやプラグインが宣言した構造体が該当します。`AddGraphNode` / `AddComponent` だけでなく、そうした構造体の既存ノード・既存コンポーネントに対するその後の操作すべてをゲートします。このドメインには「危険な型」用の別 Capability は存在せず、control type はゲートされません。`Deprecated` / `Hidden` が付いた構造体はどの Capability を持っていても拒否されます。[コマンドリファレンス — UAIP.Editor.ControlRig](commands.md#uaipeditorcontrolrig) を参照。`CreateAsset` の `FactoryParams.ParentClass` で名指しする親クラスもこの Capability の対象です。エンジン同梱の親クラスはすべて上記 7 モジュール内にあるため従来どおり権限不要で、Capability が要るのは、プロジェクトやサードパーティプラグインが宣言するネイティブの `UControlRig` 派生クラスと、プロジェクト内の Control Rig ブループリントの生成クラス（`/Game/….CR_Foo_C`）です。⚠️ この経路だけは、拒否が `CapabilityNotAvailable` ではなく `InvalidParams` で返り、不足している Capability 名はメッセージ本文に入ります — [コマンド — Capability でゲートされたカスタム型](commands.md#capability-でゲートされたカスタム型) を参照 |
 
@@ -586,11 +586,11 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 | `GameplayTagExternalSourceEdit` | タグの追加・削除・リネームが、プロジェクト自身の `Config/` の外にある INI 置き場（エンジンのプラグイン、Fab やサードパーティのプラグイン、プロジェクト自身のゲームプラグインや Game Feature プラグイン）へ書き込む場合に、`GameplayTagEdit` / `GameplayTagRestrictedEdit` に加えて必要。`AddGameplayTag`・`AddRestrictedGameplayTag`・`RemoveGameplayTag`・`RenameGameplayTag`、および Toolset の `AddTag` / `RemoveTag` / `RenameTag` をゲートする。プラグインの検索パス経由で見つかる Restricted な置き場で、書き込み先が実際の読み込み元と一致しないものは、この Capability の有無に関係なく `NotAllowed` で拒否される — 書き込み先が読み込み元と異なる場所になってしまうため、付与しても解消しない。[コマンド — UAIP.Editor.GameplayTags](commands.md#uaipeditorgameplaytags) を参照 |
 | `GameFeatureCreate` 🧩 | GameFeature Plugin 定義の作成・スキャフォールディング（`GameFeatures` + `GameFeaturesEditor` プラグイン必須）。`DisableSave` が有効なときは拒否 |
 | `GameFeatureDelete` 🧩 | プロジェクトの `Plugins/GameFeatures/` にあるコンテンツのみの GameFeature Plugin を削除 — `DeleteGameFeaturePlugin`（`GameFeatures` + `GameFeaturesEditor` プラグイン必須）。`DisableSave` が有効なときは拒否。基本の許可で、別のプラグインやリンクも含むプラグインは、下の Capability も要ります |
-| `GameFeatureDeleteNestedPlugin` | `DeleteGameFeaturePlugin` が、プラグインのフォルダに別のプラグインがある、または別のプラグインの中にあるときに、加えて要る Capability。既定で拒否。⚠️ エンジンに登録されていない内側のプラグインは、**コードのモジュールを持っていても**ふつうのファイルとして消えます（登録が無ければ、コマンドにはそれがプラグインだと分かる手掛かりが無いため）。登録済みで無効な内側のプラグインは外側と一緒にプラグイン一覧から外れ、有効なままのものは削除を止めます（`PreconditionFailed`）。付与すると、別のプラグインの中にあるプラグインを単独で消せるようになります |
-| `GameFeatureDeleteLinks` | `DeleteGameFeaturePlugin` が、プラグインのフォルダにリンク（ジャンクション、シンボリックリンク、そのほか reparse point）がある、またはその上のリンクによって実体の場所が `Plugins` フォルダか `Plugins/GameFeatures` フォルダの実パスの外に出る（たとえば `Plugins/GameFeatures` 自身が別の場所を指す）、または `Plugins` フォルダ自身がプロジェクトの外へのリンクで実体の場所がプロジェクトの外にある（リンク先がプロジェクトの中なら何も要りません）ときに、加えて要る Capability。既定で拒否。⚠️ プラグインの**中**のリンクはリンクだけが消え、リンク先の中身は残ります。プラグインの**上**のリンクは違い、リンクが導く先の実体のプラグインが消え、それはプロジェクトの外にあることもあります。この Capability があっても、プラグイン自身のフォルダがリンクのとき、実体の場所が `GameFeatures` フォルダ・`Plugins` フォルダ・プロジェクトのフォルダ・エンジンのフォルダ・それらの親フォルダ・ドライブのルートと同じか、その上にあるとき、`Plugins` フォルダか `GameFeatures` フォルダの外、またはプロジェクトの外にあるのにそこへ導いたリンク（`Plugins` フォルダ自身を含む）を見つけられないときは `NotAllowed` で拒否します |
-| `GameFeatureDeleteOutsideGameFeatures` | `DeleteGameFeaturePlugin` が、プロジェクトの `Plugins/` の下にあるが `Plugins/GameFeatures/` の外にあるコンテンツのみのプラグイン（エンジンが GameFeature と扱わない一般のプラグイン。古い版が `Plugins/` 直下に作ったものを含む）を削除するときに、加えて要る Capability。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。何を付与しても `NotAllowed` で断るもの: `Plugins/` の外のプラグイン、`Plugins` フォルダ自身、`Plugins/GameFeatures` フォルダ自身とその上のフォルダ。コードのモジュールを持つプラグインも拒否のままで、この Capability が開くプラグインには GameFeature かどうかの確認は行いません。⚠️ 削除はプラグインを一覧から外してフォルダを消しますが、エンジンのマウントポイントはエディタを再起動するまで残ります。また、有効なプラグインはプラグインマネージャーが一覧から外さないことがあり、そのときは `Warnings` に載ります |
-| `GameFeatureDeleteUnscanned` | `DeleteGameFeaturePlugin` が、削除の前のプラグインのフォルダの走査を、中のフォルダを一覧にできないために最後までできなかったときに、加えて要る Capability。このときコマンドは、中にあるかもしれないリンクや別のプラグインを見られないので、この Capability に加えて `GameFeatureDeleteLinks` と `GameFeatureDeleteNestedPlugin` も要求します。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。プラグイン自身のフォルダを調べられないときは、何を付与しても `NotAllowed` で断ります。⚠️ 一覧にできないフォルダのところで削除が途中で止まり、プラグインを一覧から外した後にファイルの一部がディスクに残ることがあります |
-| `GameplayCueMutation` 🧩 | GameplayCue タグの追加・削除、GameplayCueNotify アセットの作成、アクターへの Cue 実行（`GameplayAbilities` プラグイン必須）。`AddCueTag` と `RemoveCueTag`（`Toolset.` で始まる版も含む）は、タグのファイルがプロジェクト自身の `Config/` の外（プラグインのタグのファイルなど）にあるとき、`GameplayTagExternalSourceEdit` も必要。`RemoveCueTag` は Restricted タグの削除に `GameplayTagRestrictedEdit` も必要。`AddCueTag` は Restricted のタグ一覧には追加できない。権限が無いと `CapabilityNotAvailable`、設定で明示的に禁じていると `PolicyViolation` で断られる |
+| `GameFeatureNestedPluginDelete` | `DeleteGameFeaturePlugin` が、プラグインのフォルダに別のプラグインがある、または別のプラグインの中にあるときに、加えて要る Capability。既定で拒否。⚠️ エンジンに登録されていない内側のプラグインは、**コードのモジュールを持っていても**ふつうのファイルとして消えます（登録が無ければ、コマンドにはそれがプラグインだと分かる手掛かりが無いため）。登録済みで無効な内側のプラグインは外側と一緒にプラグイン一覧から外れ、有効なままのものは削除を止めます（`PreconditionFailed`）。付与すると、別のプラグインの中にあるプラグインを単独で消せるようになります |
+| `GameFeatureLinkedPluginDelete` | `DeleteGameFeaturePlugin` が、プラグインのフォルダにリンク（ジャンクション、シンボリックリンク、そのほか reparse point）がある、またはその上のリンクによって実体の場所が `Plugins` フォルダか `Plugins/GameFeatures` フォルダの実パスの外に出る（たとえば `Plugins/GameFeatures` 自身が別の場所を指す）、または `Plugins` フォルダ自身がプロジェクトの外へのリンクで実体の場所がプロジェクトの外にある（リンク先がプロジェクトの中なら何も要りません）ときに、加えて要る Capability。既定で拒否。⚠️ プラグインの**中**のリンクはリンクだけが消え、リンク先の中身は残ります。プラグインの**上**のリンクは違い、リンクが導く先の実体のプラグインが消え、それはプロジェクトの外にあることもあります。この Capability があっても、プラグイン自身のフォルダがリンクのとき、実体の場所が `GameFeatures` フォルダ・`Plugins` フォルダ・プロジェクトのフォルダ・エンジンのフォルダ・それらの親フォルダ・ドライブのルートと同じか、その上にあるとき、`Plugins` フォルダか `GameFeatures` フォルダの外、またはプロジェクトの外にあるのにそこへ導いたリンク（`Plugins` フォルダ自身を含む）を見つけられないときは `NotAllowed` で拒否します |
+| `GameFeatureOutsidePluginDelete` | `DeleteGameFeaturePlugin` が、プロジェクトの `Plugins/` の下にあるが `Plugins/GameFeatures/` の外にあるコンテンツのみのプラグイン（エンジンが GameFeature と扱わない一般のプラグイン。古い版が `Plugins/` 直下に作ったものを含む）を削除するときに、加えて要る Capability。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。何を付与しても `NotAllowed` で断るもの: `Plugins/` の外のプラグイン、`Plugins` フォルダ自身、`Plugins/GameFeatures` フォルダ自身とその上のフォルダ。コードのモジュールを持つプラグインも拒否のままで、この Capability が開くプラグインには GameFeature かどうかの確認は行いません。⚠️ 削除はプラグインを一覧から外してフォルダを消しますが、エンジンのマウントポイントはエディタを再起動するまで残ります。また、有効なプラグインはプラグインマネージャーが一覧から外さないことがあり、そのときは `Warnings` に載ります |
+| `GameFeatureUnscannedPluginDelete` | `DeleteGameFeaturePlugin` が、削除の前のプラグインのフォルダの走査を、中のフォルダを一覧にできないために最後までできなかったときに、加えて要る Capability。このときコマンドは、中にあるかもしれないリンクや別のプラグインを見られないので、この Capability に加えて `GameFeatureLinkedPluginDelete` と `GameFeatureNestedPluginDelete` も要求します。既定で拒否。付与が無いときは `CapabilityNotAvailable`（明示的に拒否していれば `PolicyViolation`）で拒否します。プラグイン自身のフォルダを調べられないときは、何を付与しても `NotAllowed` で断ります。⚠️ 一覧にできないフォルダのところで削除が途中で止まり、プラグインを一覧から外した後にファイルの一部がディスクに残ることがあります |
+| `GameplayCueEdit` 🧩 | GameplayCue タグの追加・削除、GameplayCueNotify アセットの作成、アクターへの Cue 実行（`GameplayAbilities` プラグイン必須）。`AddCueTag` と `RemoveCueTag`（`Toolset.` で始まる版も含む）は、タグのファイルがプロジェクト自身の `Config/` の外（プラグインのタグのファイルなど）にあるとき、`GameplayTagExternalSourceEdit` も必要。`RemoveCueTag` は Restricted タグの削除に `GameplayTagRestrictedEdit` も必要。`AddCueTag` は Restricted のタグ一覧には追加できない。権限が無いと `CapabilityNotAvailable`、設定で明示的に禁じていると `PolicyViolation` で断られる |
 | `EnhancedInputEdit` | Input Action / Input Mapping Context アセットの編集 — マッピング・Modifier・Trigger の追加・削除・変更 |
 | `EnhancedInputReferenceEdit` | Trigger または Modifier のプロパティが、あらゆる種類の参照（オブジェクト / クラス / ソフト / ウィーク / レイジー / インターフェース参照、デリゲート、フィールドパス）であるか、それを内包する値へ書き込む場合に `EnhancedInputEdit` に加えて必要。書き込み実行時にプロパティの型から決まるため、マッピング mutator 群の宣言する `RequiredCapabilities` には現れない — [Level / アクター / プロパティ編集](#level--アクター--プロパティ編集) の Note を参照。構造体・コンテナの書き込みにはさらに `PropertyStructuredEdit` が必要 |
 | `EnhancedInputCustomTypeEdit` | Trigger / Modifier のクラスが `/Script/EnhancedInput` モジュールの外に由来する場合に `EnhancedInputEdit` に加えて必要 — プロジェクトモジュール、プラグインモジュール、`UInputTrigger` / `UInputModifier` の Blueprint 派生クラスが該当する。そうしたクラスを名指しする `SetInputMappingTrigger` / `SetInputMappingModifier` / `SetInputActionTrigger` / `SetInputActionModifier` に加えて、そのインスタンスを保持する対象に対する `RemoveInputMapping` / `DeleteInputAction` / `DeleteMappingContext` もゲートする。コマンドではなくリクエストが名指しした（あるいは対象が保持していた）クラスから決まるため、どのハンドラの宣言する `RequiredCapabilities` にも現れない。このドメインに「危険な型」用の別 Capability は存在せず、`UInputTriggerChordBlocker`（Chorded Action が内部で生成する Trigger）はどの Capability を持っていても拒否される。`UInputTriggerChordAction` は他の Enhanced Input の Trigger と同じく受け付けられ、その `ChordAction`（Input Action への参照）の書き込みには `EnhancedInputReferenceEdit` が要る。[コマンドリファレンス — UAIP.Editor.EnhancedInput](commands.md#uaipeditorenhancedinput) を参照 |
@@ -599,22 +599,22 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorKeyboardInput` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照）。1.3.1 から、`Toolset.Editor.SlateInspector.InputText` の `Submit: true` は Enter を押すので、この Capability と `AllowKeyboardInput` も要ります。`EditorUIAutomationExecute` の軽い代わりにはなりません（表の下の注意を参照） |
-| `EditorUIAutomationExecute` | エディタの UI を操作する 15 のコマンドが、`EditorUIAutomation` に**加えて**要求します。対象は `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、`Toolset.Editor.SlateInspector` の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm` です。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** エディタでクリック・入力・ボタン操作ができるセッションは、コンソールコマンドや Python など、エディタにできることのすべてに届きます。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません |
-| `EditorExecutionUtilityBlueprintExecute` | `RunEditorUtilityBlueprint` が、`EditorExecution` に**加えて**要求します。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** Editor Utility Blueprint のグラフは、エディタにできることを何でも行えます |
-| `EditorExecCommand` | `GUnrealEd->Exec` 経由の低レベル Editor コマンド実行 |
-| `LogVerbosityEdit` | ログ詳細レベルの変更 — `SetLogVerbosity` native および `Toolset.Editor.Toolset.Logs.SetVerbosity` bridge |
-| `ViewportAnnotationCapture` | ワールド座標ラベル付きビューポート画像のキャプチャ — `CaptureViewportImageAnnotated` |
-| `EditorTabSpawn` | Slate の `FTabId` でエディタタブを開く・閉じる・列挙する — `OpenTabById`、`CloseTabById`、`ListSpawnableTabs`。DefaultAllow の `EditorWorkspaceControl`（`AssetPath` でアセットエディタタブのみに到達する）とは別物です。任意の `TabId` を指定できるということは第三者プラグインが登録したデリゲートを実行しうるということであり、該当するのは開く側の `CanSpawnTab` / `OnSpawnTab`、閉じる側の `OnCanCloseTab` / `OnTabClosed`、読み取り専用の列挙側の表示名・ツールチップ取得（`TAttribute` の bound デリゲート）です。これはメニューに一切表示されない内部タブも対象に含みます。`ListSpawnableTabs` を DefaultAllow にせず同じ Capability を要求するのは、列挙自体が同じデリゲート実行リスクを持つことと、一覧の唯一の用途が開閉の判断であることによります。閉じる操作は**このセッションが開いたタブに限定されません** — 人間が作業のために開いているものを含め、いま開いている任意のタブを閉じられます。また閉じる操作はタブ許可リストを一切通さないため、許可設定を変更した後でも後始末が失敗することはありません |
+| `EditorKeyboardInputInject` | Editor UI ウィジェットへのキーボード入力シミュレート — ネイティブ `PressKey` と `Toolset.Editor.SlateInspector.PressKey` ブリッジ（ブリッジ版も `AllowKeyboardInput` / `AllowKeyboardModifierInput` と危険ショートカットのブロックリストを適用するようになった。ネイティブより厳格な唯一の点は [コマンドリファレンス](commands.md#uaipeditoruiautomation) 参照）。1.3.1 から、`Toolset.Editor.SlateInspector.InputText` の `Submit: true` は Enter を押すので、この Capability と `AllowKeyboardInput` も要ります。`EditorUIAutomationExecute` の軽い代わりにはなりません（表の下の注意を参照） |
+| `EditorUIAutomationExecute` | エディタの UI を操作する 15 のコマンドが、`EditorUIAutomationControl` に**加えて**要求します。対象は `ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`FillForm`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction` と、`Toolset.Editor.SlateInspector` の `ClickWidget`・`InputText`・`SetComboSelection`・`FillForm` です。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** エディタでクリック・入力・ボタン操作ができるセッションは、コンソールコマンドや Python など、エディタにできることのすべてに届きます。見るだけのコマンド（`SnapshotUI`・`GetActiveDialog`・`WaitForWidget`・`HoverWidget` など）、`PressKey`、`DismissMenus`、`SelectAnimNotify`、`OpenPasswordTestWindow` は要りません |
+| `EditorUtilityBlueprintExecute` | `RunEditorUtilityBlueprint` が、`EditorExecute` に**加えて**要求します。DefaultDenied です。**付与することは、任意の処理の実行を許すことと同じです。** Editor Utility Blueprint のグラフは、エディタにできることを何でも行えます |
+| `EditorNamedCommandExecute` | `GUnrealEd->Exec` 経由の低レベル Editor コマンド実行 |
+| `RuntimeLogVerbosityEdit` | ログ詳細レベルの変更 — `SetLogVerbosity` native および `Toolset.Editor.Toolset.Logs.SetVerbosity` bridge |
+| `EditorViewportAnnotationCapture` | ワールド座標ラベル付きビューポート画像のキャプチャ — `CaptureViewportImageAnnotated` |
+| `EditorArbitraryTabControl` | Slate の `FTabId` でエディタタブを開く・閉じる・列挙する — `OpenTabById`、`CloseTabById`、`ListSpawnableTabs`。DefaultAllow の `EditorWorkspaceControl`（`AssetPath` でアセットエディタタブのみに到達する）とは別物です。任意の `TabId` を指定できるということは第三者プラグインが登録したデリゲートを実行しうるということであり、該当するのは開く側の `CanSpawnTab` / `OnSpawnTab`、閉じる側の `OnCanCloseTab` / `OnTabClosed`、読み取り専用の列挙側の表示名・ツールチップ取得（`TAttribute` の bound デリゲート）です。これはメニューに一切表示されない内部タブも対象に含みます。`ListSpawnableTabs` を DefaultAllow にせず同じ Capability を要求するのは、列挙自体が同じデリゲート実行リスクを持つことと、一覧の唯一の用途が開閉の判断であることによります。閉じる操作は**このセッションが開いたタブに限定されません** — 人間が作業のために開いているものを含め、いま開いている任意のタブを閉じられます。また閉じる操作はタブ許可リストを一切通さないため、許可設定を変更した後でも後始末が失敗することはありません |
 | `EditorWindowStateControl` | エディタのメインウィンドウの最小化と、最小化からの復元 — `SetEditorWindowState`。`CaptureEditorTabImage` と `CaptureGraphViewportImage` も、別のタブの後ろにあるタブを収めた最小化ウィンドウ（またはその上の最小化ウィンドウ）を復元するときに必要とする（そのタブを前に出すとウィンドウが復元されるため）。持たないときは、タブに触れる前に `NotAllowed`・`Reason: Minimized` で拒否する。それ以外でこの 2 つの実行に capability は要らない。ユーザーが見ているウィンドウを動かすため、DefaultAllow にしない。ユーザーが別のアプリで作業しているときは、Windows がエディタをそのアプリの後ろに置くので、復元してもキーボードフォーカスは奪わない。デモ版にも登録され、コマンドがデモ版に含まれるので「使えない」の印は付かない。デモ版の `DefaultUAIP.ini` は付与しないため、使うには `+AllowedCapabilities=EditorWindowStateControl` を足す |
 | `EditorWidgetPasswordTextRead` | `IncludeFieldValues: true` で呼んだ `SnapshotUI` の応答に、パスワード欄（とパスワード欄かどうか判定できない欄）の平文を含めます。安全設定 `AllowPasswordFieldRead` もオンでなければ効きません（下記参照）。値は応答の中だけに入り（最大 16 件・各 256 文字）、保存されるスナップショット・ログ・完了通知には出ません |
 
-> ⚠️ **`EditorUIAutomationExecute` と `EditorExecutionUtilityBlueprintExecute` を付与する前に。**
+> ⚠️ **`EditorUIAutomationExecute` と `EditorUtilityBlueprintExecute` を付与する前に。**
 >
 > - どちらの行も任意の処理の実行を許すので、それが許される環境にだけ付与してください。UAIP に同梱の `DefaultUAIP.ini` はどちらも付与しておらず、コメントで案内しているだけです。`[UAIP.SafetyPolicy]` に行を足してからエディタを起動するか、足した後に `ReloadCapabilities` を呼んでください。
-> - **付与は、ロールで外していないすべてのセッションに届きます。** `[UAIP.Roles]` はロールが失うものだけを書くので、`+AllowedCapabilities` の行は、その Capability を `DeniedCapabilities` に書いていないロールのすべてのセッションに効きます。あるロールに UI の操作を許したくないときは、そのロールの `DeniedCapabilities` に `EditorUIAutomationExecute` を足してください。`EditorExecutionUtilityBlueprintExecute` も同じです。
-> - **`EditorKeyboardInput` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInput` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomation` を禁止します。禁止を外すには、`+DeniedCapabilities` の行を消してエディタを起動し直してください。`ReloadCapabilities` では禁止は外れません。
-> - **1 つ禁止しても、すべての Editor Utility Blueprint が止まるわけではありません。** `RunEditorUtilityBlueprint` だけが実行の口ではありません。`OpenTabById`（`EditorTabSpawn`）は、開いたことのある Editor Utility Widget のタブを開き直せます。`ValidateAssets`（`AssetValidation`）は、プロジェクトが登録した検証用のもの（Editor Utility Blueprint のこともあります）を実行します。UI の操作・キー入力・コンソールコマンド・Python のどれかを許可しているセッションも、1 つ起動できます。`EditorExecutionUtilityBlueprintExecute` を禁止して止まるのは `RunEditorUtilityBlueprint` だけです。
+> - **付与は、ロールで外していないすべてのセッションに届きます。** `[UAIP.Roles]` はロールが失うものだけを書くので、`+AllowedCapabilities` の行は、その Capability を `DeniedCapabilities` に書いていないロールのすべてのセッションに効きます。あるロールに UI の操作を許したくないときは、そのロールの `DeniedCapabilities` に `EditorUIAutomationExecute` を足してください。`EditorUtilityBlueprintExecute` も同じです。
+> - **`EditorKeyboardInputInject` は軽い代わりにはなりません。** `PressKey` はウィジェットを指定できるので、ボタンで Enter や Space を押せば、そのボタンが行うことが実行されます。UI の操作**と**キー入力を止めるには、`EditorUIAutomationExecute` と `EditorKeyboardInputInject` の両方を禁止してください。画面を見るだけのコマンドと、付与の要らない例外の 3 本（`DismissMenus`・`SelectAnimNotify`・`OpenPasswordTestWindow`）まで止めるには、さらに `EditorUIAutomationControl` を禁止します。禁止を外すには、`+DeniedCapabilities` の行を消してエディタを起動し直してください。`ReloadCapabilities` では禁止は外れません。
+> - **1 つ禁止しても、すべての Editor Utility Blueprint が止まるわけではありません。** `RunEditorUtilityBlueprint` だけが実行の口ではありません。`OpenTabById`（`EditorArbitraryTabControl`）は、開いたことのある Editor Utility Widget のタブを開き直せます。`ValidateAssets`（`AssetValidationExecute`）は、プロジェクトが登録した検証用のもの（Editor Utility Blueprint のこともあります）を実行します。UI の操作・キー入力・コンソールコマンド・Python のどれかを許可しているセッションも、1 つ起動できます。`EditorUtilityBlueprintExecute` を禁止して止まるのは `RunEditorUtilityBlueprint` だけです。
 > - `AcceptDialog` と `CancelDialog` も `EditorUIAutomationExecute` が必要なコマンドです。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
 
 **エディタでパスワード欄を読む — `AllowPasswordFieldRead` と `EditorWidgetPasswordTextRead`。** `IncludeFieldValues: true` で呼んだ `SnapshotUI` が、パスワード欄と、パスワード欄かどうか判定できない欄（複数行の入力欄はこれに当たります）の平文を返すのは、次の**両方**が成り立つときだけです。安全設定 `AllowPasswordFieldRead` がオンであること、セッションが Capability `EditorWidgetPasswordTextRead` を持つこと。どちらかが欠けていると値は伏せられ、応答が理由を示します（`Result.SecretValuesWithheldReason`）。設定がオフなら Capability の有無によらず `PasswordTextWithheldBySafetyPolicy`、設定がオンで Capability が無ければ `PasswordTextWithheld` です。`SnapshotUI` 自体は `EditorWidgetPasswordTextRead` を要求しないので、コマンドは失敗しません。
@@ -629,13 +629,13 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 解禁されるもの |
 |---|---|
-| `EditorDialogCrossSessionAnswer` | モーダルダイアログが開いている間に、そのダイアログで書き込みを止められたセッション以外から、答えるために必要な書き込みコマンドを実行する |
+| `EditorCrossSessionDialogControl` | モーダルダイアログが開いている間に、そのダイアログで書き込みを止められたセッション以外から、答えるために必要な書き込みコマンドを実行する |
 
 既定では、ダイアログが開いている間に書き込みコマンドを実行できるのは、書き込みを止められたセッション（`ClickWidget` が開いたダイアログなら、そのクリックを送ったセッション）だけです。`ClickWidget` などを `StarvedTickAllowList` に載せていても同じです。この Capability を持ち、ロールの適用後も持っているセッションは、**止められたコマンドも実行できるときに限り**（`ClickWidget` が開いたダイアログでは `ClickWidget` も）実行できます。持っているだけで、そのセッションが本来できる以上のことができるようにはなりません。両方を満たさなければ `NotAllowed` で断られ、ボタンは押されません。
 
 - `SessionId` を付けない要求は使えません。`SessionId` の無い REST の要求は呼び出し元を特定できない別のセッションとして扱われ、この Capability を設定しても別のセッションのダイアログには答えられません。
 - 結果は移りません。`BlockedCommand` と止まった書き込みの最終結果は、答えたセッションへは返りません。
-- `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorDialogCrossSessionAnswer` を設定して付与します。DefaultDenied です。誰も答えられないダイアログは、代わりに `[UAIP.ModalDialog] UnansweredTimeoutSeconds` で閉じられます（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。
+- `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorCrossSessionDialogControl` を設定して付与します。DefaultDenied です。誰も答えられないダイアログは、代わりに `[UAIP.ModalDialog] UnansweredTimeoutSeconds` で閉じられます（[設定](config.md#uaipmodaldialog--応答のないダイアログの打ち切り既定で無効)を参照）。
 - そもそも答えられるコマンドは、先に `StarvedTickAllowList` で決まります。[書き込みが開いたモーダルダイアログ](commands.md#書き込みが開いたモーダルダイアログ)を参照してください。
 - `AcceptDialog` と `CancelDialog` は、`EditorUIAutomationExecute`（DefaultDenied。[Editor operations](#エディタ操作) を参照）も要ります。`StarvedTickAllowList` に載せるだけでは、付与が無いと答えられません。
 
@@ -643,7 +643,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 解禁されるもの |
 |---|---|
-| `EditorForceCloseFloatingWindows` | `OpenAsset`・`CloseAsset`・`CloseEditorTab`・`OpenTabById`・`CloseTabById`・`SelectAssets`・`SetContentBrowserPath`・`FocusEditorTab`（`GraphName` 付き） が、安全のために既定で断っている場面で、持ち主の後始末を飛ばす方法で別ウィンドウを閉じる |
+| `EditorForcedFloatingWindowControl` | `OpenAsset`・`CloseAsset`・`CloseEditorTab`・`OpenTabById`・`CloseTabById`・`SelectAssets`・`SetContentBrowserPath`・`FocusEditorTab`（`GraphName` 付き） が、安全のために既定で断っている場面で、持ち主の後始末を飛ばす方法で別ウィンドウを閉じる |
 
 UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けていないもの）では、別ウィンドウが残ったままだと次のレイアウトの保存でエディタが終了するため、これらのコマンドは次の 2 つの場面で `NotAllowed`（`Reason: Headless`）で断ります（[別ウィンドウが理由で断られるとき](commands.md#別ウィンドウが理由で断られるとき)を参照）。
 
@@ -652,7 +652,7 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 
 この Capability を持つセッションでは、断る代わりにコマンドを実行します。先に別ウィンドウを安全な方法で閉じ（`CloseTabById` ではウィンドウごと）、そのままコマンドを続けます。応答の `Result.ClosedFloatingWindows` に閉じたものが載る（各要素は `WindowTitle` と `TabIds`）ので、呼び出し側は持ち主の後始末が走っていないことが分かります。閉じられないウィンドウがあったときは、`InternalError` と `Result.RemainingFloatingWindows` を返すので、すぐに `ShutdownEditor` で終了してください。
 
-- `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorForceCloseFloatingWindows` を設定して付与します。DefaultDenied です。デモ版にも登録され、「使えない」の印は付きません。UE 5.8 以降、描画するエディタ、`-RenderOffScreen` 付きでは何も断らないので、付与しても効果はありません。
+- `[UAIP.SafetyPolicy]` に `+AllowedCapabilities=EditorForcedFloatingWindowControl` を設定して付与します。DefaultDenied です。デモ版にも登録され、「使えない」の印は付きません。UE 5.8 以降、描画するエディタ、`-RenderOffScreen` 付きでは何も断らないので、付与しても効果はありません。
 - どのコマンドも必須の Capability には載せていません。コマンドはこの Capability が無くても呼べ、呼び出したセッションについて確認します。`SessionId` を付けない要求は使えません。
 - 解禁するのは、安全のために断っている場面だけです。何かを閉じても避けられない拒否は解禁しません。メインウィンドウに置き場所が無く別ウィンドウに出てしまうタブ（`OpenTabById`、または別ウィンドウに開くコンテンツブラウザ）、エディタを入れるレベルエディタのタブが無い `OpenAsset`、新しい別ウィンドウが残る操作です。これらは付与していても `Reason: Headless` で断られます。
 
@@ -673,15 +673,15 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ScriptExecution` 🧩 | エディタでの Python スクリプト実行（`RunEditorPythonScript`；`PythonScriptPlugin` 必須） |
-| `PythonCommandExecution` 🧩 | `@uaip_command` で動的登録された Python コマンドの実行（`PythonScriptPlugin` 必須） |
-| `PythonExtensionReload` 🧩 | 登録済み Python コマンドの再スキャン・リロード（`ReloadPythonCommands`；`PythonScriptPlugin` 必須）。エディタ起動時にプロジェクトの `Scripts/UAIPCommands/**/*.py` を自動スキャンするのにもこの Capability が必要です — 許可されていなければ起動時に Python コマンドは 1 つも登録されません。許可してから `ReloadPythonCommands` を呼ぶ（または、既に許可した状態で再起動する）と読み込まれます |
+| `PythonScriptExecute` 🧩 | エディタでの Python スクリプト実行（`RunEditorPythonScript`；`PythonScriptPlugin` 必須） |
+| `PythonCommandExecute` 🧩 | `@uaip_command` で動的登録された Python コマンドの実行（`PythonScriptPlugin` 必須） |
+| `PythonExtensionLoad` 🧩 | 登録済み Python コマンドの再スキャン・リロード（`ReloadPythonCommands`；`PythonScriptPlugin` 必須）。エディタ起動時にプロジェクトの `Scripts/UAIPCommands/**/*.py` を自動スキャンするのにもこの Capability が必要です — 許可されていなければ起動時に Python コマンドは 1 つも登録されません。許可してから `ReloadPythonCommands` を呼ぶ（または、既に許可した状態で再起動する）と読み込まれます |
 
 #### シナリオ実行
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ScenarioSensitiveValueToUndeclaredParam` | シナリオが機微な値（前のステップの応答のうち、コマンドが機微と宣言した部分。`SnapshotUI` の `PasswordFieldValues` など）を、受け取るコマンドが機微な値の行き先として宣言して**いない**引数へ渡せるようにします。無ければ、そのステップは実行される前に拒否されます（`PolicyViolation`、`Result.Reason: SensitiveValueToUndeclaredParam`）。キーは大文字小文字も含めて完全一致で比べます。宣言されている行き先は [機微な値と伏せる場所](commands.md#機微な値と伏せる場所) を参照してください |
+| `ScenarioUndeclaredParamSensitiveValueInject` | シナリオが機微な値（前のステップの応答のうち、コマンドが機微と宣言した部分。`SnapshotUI` の `PasswordFieldValues` など）を、受け取るコマンドが機微な値の行き先として宣言して**いない**引数へ渡せるようにします。無ければ、そのステップは実行される前に拒否されます（`PolicyViolation`、`Result.Reason: SensitiveValueToUndeclaredParam`）。キーは大文字小文字も含めて完全一致で比べます。宣言されている行き先は [機微な値と伏せる場所](commands.md#機微な値と伏せる場所) を参照してください |
 
 > ⚠️ **この Capability を付与すると、付与されたセッションのシナリオについて、機微な値の保護が完全に解除されます。** 受け取ったコマンドは、値を応答の `Result` や `Data`、artifact、自身のログに書くことができ、後のステップがその応答を読んで値を運び直すこともできます（この連鎖を UAIP は検査しません）。UAIP が引き続き保証するのは、そのステップの `ErrorMessage` が固定の文に置き換わることと、記録された要求が伏せられたままであることだけです。パスワードの平文が通る経路は 1 つだけ、という説明は、そのセッションでは成り立ちません。AI クライアントがその値を見てよい場合に限り、必要なセッションにだけ付与してください。
 
@@ -689,7 +689,7 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 
 ```ini
 [UAIP.SafetyPolicy]
-; +AllowedCapabilities=ScenarioSensitiveValueToUndeclaredParam
+; +AllowedCapabilities=ScenarioUndeclaredParamSensitiveValueInject
 ```
 
 
@@ -698,17 +698,17 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 | Capability | 有効になる操作 |
 |---|---|
 | `RuntimeCVarRead` | エンジン全体の CVar 値の読み取り — `UAIP.Runtime.Engine.CVar.GetConsoleVariable`、`SearchConsoleVariables`（`UAIPRuntimeEngineManagement` 所有）。旧い名前の `UAIP.Runtime.World.GetConsoleVariable` と `SearchConsoleVariables` もこれらのコマンドを実行するので、同じ Capability が要ります |
-| `RuntimeCVarWrite` | CVar 値の設定・リセット — `UAIP.Runtime.Engine.CVar.SetConsoleVariable`、`ResetConsoleVariable`（機密名・`ECVF_ReadOnly` は拒否、`ECVF_Cheat` 付きはさらに `AllowCheatCVarWrite` SafetyPolicy スイッチが必要、`UAIPRuntimeEngineManagement` 所有） |
+| `RuntimeCVarEdit` | CVar 値の設定・リセット — `UAIP.Runtime.Engine.CVar.SetConsoleVariable`、`ResetConsoleVariable`（機密名・`ECVF_ReadOnly` は拒否、`ECVF_Cheat` 付きはさらに `AllowCheatCVarWrite` SafetyPolicy スイッチが必要、`UAIPRuntimeEngineManagement` 所有） |
 | `CVarInspect` | センシティブパターンフィルタリング付き CVar 検索 — `Toolset.Editor.Toolset.EngineManagement.SearchCVars` bridge と、その非推奨の別名 `Toolset.Editor.Toolset.World.SearchCVars`（どちらも同じ Capability で動作。`UAIPEditorEngineManagement` 所有） |
-| `RuntimeActorManipulation` | PIE 中のアクタースポーン・破棄・テレポート・Possess |
-| `RuntimeExecCommand` | `UWorld` 経由のランタイムコンソールコマンド実行 |
+| `RuntimeActorEdit` | PIE 中のアクタースポーン・破棄・テレポート・Possess |
+| `RuntimeConsoleCommandExecute` | `UWorld` 経由のランタイムコンソールコマンド実行 |
 | `RuntimeDataLayerControl` | 実行中のプレイワールドにおける World Partition Data Layer のランタイム状態変更 — `UAIP.Runtime.World.SetDataLayerRuntimeState` のみが要求します。状態の観測（`ListDataLayerRuntimeStates`、`GetDataLayerRuntimeState`）、ストリーミング完了の待機（`WaitForDataLayerStreaming`）、プレイワールドの列挙（`ListPlayWorlds`）には Capability は一切不要です。レベルアセット側の Data Layer を編集する `WorldPartitionEdit` / `DataLayerEdit` とは別に切り出しています — こちらは実行中セッションのロード状態だけを変更し、ディスクには何も保存しません |
-| `RuntimeInputInjection` | PIE へのキーボード / Enhanced Input / レガシー入力イベントの注入（`InjectInputKey`、`InjectEnhancedInputAction`、`AddMappingContext`、`SetInputMode`、`FlushInput` など）実行中のゲームの UI を操作するのは別の Capability `RuntimeUIInputInjection` です（[Runtime ゲームビューポートの UI](#runtime-ゲームビューポートの-ui) を参照） |
-| `RuntimeNiagaraMutation` 🧩 | Runtime での Niagara ユーザー変数設定・Niagara システム差し替え（`SetVariable`、`SetSystem`；`Niagara` プラグイン必須） |
-| `RuntimeGASManipulation` 🧩 | PIE 中の GAS 状態の変更 — `GrantAbility`、`RemoveAbility`、`ClearGrantedAbilities`、`ApplyEffect`、`RemoveEffect`、`ClearActiveEffects`、`SetAttributeValue`、`ResetAttributesToBase`、`SendGameplayEvent`（`GameplayAbilities` プラグイン必須）。GAS 状態の読み取りは DefaultAllow の `RuntimeGASInspect` |
-| `GauntletExecution` | Gauntlet 自動テストセッションの起動 |
-| `GauntletUnrestrictedArguments` | `RunGauntletTest` で、テストの対象や子プロセスの動作を変える引数を許可します。⚠️ これには、エンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、`-ini:UAIP:` 以外の `-ini:`、プラグイン、メッセージバス、外部コマンドの入口）が加わりました。現れる場所を問わず調べるので、`commandlet` のような語をたまたま含むだけのテスト名やマップのパスにも必要です。名前が `INI=` で終わるスイッチ（例: `DEFENGINEINI=`）は、何を付与していても拒否されます。そのほかに許可するのは、テスト名に付ける括弧のテストごとのパラメータの構文、危険なキー、テスト名で始まるキー、絶対パス / UNC / URL などの値（`-` と英字で始まる値を含む）が対象です。引用がそのまま運べるものも許可します。空白や `, ; = ( )` などの記号・非 ASCII の文字を含む値、広げた形のテスト名（前後に空白がある名前、`; = +` などの記号や非 ASCII の文字を含む名前、空白や入れ子の括弧を含むテストごとのパラメータ: `Test1, Test2`、`A(p2=foo bar)`、`Ns.Outer+Inner`）、`. - : / +` も使うキーと、数字や `_` で始まるキーです。テスト名の `,` はテストの区切り、`( )` はテストごとのパラメータの括弧なので、`A.Test,B.Test` は Capability なしで通ります。`& \| < > % ^`、`"`、`\`、`..`、制御文字と双方向の制御文字、孤立サロゲート、長さの上限は、この Capability があっても拒否されたままです。**この Capability の届く範囲は広がりました。すでに持っているセッションも上のすべてを渡せ、`profile` キーを通すと Gauntlet のプロファイルファイルが別の AutomationTool コマンドを実行し、環境変数を設定できます。** UAIP はファイルのパスを検査せず（存在するかも、絶対パスかどうかも）、存在しないパスは Gauntlet が黙って無視します。信頼できるセッションにだけ付与してください。広げた文字で書いたキーは成果物の `TestParamKeys` に記録されるので、キーに秘密を入れないでください |
-| `GauntletUnsafeProjectPath` | `RunGauntletTest` で、`&` を含むプロジェクトのパス（またはレポートのディレクトリの元になるプロジェクトの `Saved` ディレクトリ）を許可します。持っていないと `CapabilityNotAvailable` で失敗します（`DeniedCapabilities` に入っていれば `PolicyViolation`）。**付与すると、テストに加えて、`&` より後ろの文字列を `cmd.exe` が独立したコマンドとして実行します**。信頼できるプロジェクトの場所にだけ付与してください。レポートのディレクトリに `&` があるときは、呼び出し側がそのコマンドに語句を足せないよう、セッション ID を ASCII の英数字と `-` `_` `/` に限り、それ以外の文字は `PolicyViolation` で拒否します。ほかのパスの規則は解きません（プロジェクトのパスの `"` `\|` `<` `>`、`&` `%` `^` を含むエンジンのパスは拒否されたまま）。`GauntletUnrestrictedArguments` でも付与されません |
+| `RuntimeInputInject` | PIE へのキーボード / Enhanced Input / レガシー入力イベントの注入（`InjectInputKey`、`InjectEnhancedInputAction`、`AddMappingContext`、`SetInputMode`、`FlushInput` など）実行中のゲームの UI を操作するのは別の Capability `RuntimeUIInputInject` です（[Runtime ゲームビューポートの UI](#runtime-ゲームビューポートの-ui) を参照） |
+| `RuntimeNiagaraEdit` 🧩 | Runtime での Niagara ユーザー変数設定・Niagara システム差し替え（`SetVariable`、`SetSystem`；`Niagara` プラグイン必須） |
+| `RuntimeGASEdit` 🧩 | PIE 中の GAS 状態の変更 — `GrantAbility`、`RemoveAbility`、`ClearGrantedAbilities`、`ApplyEffect`、`RemoveEffect`、`ClearActiveEffects`、`SetAttributeValue`、`ResetAttributesToBase`、`SendGameplayEvent`（`GameplayAbilities` プラグイン必須）。GAS 状態の読み取りは DefaultAllow の `RuntimeGASInspect` |
+| `RuntimeGauntletExecute` | Gauntlet 自動テストセッションの起動 |
+| `RuntimeGauntletUnrestrictedArgumentExecute` | `RunGauntletTest` で、テストの対象や子プロセスの動作を変える引数を許可します。⚠️ これには、エンジンに何かを実行させる引数（コンソールコマンド、コマンドレット、Python、コンソール変数、`-ini:UAIP:` 以外の `-ini:`、プラグイン、メッセージバス、外部コマンドの入口）が加わりました。現れる場所を問わず調べるので、`commandlet` のような語をたまたま含むだけのテスト名やマップのパスにも必要です。名前が `INI=` で終わるスイッチ（例: `DEFENGINEINI=`）は、何を付与していても拒否されます。そのほかに許可するのは、テスト名に付ける括弧のテストごとのパラメータの構文、危険なキー、テスト名で始まるキー、絶対パス / UNC / URL などの値（`-` と英字で始まる値を含む）が対象です。引用がそのまま運べるものも許可します。空白や `, ; = ( )` などの記号・非 ASCII の文字を含む値、広げた形のテスト名（前後に空白がある名前、`; = +` などの記号や非 ASCII の文字を含む名前、空白や入れ子の括弧を含むテストごとのパラメータ: `Test1, Test2`、`A(p2=foo bar)`、`Ns.Outer+Inner`）、`. - : / +` も使うキーと、数字や `_` で始まるキーです。テスト名の `,` はテストの区切り、`( )` はテストごとのパラメータの括弧なので、`A.Test,B.Test` は Capability なしで通ります。`& \| < > % ^`、`"`、`\`、`..`、制御文字と双方向の制御文字、孤立サロゲート、長さの上限は、この Capability があっても拒否されたままです。**この Capability の届く範囲は広がりました。すでに持っているセッションも上のすべてを渡せ、`profile` キーを通すと Gauntlet のプロファイルファイルが別の AutomationTool コマンドを実行し、環境変数を設定できます。** UAIP はファイルのパスを検査せず（存在するかも、絶対パスかどうかも）、存在しないパスは Gauntlet が黙って無視します。信頼できるセッションにだけ付与してください。広げた文字で書いたキーは成果物の `TestParamKeys` に記録されるので、キーに秘密を入れないでください |
+| `RuntimeGauntletUnsafeProjectPathExecute` | `RunGauntletTest` で、`&` を含むプロジェクトのパス（またはレポートのディレクトリの元になるプロジェクトの `Saved` ディレクトリ）を許可します。持っていないと `CapabilityNotAvailable` で失敗します（`DeniedCapabilities` に入っていれば `PolicyViolation`）。**付与すると、テストに加えて、`&` より後ろの文字列を `cmd.exe` が独立したコマンドとして実行します**。信頼できるプロジェクトの場所にだけ付与してください。レポートのディレクトリに `&` があるときは、呼び出し側がそのコマンドに語句を足せないよう、セッション ID を ASCII の英数字と `-` `_` `/` に限り、それ以外の文字は `PolicyViolation` で拒否します。ほかのパスの規則は解きません（プロジェクトのパスの `"` `\|` `<` `>`、`&` `%` `^` を含むエンジンのパスは拒否されたまま）。`RuntimeGauntletUnrestrictedArgumentExecute` でも付与されません |
 
 #### Runtime PIE の起動引数
 
@@ -767,16 +767,16 @@ Unreal Insights のトレースは 4 つの Capability に分割されていま�
 | Capability | 有効になる操作 |
 |---|---|
 | `RuntimeInsightsControl` | トレースの開始・停止・一時停止・再開、チャネル集合の変更、ブックマークと区間の書き込み — `StartTrace`、`StopTrace`、`PauseTrace`、`ResumeTrace`、`SetTraceChannels`、`AddTraceBookmark`、`BeginTraceRegion`、`EndTraceRegion` |
-| `RuntimeInsightsAttachTraceFile` | 採取した `.utrace` ファイル自体を artifact として引き渡す（`StopTrace` の `AttachTraceFile: true`）。`RuntimeInsightsControl` とは別にゲートされ、トレースの**停止**には不要です（本 Capability を持たないセッションでも常に正常に停止でき、ファイルがスキップされるだけです） |
-| `RuntimeInsightsAnalyze` | 採取済みトレースの解析と抽出結果の読み取り — `AnalyzeTrace`、`GetTraceAnalysisStatus`、`GetTraceAnalysisResult`。トレース解析が有効なビルド構成でのみ登録されます |
+| `RuntimeInsightsTraceFileRead` | 採取した `.utrace` ファイル自体を artifact として引き渡す（`StopTrace` の `AttachTraceFile: true`）。`RuntimeInsightsControl` とは別にゲートされ、トレースの**停止**には不要です（本 Capability を持たないセッションでも常に正常に停止でき、ファイルがスキップされるだけです） |
+| `RuntimeInsightsTraceAnalysisRead` | 採取済みトレースの解析と抽出結果の読み取り — `AnalyzeTrace`、`GetTraceAnalysisStatus`、`GetTraceAnalysisResult`。トレース解析が有効なビルド構成でのみ登録されます |
 
 > ⚠️ **`.utrace` ファイルの受け取りは、チャネル設定から想像される以上の情報を開示します。**
-> プロセスのフルコマンドライン（絶対パス・ユーザー名・すべての起動オプション）は、列挙も無効化もできない常時オンの内部チャネルを通じて書き込まれます。したがって記録したチャネルに関わらず**すべての**トレースファイルに含まれ、`AllowLogDump=False` にしていても防げません。`RuntimeInsightsAttachTraceFile` が独立した DefaultDenied Capability として存在するのはこのためです。
+> プロセスのフルコマンドライン（絶対パス・ユーザー名・すべての起動オプション）は、列挙も無効化もできない常時オンの内部チャネルを通じて書き込まれます。したがって記録したチャネルに関わらず**すべての**トレースファイルに含まれ、`AllowLogDump=False` にしていても防げません。`RuntimeInsightsTraceFileRead` が独立した DefaultDenied Capability として存在するのはこのためです。
 > 解析コマンドは等価ではありません。`Diagnostics` セクションはサニタイズ済みのコマンドラインを返すため、**解析結果と生の `.utrace` では開示レベルが異なります**。
 
 **チャネル開示クラスによるゲート。** トレースチャネルは開示しうる内容（ログテキスト・ホスト側パス・画面内容・ネットワークデータ・アセット構造・コード構造・タイミングのみ）で分類されています。実効チャネル集合がログテキストを記録し `AllowLogDump` が false の場合、`StartTrace` は `PolicyViolation` で拒否されます。Insights を `DumpOutputLog` のゲートを迂回する経路として使えないようにするためです。
 
-生ファイルの添付可否は、`RuntimeInsightsAttachTraceFile` Capability に加えて、記録したチャネルの開示クラスごとに判定されます。
+生ファイルの添付可否は、`RuntimeInsightsTraceFileRead` Capability に加えて、記録したチャネルの開示クラスごとに判定されます。
 
 | 記録したチャネルが開示しうる内容 | 添付に必要な設定 |
 |---|---|
@@ -793,7 +793,7 @@ Unreal Insights のトレースは 4 つの Capability に分割されていま�
 
 > ⚠️ **チャネル集合の確認は約 1 秒間隔のポーリングです。** その間隔より短い時間で有効化・無効化されたチャネルの変化は取りこぼしえます。生ファイルの添付が「観測されたチャネル集合」だけでなく専用 Capability でゲートされているのは、まさにこのためです。ポーリングループはセーフティネットであって保証ではありません。
 
-**ネットワーク宛先制限のスコープ。** 本モジュールのどのコマンドもトレースをネットワーク宛先へ送出できません。接続種別は UAIP 専用トレースディレクトリ内のファイルにハードコードされており、それを露出するパラメータも存在しません。加えて `trace.` プレフィックスは `ExecuteConsoleCommand` の deny-list に含まれているため、`Trace.Send` / `Trace.Start` / `Trace.Enable` に**そのコマンド経由では**到達できません。ただしこの deny-list が塞ぐのは 1 経路であってすべてではありません。`PythonScriptPlugin` が有効なエディタでは `RunEditorPythonScript` から同じコンソールコマンドに到達できます（`ScriptExecution` が独立した Capability になっているのはこのためです）。「本モジュールのコマンドはネットワークへ送出しない」と読むべきであり、「エディタ内のどこからも到達できない」ではありません。
+**ネットワーク宛先制限のスコープ。** 本モジュールのどのコマンドもトレースをネットワーク宛先へ送出できません。接続種別は UAIP 専用トレースディレクトリ内のファイルにハードコードされており、それを露出するパラメータも存在しません。加えて `trace.` プレフィックスは `ExecuteConsoleCommand` の deny-list に含まれているため、`Trace.Send` / `Trace.Start` / `Trace.Enable` に**そのコマンド経由では**到達できません。ただしこの deny-list が塞ぐのは 1 経路であってすべてではありません。`PythonScriptPlugin` が有効なエディタでは `RunEditorPythonScript` から同じコンソールコマンドに到達できます（`PythonScriptExecute` が独立した Capability になっているのはこのためです）。「本モジュールのコマンドはネットワークへ送出しない」と読むべきであり、「エディタ内のどこからも到達できない」ではありません。
 
 **UAIP 以外が採取したトレースの解析。** `AnalyzeTrace` は既定では `ListTraceFiles` が報告したファイル名しか受け付けず、UAIP 専用トレースディレクトリの内側に閉じています。パッケージ版ビルド・別マシン・CI が生成した `.utrace` を解析するには、`[UAIP.SafetyPolicy]` に**両方**を設定する必要があります。
 
@@ -806,7 +806,7 @@ ExternalTraceDirectory=D:/TraceDrop
 
 > ⚠️ **シンボリックリンクとジャンクションは解決されません。** `ExternalTraceDirectory` の中に置かれた、外を指すリンクはそのまま辿られます。`ExternalTraceDirectory` には **UAIP 専用の隔離ディレクトリ**を指定してください（共有のドロップ先・ユーザープロファイル配下・プロジェクトディレクトリを指定しないこと）。
 
-> **これはスコープの限定であり、構造的な保証ではありません。** `RunEditorPythonScript` からはエンジンのトレースシステムへ依然として到達できます。Python 実行は capability 層を迂回する既知の経路であり、本モジュールではなく当該コマンドが要求する Capability（`EditorExecution` と、DefaultDenied の `ScriptExecution`）の付与判断で管理されます。`GetTraceStatus` は `TracingToServer` のようなネットワーク宛先を報告しえますが、これは他者のトレースに対する可観測性であって、UAIP 自身が作り出せる状態ではありません。
+> **これはスコープの限定であり、構造的な保証ではありません。** `RunEditorPythonScript` からはエンジンのトレースシステムへ依然として到達できます。Python 実行は capability 層を迂回する既知の経路であり、本モジュールではなく当該コマンドが要求する Capability（`EditorExecute` と、DefaultDenied の `PythonScriptExecute`）の付与判断で管理されます。`GetTraceStatus` は `TracingToServer` のようなネットワーク宛先を報告しえますが、これは他者のトレースに対する可観測性であって、UAIP 自身が作り出せる状態ではありません。
 
 #### Runtime SaveGame スロット
 
@@ -815,10 +815,10 @@ ExternalTraceDirectory=D:/TraceDrop
 | Capability | 有効になる操作 |
 |---|---|
 | `RuntimeSaveGameContentRead` | スロットに保存されたプロパティの値の読み出し — `DumpSaveGame` と、`BaseSlotName` を指定した `WriteSaveGame`（一部書き換えは、先に元のスロットを読んで復元するため）。セーブファイルには個人情報が入りうるうえ、ランタイムでの秘密の伏せは判定であって保証ではないため（[秘密値の平文での読み取り](#秘密値の平文での読み取り) の **ランタイムのダンプ**）、既定で無効です。`WriteSaveGame` では `BaseSlotName` の有無で判定するため、そのコマンドの `RequiredCapabilities` には現れません |
-| `RuntimeSaveGameWrite` | スロットの削除・複製・書き込み・退避・復元と、スナップショットの削除 — `DeleteSaveGame`、`CopySaveGameSlot`、`WriteSaveGame`、`SnapshotSaveGame`、`RestoreSaveGame`、`DeleteSaveGameSnapshot`。どれもユーザーのデータを置き換える・消す、またはその生のバイト列を UAIP の作業ディレクトリへ複製するため、既定で無効です。削除したスロットは元に戻せません |
-| `RuntimeSaveGameUnvalidatedWrite` | 複製・復元で保存しようとするバイト列の、ヘッダの確認を省く — `CopySaveGameSlot` と `RestoreSaveGame` の `SkipValidation: true`。`RuntimeSaveGameWrite` に**加えて**必要です。引数の値で判定するため、どちらのコマンドの `RequiredCapabilities` にも現れません。スナップショットの変わっていないバイト列を退避元のスロットへ戻す場合は、確認が自動的に省かれるため不要です |
+| `RuntimeSaveGameEdit` | スロットの削除・複製・書き込み・退避・復元と、スナップショットの削除 — `DeleteSaveGame`、`CopySaveGameSlot`、`WriteSaveGame`、`SnapshotSaveGame`、`RestoreSaveGame`、`DeleteSaveGameSnapshot`。どれもユーザーのデータを置き換える・消す、またはその生のバイト列を UAIP の作業ディレクトリへ複製するため、既定で無効です。削除したスロットは元に戻せません |
+| `RuntimeSaveGameUnvalidatedEdit` | 複製・復元で保存しようとするバイト列の、ヘッダの確認を省く — `CopySaveGameSlot` と `RestoreSaveGame` の `SkipValidation: true`。`RuntimeSaveGameEdit` に**加えて**必要です。引数の値で判定するため、どちらのコマンドの `RequiredCapabilities` にも現れません。スナップショットの変わっていないバイト列を退避元のスロットへ戻す場合は、確認が自動的に省かれるため不要です |
 
-> ⚠️ **`RuntimeSaveGameWrite` だけで、セーブの中身を取り出せます。** `SnapshotSaveGame` はスロットの生のバイト列を UAIP 作業ディレクトリの `SaveGameSnapshots` フォルダへ複製し、そのディレクトリを読める人なら誰でも読めます。エンジンの形式のセーブでは、そのバイト列の中にプロパティ名や文字列の値が読める形で入っています。`RuntimeSaveGameContentRead` を与えなければ `DumpSaveGame` でスロットを JSON にすることはできませんが、`RuntimeSaveGameWrite` を持つセッションがスナップショットのファイル経由で同じ中身に届くことは防げません。`RuntimeSaveGameWrite` は、セーブを読まれても構わない環境でだけ与えてください。
+> ⚠️ **`RuntimeSaveGameEdit` だけで、セーブの中身を取り出せます。** `SnapshotSaveGame` はスロットの生のバイト列を UAIP 作業ディレクトリの `SaveGameSnapshots` フォルダへ複製し、そのディレクトリを読める人なら誰でも読めます。エンジンの形式のセーブでは、そのバイト列の中にプロパティ名や文字列の値が読める形で入っています。`RuntimeSaveGameContentRead` を与えなければ `DumpSaveGame` でスロットを JSON にすることはできませんが、`RuntimeSaveGameEdit` を持つセッションがスナップショットのファイル経由で同じ中身に届くことは防げません。`RuntimeSaveGameEdit` は、セーブを読まれても構わない環境でだけ与えてください。
 
 > ⚠️ **ランタイムでの秘密の伏せは、判定であって保証ではありません。** `DumpSaveGame` は、秘密と判定した欄（メタデータ・秘密らしい名前・型による）を `***` にして `Result.MaskedFields` に並べますが、そうした手がかりの無い欄は保存されたとおりに返します。対処は、セーブを読まれてよい場合を除いて `RuntimeSaveGameContentRead` を無効のままにしておくことです。`DumpSaveGame` の artifact は Artifact の自動 GC が消すまで artifact ストアに残る（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）ため、呼び出しが終わった後も残ります。
 
@@ -849,31 +849,31 @@ AI の感知を観測するコマンド（[`UAIP.Runtime.AI`](commands.md#uaipru
 
 | Capability | 有効になる操作 |
 |---|---|
-| `AIPerceptionConfigDump` | AI のセンス設定の全プロパティを、**プロジェクトが定義したセンス設定クラスが宣言したプロパティも含めて**値までダンプする（C++ の派生クラスや、Blueprint 用のセンス設定を元にした Blueprint） — `DumpAIPerceptionSenseConfigs`。`RuntimeInspect` に**加えて**必要です。プロジェクトが定義したセンス設定には任意のプロジェクトのデータを持たせられ、その値が AI クライアントへ渡り artifact にも書かれるため、既定で無効です。この Capability が無くても、`DumpAIPerceptionState` はそれらのプロパティを名前と型で示し、エンジンが宣言したプロパティの値（たとえばプロジェクトが派生させた視覚の設定の視認距離）は返します |
+| `RuntimeAIPerceptionConfigRead` | AI のセンス設定の全プロパティを、**プロジェクトが定義したセンス設定クラスが宣言したプロパティも含めて**値までダンプする（C++ の派生クラスや、Blueprint 用のセンス設定を元にした Blueprint） — `DumpAIPerceptionSenseConfigs`。`RuntimeInspect` に**加えて**必要です。プロジェクトが定義したセンス設定には任意のプロジェクトのデータを持たせられ、その値が AI クライアントへ渡り artifact にも書かれるため、既定で無効です。この Capability が無くても、`DumpAIPerceptionState` はそれらのプロパティを名前と型で示し、エンジンが宣言したプロパティの値（たとえばプロジェクトが派生させた視覚の設定の視認距離）は返します |
 
 > ⚠️ **何が出るか。** `DumpAIPerceptionSenseConfigs` は、呼び出した時点の値を返します。秘密と判定した値（メタデータ・秘密らしい名前・型による）は `***` で、それを含む構造体は丸ごと `***` です。判定が見分けられないものはそのまま返ります。上限があるのは量であって種類ではありません。構造体は 1 段だけ展開し、コンテナは先頭 32 要素まで、文字列は 1024 文字で切り、参照は参照先のパスだけを書きます（たどることも読み込むこともしません）。1 つのセンス設定が 64 KiB、全体が 256 KiB を超えると、残りを省いてそのことを示します。エディタ専用のプロパティは出しません。プロジェクトがセンス設定に持たせているものを AI クライアントに読まれてよい環境でだけ与えてください。
 
-> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`AIPerceptionConfigDump` を外すと新しいダンプは作れなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。値を残してはならない場合は、それらのファイルを自分で削除してください。
+> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`RuntimeAIPerceptionConfigRead` を外すと新しいダンプは作れなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。値を残してはならない場合は、それらのファイルを自分で削除してください。
 
 **有効にする。** `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に追加します。
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=AIPerceptionConfigDump
++AllowedCapabilities=RuntimeAIPerceptionConfigRead
 ```
 
-そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます（再起動なしで反映されます）。行を消してもう一度読み直せば外れます。与えられていない間、`DumpAIPerceptionSenseConfigs` は `AIPerceptionConfigDump` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
+そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます（再起動なしで反映されます）。行を消してもう一度読み直せば外れます。与えられていない間、`DumpAIPerceptionSenseConfigs` は `RuntimeAIPerceptionConfigRead` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
 
-**明示的に拒否する。** `+DeniedCapabilities=AIPerceptionConfigDump` は、同じ Capability が許可されていても、`DumpAIPerceptionSenseConfigs` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、AI の感知を観測する **6 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どちらの拒否でも artifact は作られません。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeAIPerceptionConfigRead` は、同じ Capability が許可されていても、`DumpAIPerceptionSenseConfigs` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、AI の感知を観測する **6 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どちらの拒否でも artifact は作られません。
 
 #### Runtime AI のビヘイビアツリーと Blackboard
 
-BehaviorTree と Blackboard のコマンド（[`UAIP.Runtime.AI`](commands.md#behaviortree-と-blackboard-の観測)）は、AI が実行している BehaviorTree を観測します。8 つのうち 7 つは読むだけで、🧩 のプラグイン要件はありません。6 つは DefaultAllow の `RuntimeInspect` だけで使えます — `ListBehaviorTreeAgents`・`GetActiveBehaviorTreeNode`・`DumpBehaviorTreeState`・`StartBehaviorTreeCapture`・`GetBehaviorTreeEventLog`・`StopBehaviorTreeCapture`。`GetBlackboardValues` はさらに `BlackboardValueRead` が必要で、プロジェクトのコードを実行する `DescribeBehaviorTreeWithProjectCode` は `BlackboardValueRead` と `AIBehaviorProjectCodeExecution` が必要です。この 2 つの Capability はどちらも既定で無効です。
+BehaviorTree と Blackboard のコマンド（[`UAIP.Runtime.AI`](commands.md#behaviortree-と-blackboard-の観測)）は、AI が実行している BehaviorTree を観測します。8 つのうち 7 つは読むだけで、🧩 のプラグイン要件はありません。6 つは DefaultAllow の `RuntimeInspect` だけで使えます — `ListBehaviorTreeAgents`・`GetActiveBehaviorTreeNode`・`DumpBehaviorTreeState`・`StartBehaviorTreeCapture`・`GetBehaviorTreeEventLog`・`StopBehaviorTreeCapture`。`GetBlackboardValues` はさらに `RuntimeBlackboardValueRead` が必要で、プロジェクトのコードを実行する `DescribeBehaviorTreeWithProjectCode` は `RuntimeBlackboardValueRead` と `RuntimeAIBehaviorProjectCodeExecute` が必要です。この 2 つの Capability はどちらも既定で無効です。
 
 | Capability | 有効になる操作 |
 |---|---|
-| `BlackboardValueRead` | Blackboard の値を読む — `GetBlackboardValues` と `DescribeBehaviorTreeWithProjectCode`。`RuntimeInspect` に**加えて**必要です。Blackboard の値を表示するエンジンのノードの説明文や、Blackboard キーに結び付けたパラメータを持つノードの説明文もこの Capability の対象です。Blackboard の値はプロジェクトのデータで、AI クライアントに渡され、artifact に書き込まれるため、既定で無効です。これが無くても `DumpBehaviorTreeState` は、Blackboard のキー定義（名前・型・設定済みかどうか — 下記）と、既定の観測が出してよい説明を返し、省いたものとその理由を示します |
-| `AIBehaviorProjectCodeExecution` | プロジェクトのコードを実行して BehaviorTree を説明する — `DescribeBehaviorTreeWithProjectCode`。`RuntimeInspect` と `BlackboardValueRead` に**加えて**必要です。このコマンドは、プロジェクトや Blueprint が定義したノードの説明関数、プロジェクトのコードに届くエンジンの Decorator の判定関数、プロジェクトが派生させた BehaviorTree コンポーネントクラスの説明・判定関数、プロジェクトが定義した Blackboard キー型の値の関数を呼びます。そのコードは UAIP のものではなく、実行中にツリーを変えることを含め、ゲームのコードにできることは何でもできるため、既定で無効です。このドメインの他のコマンドと違い、このコマンドは読み取り専用ではありません |
+| `RuntimeBlackboardValueRead` | Blackboard の値を読む — `GetBlackboardValues` と `DescribeBehaviorTreeWithProjectCode`。`RuntimeInspect` に**加えて**必要です。Blackboard の値を表示するエンジンのノードの説明文や、Blackboard キーに結び付けたパラメータを持つノードの説明文もこの Capability の対象です。Blackboard の値はプロジェクトのデータで、AI クライアントに渡され、artifact に書き込まれるため、既定で無効です。これが無くても `DumpBehaviorTreeState` は、Blackboard のキー定義（名前・型・設定済みかどうか — 下記）と、既定の観測が出してよい説明を返し、省いたものとその理由を示します |
+| `RuntimeAIBehaviorProjectCodeExecute` | プロジェクトのコードを実行して BehaviorTree を説明する — `DescribeBehaviorTreeWithProjectCode`。`RuntimeInspect` と `RuntimeBlackboardValueRead` に**加えて**必要です。このコマンドは、プロジェクトや Blueprint が定義したノードの説明関数、プロジェクトのコードに届くエンジンの Decorator の判定関数、プロジェクトが派生させた BehaviorTree コンポーネントクラスの説明・判定関数、プロジェクトが定義した Blackboard キー型の値の関数を呼びます。そのコードは UAIP のものではなく、実行中にツリーを変えることを含め、ゲームのコードにできることは何でもできるため、既定で無効です。このドメインの他のコマンドと違い、このコマンドは読み取り専用ではありません |
 
 > ⚠️ **`GetBlackboardValues` で出てくるもの。** 値は呼び出した時点のものが返ります。秘密と判定したキーは `***`（Struct のキーは丸ごと）で、判定が見分けられない値はそのまま返ります。上限があるのは量であって種類ではありません。構造体はフィールドごとに書き出して入れ子の構造体をさらに 1 段だけ展開し、その中のコンテナは先頭 32 要素まで、文字列は 1024 文字で切り、参照は参照先のパスだけを書きます（たどることも読み込むこともしません）。1 つのキーが 64 KiB を超えるか、全体が 256 KiB を超えると、残りは省かれてその旨の印が付きます。AI クライアントがプロジェクトの Blackboard に入れているものを読んでよい場合にだけ、この Capability を付与してください。
 
@@ -881,7 +881,7 @@ BehaviorTree と Blackboard のコマンド（[`UAIP.Runtime.AI`](commands.md#be
 
 > ⚠️ **`DescribeBehaviorTreeWithProjectCode` はプロジェクトのコードを実行します。** UAIP は呼び出しの前にそのつどツリーを確かめ直し、ツリーや Blackboard が変わったら `TreeChangedDuringProjectCode` で打ち切り、確かめていないエンジンのノードは呼びません。しかし、任意のプロジェクトのコードを安全にすることはできません。そのコードはゲーム自身のコードにできることをできます。読み取り専用ではないので、安全ポリシーの読み取り専用モードでは `PolicyViolation` で拒否され、読み取り専用でないコマンドと同様に、モーダルダイアログや長い処理がゲームループを止めている間は `NotAllowed` で拒否されます。運用者の starved tick 許可リストでその間も実行できるようにしていても、何も読まず `NotAtSafePoint` を返します。
 
-> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`BlackboardValueRead` や `AIBehaviorProjectCodeExecution` を外すと新しい読み取りはできなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み戻せ、UAIP の作業ディレクトリを読める人ならそのファイルを読めます。値を残したくない場合は、そのファイルを自分で削除してください。
+> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`RuntimeBlackboardValueRead` や `RuntimeAIBehaviorProjectCodeExecute` を外すと新しい読み取りはできなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み戻せ、UAIP の作業ディレクトリを読める人ならそのファイルを読めます。値を残したくない場合は、そのファイルを自分で削除してください。
 
 **既定で許可されたコマンドが、それでも明かすもの。** これらの Capability を与えないことは、Blackboard の値そのものを読ませないことであって、`RuntimeInspect` だけで使えるコマンドがそれを一切知り得ないようにするものではありません。AI の判断を診断するのに必要な最小限の情報として、次を許容します。
 
@@ -893,15 +893,15 @@ BehaviorTree と Blackboard のコマンド（[`UAIP.Runtime.AI`](commands.md#be
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=BlackboardValueRead
-+AllowedCapabilities=AIBehaviorProjectCodeExecution
++AllowedCapabilities=RuntimeBlackboardValueRead
++AllowedCapabilities=RuntimeAIBehaviorProjectCodeExecute
 ```
 
 そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます（再起動なしで反映されます）。行を消してもう一度読み直せば外れます。与えられていない間、それを要するコマンドは、足りない Capability の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
 
-**デモ版には含まれません。** `DescribeBehaviorTreeWithProjectCode` はデモバイナリに含まれず、コマンドは存在しません（`CommandNotFound`）。`AIBehaviorProjectCodeExecution` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。デモ版のどのコマンドも要求しないので、ini に書いても効果はなく、起動時に警告が出ます。`QueryCapabilities` は `UnavailableReason: "NotInThisEdition"` を付けて列挙します。残りの 7 コマンドは含まれます。`BlackboardValueRead` はデモにも登録されていますが、デモの ini が付与するのは `RuntimeCVarRead` だけなので、デモ版でも `GetBlackboardValues` には上の `+AllowedCapabilities=BlackboardValueRead` の行が要ります。
+**デモ版には含まれません。** `DescribeBehaviorTreeWithProjectCode` はデモバイナリに含まれず、コマンドは存在しません（`CommandNotFound`）。`RuntimeAIBehaviorProjectCodeExecute` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。デモ版のどのコマンドも要求しないので、ini に書いても効果はなく、起動時に警告が出ます。`QueryCapabilities` は `UnavailableReason: "NotInThisEdition"` を付けて列挙します。残りの 7 コマンドは含まれます。`RuntimeBlackboardValueRead` はデモにも登録されていますが、デモの ini が付与するのは `RuntimeCVarRead` だけなので、デモ版でも `GetBlackboardValues` には上の `+AllowedCapabilities=RuntimeBlackboardValueRead` の行が要ります。
 
-**明示的に拒否する。** `+DeniedCapabilities=BlackboardValueRead` は、同じ Capability が許可されていても、`GetBlackboardValues` と `DescribeBehaviorTreeWithProjectCode` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=AIBehaviorProjectCodeExecution` は `DescribeBehaviorTreeWithProjectCode` だけを拒否します。`+DeniedCapabilities=RuntimeInspect` は、BehaviorTree の **8 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どの拒否でも artifact は作られません。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeBlackboardValueRead` は、同じ Capability が許可されていても、`GetBlackboardValues` と `DescribeBehaviorTreeWithProjectCode` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeAIBehaviorProjectCodeExecute` は `DescribeBehaviorTreeWithProjectCode` だけを拒否します。`+DeniedCapabilities=RuntimeInspect` は、BehaviorTree の **8 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どの拒否でも artifact は作られません。
 
 #### Runtime StateTree の観測
 
@@ -909,7 +909,7 @@ StateTree のコマンド（[`UAIP.Runtime.StateTree`](commands.md#uaipruntimest
 
 | Capability | 有効になる操作 |
 |---|---|
-| `StateTreeInstanceDataDump` 🧩 | StateTree が持つ値 — ツリーのパラメータ、各アクティブな状態のパラメータ、各アクティブなノードのインスタンスデータ — を読む — `DumpStateTreeInstanceData`。`RuntimeInspect` に**加えて**必要です。これらの値はプロジェクトのデータで、AI クライアントに渡され、artifact に書き込まれるため、既定で無効です。ツリーの構造（状態・タスク・遷移・実行状態）は対象外です。この Capability は、StateTree のコマンドを含むビルドでだけ登録されます |
+| `RuntimeStateTreeInstanceDataRead` 🧩 | StateTree が持つ値 — ツリーのパラメータ、各アクティブな状態のパラメータ、各アクティブなノードのインスタンスデータ — を読む — `DumpStateTreeInstanceData`。`RuntimeInspect` に**加えて**必要です。これらの値はプロジェクトのデータで、AI クライアントに渡され、artifact に書き込まれるため、既定で無効です。ツリーの構造（状態・タスク・遷移・実行状態）は対象外です。この Capability は、StateTree のコマンドを含むビルドでだけ登録されます |
 
 > ⚠️ **何が出るか。** `DumpStateTreeInstanceData` は、呼び出した時点の値を返します。秘密と判定した値は `***`（それを含む構造体は丸ごと）で、判定が見分けられないものはそのまま返ります。値はリフレクションで読み、ノードやその他のプロジェクトの型の関数は実行しません。上限があるのは量であって種類ではありません。構造体は 1 段展開し、コンテナは先頭の要素を残し、文字列は切り、参照はパスで書き、バイト予算に収まらないものは切るか省いてその旨の印を付けます。ツリーに送られたイベントの中身は記録にも Dump にも出さず、型名だけを出します。AI クライアントがプロジェクトの StateTree に入れているものを読んでよい場合にだけ、この Capability を付与してください。
 
@@ -921,12 +921,12 @@ StateTree のコマンド（[`UAIP.Runtime.StateTree`](commands.md#uaipruntimest
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=StateTreeInstanceDataDump
++AllowedCapabilities=RuntimeStateTreeInstanceDataRead
 ```
 
-そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます。行を消してもう一度読み直せば外れます。与えられていない間、`DumpStateTreeInstanceData` は `StateTreeInstanceDataDump` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
+そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます。行を消してもう一度読み直せば外れます。与えられていない間、`DumpStateTreeInstanceData` は `RuntimeStateTreeInstanceDataRead` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
 
-**明示的に拒否する。** `+DeniedCapabilities=StateTreeInstanceDataDump` は、同じ Capability が許可されていても、`DumpStateTreeInstanceData` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、StateTree の **7 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeStateTreeInstanceDataRead` は、同じ Capability が許可されていても、`DumpStateTreeInstanceData` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、StateTree の **7 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。
 
 #### Runtime Chaos 破壊
 
@@ -934,7 +934,7 @@ Chaos 破壊のコマンド（[`UAIP.Runtime.ChaosDestruction`](commands.md#uaip
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ChaosDestructionForceNotify` | capture が追跡している Geometry Collection コンポーネントの破壊の通知を有効にする — `EnableForcedDestructionNotify`。`RuntimeInspect` に加えて必要です。実行中のゲームを変え、その変更の一部は以下のとおり元に戻せないため、既定で拒否されます |
+| `RuntimeChaosDestructionForcedNotifyControl` | capture が追跡している Geometry Collection コンポーネントの破壊の通知を有効にする — `EnableForcedDestructionNotify`。`RuntimeInspect` に加えて必要です。実行中のゲームを変え、その変更の一部は以下のとおり元に戻せないため、既定で拒否されます |
 
 > ⚠️ **ゲームへの副作用。** 通知を強制している間は、ゲーム自身の破壊・衝突のリスナーにも、capture だけでなくそのイベントが届きます。また、エンジンは通知を有効にするたび、および元に戻すときに、コンポーネントの Chaos イベントをすべて登録解除して登録し直すので、別の経路で登録したリスナーに影響が出ることがあります。ゲームがそれを許容できる環境にだけ付与してください。
 
@@ -942,18 +942,18 @@ Chaos 破壊のコマンド（[`UAIP.Runtime.ChaosDestruction`](commands.md#uaip
 
 **何が元に戻るか。** 通知を強制した capture が止まる（`StopDestructionCapture`、時間切れ、置き換え、セッション終了）と、どの capture も強制しなくなった通知は、強制した値のままなら元に戻します。その間にゲームが切った通知はゲームが設定したままにします。ゲームが有効に書き戻した通知はこちらの設定と区別できないため、同じく元に戻します。プレイワールドが片付けられるときは、コンポーネントごと無くなるので何も戻しません。
 
-**デモ版では提供されません。** `EnableForcedDestructionNotify` はデモ版に含まれず、コマンドは存在しません（`CommandNotFound`）。`ChaosDestructionForceNotify` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。ini に書いても効果はなく、起動時に警告が出ます。読み取り専用の 7 コマンドは提供されます。
+**デモ版では提供されません。** `EnableForcedDestructionNotify` はデモ版に含まれず、コマンドは存在しません（`CommandNotFound`）。`RuntimeChaosDestructionForcedNotifyControl` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。ini に書いても効果はなく、起動時に警告が出ます。読み取り専用の 7 コマンドは提供されます。
 
 **有効にする。** `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に Capability を追加します。
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=ChaosDestructionForceNotify
++AllowedCapabilities=RuntimeChaosDestructionForcedNotifyControl
 ```
 
-その後、エディタを再起動します。`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できます。行を削除して再度リロードすれば、また外れます。付与していない間、`EnableForcedDestructionNotify` は `ChaosDestructionForceNotify` を示して `CapabilityNotAvailable` で失敗し、通知は何も変わりません。Capability を外しても、すでに強制した通知は元に戻りません。その capture が止まるときに戻ります。
+その後、エディタを再起動します。`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できます。行を削除して再度リロードすれば、また外れます。付与していない間、`EnableForcedDestructionNotify` は `RuntimeChaosDestructionForcedNotifyControl` を示して `CapabilityNotAvailable` で失敗し、通知は何も変わりません。Capability を外しても、すでに強制した通知は元に戻りません。その capture が止まるときに戻ります。
 
-**明示的に拒否する。** `+DeniedCapabilities=ChaosDestructionForceNotify` は、同じ Capability が許可されていても `EnableForcedDestructionNotify` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、Chaos 破壊の **8 つすべて** を `PolicyViolation` で拒否します。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeChaosDestructionForcedNotifyControl` は、同じ Capability が許可されていても `EnableForcedDestructionNotify` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、Chaos 破壊の **8 つすべて** を `PolicyViolation` で拒否します。
 
 #### Runtime ナビゲーション
 
@@ -961,26 +961,26 @@ Chaos 破壊のコマンド（[`UAIP.Runtime.ChaosDestruction`](commands.md#uaip
 
 | Capability | 有効になる操作 |
 |---|---|
-| `RuntimeNavigationRebuild` | プレイワールドのナビゲーションメッシュの再生成を、ワールド全体または 1 つの領域について予約する — `RebuildNavigation`。このコマンドでは `RuntimeInspect` の代わりに必要です。ワールド内のすべての AI が移動に使うナビゲーションデータを変え、予約した再生成は対象の範囲を作り終えるまでワーカースレッドで動き続けるため、既定で拒否されます |
-| `RuntimeNavigationExtendedSearch` | 8192 を超え 65534 までの探索ノードで経路クエリを実行する — `FindPath` と `IsLocationReachable` の `MaxSearchNodes`。`RuntimeInspect` に加えて必要です。ナビゲーションメッシュ上のすべてのクエリが共有するノードプールは、要求された最大の大きさまで広がり、縮まないこと、また大きな探索はゲームスレッドを長く占有することから、既定で拒否されます。付与されていなくても、8192 ノード以下の要求は通常どおり動きます |
+| `RuntimeNavigationBuild` | プレイワールドのナビゲーションメッシュの再生成を、ワールド全体または 1 つの領域について予約する — `RebuildNavigation`。このコマンドでは `RuntimeInspect` の代わりに必要です。ワールド内のすべての AI が移動に使うナビゲーションデータを変え、予約した再生成は対象の範囲を作り終えるまでワーカースレッドで動き続けるため、既定で拒否されます |
+| `RuntimeNavigationExtendedSearchExecute` | 8192 を超え 65534 までの探索ノードで経路クエリを実行する — `FindPath` と `IsLocationReachable` の `MaxSearchNodes`。`RuntimeInspect` に加えて必要です。ナビゲーションメッシュ上のすべてのクエリが共有するノードプールは、要求された最大の大きさまで広がり、縮まないこと、また大きな探索はゲームスレッドを長く占有することから、既定で拒否されます。付与されていなくても、8192 ノード以下の要求は通常どおり動きます |
 
-`RuntimeNavigationExtendedSearch` は、この 2 つのコマンドが宣言する `RequiredCapabilities` には含まれません。要求に必要な Capability が、指定された `MaxSearchNodes` で決まるためです。そのため要求の実行時に、パラメータの検証の後、プレイワールドを探す前に判定します。付与なしで 8192 を超える要求は、`RuntimeNavigationExtendedSearch` の名前を示した `CapabilityNotAvailable` で失敗します。65534 を超える要求は、何が付与されていても `InvalidParams` です。`MaxSearchNodes` を省いた場合は拒否されません。フィルタ自身の値が 8192 を超えるときは 8192 に下げ、応答がそのことを示します（`Limitations: SearchNodesClamped`）。`DumpNavigationSystemState` は `SearchLimits` に上限・Capability の名前・呼び出したセッションが持っているかを返すので、クライアントは事前に知ることができます。
+`RuntimeNavigationExtendedSearchExecute` は、この 2 つのコマンドが宣言する `RequiredCapabilities` には含まれません。要求に必要な Capability が、指定された `MaxSearchNodes` で決まるためです。そのため要求の実行時に、パラメータの検証の後、プレイワールドを探す前に判定します。付与なしで 8192 を超える要求は、`RuntimeNavigationExtendedSearchExecute` の名前を示した `CapabilityNotAvailable` で失敗します。65534 を超える要求は、何が付与されていても `InvalidParams` です。`MaxSearchNodes` を省いた場合は拒否されません。フィルタ自身の値が 8192 を超えるときは 8192 に下げ、応答がそのことを示します（`Limitations: SearchNodesClamped`）。`DumpNavigationSystemState` は `SearchLimits` に上限・Capability の名前・呼び出したセッションが持っているかを返すので、クライアントは事前に知ることができます。
 
 **提供しないものと、代わりに使うもの。** ナビゲーションメッシュの同期的な全体ビルドは、終わるまでゲームスレッドを止め、上限がなく、エディタブリッジは 30 秒応答しないエディタを停止と判定します。領域のタイルをいったん削除して入れ直す再生成は、先にタイルを捨てます。どちらも提供しません。代わりに `RebuildNavigation`（ワールド全体、または `Box`）を実行し、続けて `WaitForNavigationBuild` を使ってください。前者は再生成を予約してすぐ応答し、後者はナビゲーションシステムが静止するまで待ちます。
 
-**デモ版では提供されません。** `RebuildNavigation` はデモ版に含まれず、コマンドは存在しません（`CommandNotFound`）。`RuntimeNavigationRebuild` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。ini に書いても効果はなく、起動時に警告が出ます。読み取り専用の 7 コマンドは提供され、探索ノードの拡張の Capability も提供されます。
+**デモ版では提供されません。** `RebuildNavigation` はデモ版に含まれず、コマンドは存在しません（`CommandNotFound`）。`RuntimeNavigationBuild` はデモ版にも DefaultDenied で登録され、「このエディションでは使えない」の印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability)）。ini に書いても効果はなく、起動時に警告が出ます。読み取り専用の 7 コマンドは提供され、探索ノードの拡張の Capability も提供されます。
 
 **有効にする。** 必要な Capability を `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に追加します。
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=RuntimeNavigationRebuild
-+AllowedCapabilities=RuntimeNavigationExtendedSearch
++AllowedCapabilities=RuntimeNavigationBuild
++AllowedCapabilities=RuntimeNavigationExtendedSearchExecute
 ```
 
-その後、エディタを再起動します。`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できます。行を削除して再度リロードすれば、また外れます。付与していない間、`RebuildNavigation` は `RuntimeNavigationRebuild` を示して `CapabilityNotAvailable` で失敗し、何も予約されません。すでに予約した再生成は取り消されません。
+その後、エディタを再起動します。`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できます。行を削除して再度リロードすれば、また外れます。付与していない間、`RebuildNavigation` は `RuntimeNavigationBuild` を示して `CapabilityNotAvailable` で失敗し、何も予約されません。すでに予約した再生成は取り消されません。
 
-**明示的に拒否する。** `+DeniedCapabilities=RuntimeNavigationRebuild` は、同じ Capability が許可されていても `RebuildNavigation` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeNavigationExtendedSearch` は、8192 を超える探索ノードの要求を `PolicyViolation` で拒否し、`FindPath` と `IsLocationReachable` のそれ以外の使い方は動いたままです。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、読み取り専用のナビゲーション **7 コマンドすべて** を `PolicyViolation` で拒否します。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeNavigationBuild` は、同じ Capability が許可されていても `RebuildNavigation` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeNavigationExtendedSearchExecute` は、8192 を超える探索ノードの要求を `PolicyViolation` で拒否し、`FindPath` と `IsLocationReachable` のそれ以外の使い方は動いたままです。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、読み取り専用のナビゲーション **7 コマンドすべて** を `PolicyViolation` で拒否します。
 
 #### Runtime アニメーション
 
@@ -988,21 +988,21 @@ Chaos 破壊のコマンド（[`UAIP.Runtime.ChaosDestruction`](commands.md#uaip
 
 | Capability | 有効になる操作 |
 |---|---|
-| `AnimInstanceVariableDump` | プロジェクトが持つ AnimInstance クラスが宣言した変数を値までダンプする — `DumpAnimInstanceVariables`。`RuntimeInspect` に**加えて**必要です。プロジェクトが持つクラスの変数には任意のプロジェクトのデータを持たせられ、その値が AI クライアントへ渡り artifact にも書かれるため、既定で無効です。ほかのコマンドが読むのはアニメーションシステム自身が定義する状態（ステートマシン・ウェイト・モンタージュ・カーブ）だけで、プロジェクトが宣言した変数は読みません |
+| `RuntimeAnimInstanceVariableRead` | プロジェクトが持つ AnimInstance クラスが宣言した変数を値までダンプする — `DumpAnimInstanceVariables`。`RuntimeInspect` に**加えて**必要です。プロジェクトが持つクラスの変数には任意のプロジェクトのデータを持たせられ、その値が AI クライアントへ渡り artifact にも書かれるため、既定で無効です。ほかのコマンドが読むのはアニメーションシステム自身が定義する状態（ステートマシン・ウェイト・モンタージュ・カーブ）だけで、プロジェクトが宣言した変数は読みません |
 
 > ⚠️ **何が出るか。** `DumpAnimInstanceVariables` は、呼び出した時点の値を返します。秘密と判定した変数（メタデータ・秘密らしい名前・型による）は `***` ですが、**名前も型も手がかりにならない文字列やパスは、そのまま artifact に書かれます。** そのため、一部の値を伏せて既定で出す形ではなく、許可制にしています。上限があるのは量であって種類ではありません。コンテナは先頭 32 要素まで、文字列は 1024 文字で切り、構造体は 1 段だけ展開し、参照は参照先のパスだけを書きます（たどることも読み込むこともしません）。サイズの予算を使い切ると、変数や AnimInstance ごと省いてそのことを示します。ダンプされるのは、プロジェクトの Anim Blueprint と C++ クラス、およびプロジェクトの `Plugins/` に入れたプラグインが宣言した変数だけです。エンジン本体・エンジンに同梱されたプラグイン・エンジン側にある親クラスが宣言した変数や、ノードの内部構造は出しません。プロジェクトが AnimInstance の変数に持たせているものを AI クライアントに読まれてよい環境でだけ与えてください。
 
-> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`AnimInstanceVariableDump` を外すと新しいダンプは作れなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。値を残してはならない場合は、それらのファイルを自分で削除してください。
+> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** 成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。`RuntimeAnimInstanceVariableRead` を外すと新しいダンプは作れなくなりますが、作られたものは消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。値を残してはならない場合は、それらのファイルを自分で削除してください。
 
 **有効にする。** `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に追加します。
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=AnimInstanceVariableDump
++AllowedCapabilities=RuntimeAnimInstanceVariableRead
 ```
 
-そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます（再起動なしで反映されます）。行を消してもう一度読み直せば外れます。与えられていない間、`DumpAnimInstanceVariables` は `AnimInstanceVariableDump` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
+そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます（再起動なしで反映されます）。行を消してもう一度読み直せば外れます。与えられていない間、`DumpAnimInstanceVariables` は `RuntimeAnimInstanceVariableRead` の名前を示した `CapabilityNotAvailable` で失敗します。この判定はパラメータやプレイセッションを見るより前に行われ、artifact は作られません。
 
-**明示的に拒否する。** `+DeniedCapabilities=AnimInstanceVariableDump` は、同じ Capability が許可されていても、`DumpAnimInstanceVariables` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、アニメーションを観測する **7 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どちらの拒否でも artifact は作られません。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeAnimInstanceVariableRead` は、同じ Capability が許可されていても、`DumpAnimInstanceVariables` を `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、アニメーションを観測する **7 コマンドすべて**を `PolicyViolation` で拒否します — `RuntimeInspect` を要求するほかのコマンドも同様です。どちらの拒否でも artifact は作られません。
 
 #### Runtime ネットワークとレプリケーション
 
@@ -1010,34 +1010,34 @@ Chaos 破壊のコマンド（[`UAIP.Runtime.ChaosDestruction`](commands.md#uaip
 
 | Capability | 有効になる操作 |
 |---|---|
-| `RuntimeNetConnectionAddressRead` | 各コネクションの生のリモートアドレス（IP アドレスとポート）を書く — `IncludeRemoteAddress: true` を指定した `ListNetConnections`。`RuntimeInspect` に**加えて**必要です。IP アドレスは多くの法域で個人データに当たるため、既定で拒否されます。付与されていなくても `ListNetConnections` は通常どおり動き、アドレスの種類（`AddressKind`: `Loopback`・`Private`・`Public`・`Unknown`）だけを返します |
-| `RuntimeReplicatedPropertyValueRead` | アクターとそのコンポーネントのレプリケートされるプロパティの値を読み、サーバーとクライアントの間で比べる — `DumpReplicatedPropertyValues` と `CompareReplicatedProperties`。`RuntimeInspect` に**加えて**必要です。値は AI クライアントへ渡り artifact にも書かれ、下に書くとおり個人データが入りうるうえ、ランタイムでの秘密の伏せは判定であって保証ではないため（[秘密値の平文での読み取り](#秘密値の平文での読み取り) の **ランタイムのダンプ**）、既定で拒否されます。秘密の値は `***` になり、平文が artifact に書かれることはありません。この Capability を付与しても秘密は平文になりません。比較が返す一致・不一致もその値から導かれるので、この Capability で保護します |
+| `RuntimeNetworkConnectionAddressRead` | 各コネクションの生のリモートアドレス（IP アドレスとポート）を書く — `IncludeRemoteAddress: true` を指定した `ListNetConnections`。`RuntimeInspect` に**加えて**必要です。IP アドレスは多くの法域で個人データに当たるため、既定で拒否されます。付与されていなくても `ListNetConnections` は通常どおり動き、アドレスの種類（`AddressKind`: `Loopback`・`Private`・`Public`・`Unknown`）だけを返します |
+| `RuntimeNetworkReplicatedPropertyValueRead` | アクターとそのコンポーネントのレプリケートされるプロパティの値を読み、サーバーとクライアントの間で比べる — `DumpReplicatedPropertyValues` と `CompareReplicatedProperties`。`RuntimeInspect` に**加えて**必要です。値は AI クライアントへ渡り artifact にも書かれ、下に書くとおり個人データが入りうるうえ、ランタイムでの秘密の伏せは判定であって保証ではないため（[秘密値の平文での読み取り](#秘密値の平文での読み取り) の **ランタイムのダンプ**）、既定で拒否されます。秘密の値は `***` になり、平文が artifact に書かれることはありません。この Capability を付与しても秘密は平文になりません。比較が返す一致・不一致もその値から導かれるので、この Capability で保護します |
 | `RuntimeNetworkEmulationControl` | 実行中のゲームの NetDriver とそのコネクションのパケットエミュレーション設定（遅延・損失・ジッター・重複・順序入れ替え）を変更し、元に戻す — `SetNetworkEmulation` と `ResetNetworkEmulation`。これらのコマンドでは `RuntimeInspect` の代わりに必要です。変更すると、戻すまでコネクションの品質が落ちるため、既定で拒否されます |
 
-`RuntimeNetConnectionAddressRead` は、`ListNetConnections` が宣言する `RequiredCapabilities` には含まれません。要求に必要かどうかが `IncludeRemoteAddress` で決まるためです。そのため要求の実行時に、プレイワールドを探す前に判定します。付与なしで `IncludeRemoteAddress: true` を指定した要求は、`RuntimeNetConnectionAddressRead` の名前を示した `CapabilityNotAvailable` で失敗します。この Capability はデモ版を含むすべてのビルドで登録されます。
+`RuntimeNetworkConnectionAddressRead` は、`ListNetConnections` が宣言する `RequiredCapabilities` には含まれません。要求に必要かどうかが `IncludeRemoteAddress` で決まるためです。そのため要求の実行時に、プレイワールドを探す前に判定します。付与なしで `IncludeRemoteAddress: true` を指定した要求は、`RuntimeNetworkConnectionAddressRead` の名前を示した `CapabilityNotAvailable` で失敗します。この Capability はデモ版を含むすべてのビルドで登録されます。
 
-> ⚠️ **値に何が入りうるか。** `DumpReplicatedPropertyValues` が返すレプリケートされる値には、プロジェクトがレプリケートするほかのものと並んで、**`PlayerState` のレプリケートされる `UniqueId`（プレイヤーのプラットフォームアカウント識別子）やプレイヤー名**が入りえます。それを AI クライアントに読まれてよい環境でだけ `RuntimeReplicatedPropertyValueRead` を与えてください。
+> ⚠️ **値に何が入りうるか。** `DumpReplicatedPropertyValues` が返すレプリケートされる値には、プロジェクトがレプリケートするほかのものと並んで、**`PlayerState` のレプリケートされる `UniqueId`（プレイヤーのプラットフォームアカウント識別子）やプレイヤー名**が入りえます。それを AI クライアントに読まれてよい環境でだけ `RuntimeNetworkReplicatedPropertyValueRead` を与えてください。
 
-> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** これは `RuntimeNetConnectionAddressRead` と `RuntimeReplicatedPropertyValueRead` のどちらにも当てはまります。成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。Capability を外すと新しい読み取りはできなくなりますが、作られた artifact は消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。アドレスや値を残してはならない場合は、それらのファイルを自分で削除してください。
+> ⚠️ **一度作られた artifact は、Capability を外しても残ります。** これは `RuntimeNetworkConnectionAddressRead` と `RuntimeNetworkReplicatedPropertyValueRead` のどちらにも当てはまります。成功した呼び出しはどれも、結果の全体を JSON の artifact として保存します。Capability を外すと新しい読み取りはできなくなりますが、作られた artifact は消えません。Artifact の自動 GC が消すまで artifact ストアに残り（[設定リファレンス](config.md) の `[UAIP.ArtifactGC]`）、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み直せ、UAIP の作業ディレクトリを読める人なら誰でもファイルを読めます。アドレスや値を残してはならない場合は、それらのファイルを自分で削除してください。
 
 > **完了通知ではアドレスと値を伏せますが、応答と artifact では伏せません。** エディタの完了通知に流す応答のコピー（エディタ自身の通知と、コマンドを記録するコード — 監査記録・ログ — が読むもの）では、`ListNetConnections` の各 `RemoteAddress` と `DumpReplicatedPropertyValues` の各プロパティの `Value` が `"<redacted>"` になります。AI クライアントが受け取る応答と artifact には元の値が残るので、誰が読めるかを決めるのは引き続き上の Capability です。[コマンド — 完了通知と監査記録で伏せるもの](commands.md#完了通知と監査記録で伏せるもの) を参照してください。
 
 > ⚠️ **`RuntimeNetworkEmulationControl` を外す前に、パケットエミュレーションを元に戻してください。** 変更は、戻すか NetDriver が破棄される — PIE セッションの終了時、またはクライアントが別のマップへ移動して再接続したとき — まで残ります。`ResetNetworkEmulation` にも同じ Capability が必要なので、外す前に呼んでください。外した後は UAIP から設定を戻せず、NetDriver が破棄されるまで変更が残ります。また、NetDriver 全体を変更すると、エンジンはその NetDriver が破棄されるまで、戻した後も、プロジェクト設定から設定を読み直さなくなります。
 
-**デモ版と Shipping ビルドでは提供されません。** `DumpReplicatedPropertyValues`・`CompareReplicatedProperties`・`SetNetworkEmulation`・`ResetNetworkEmulation` はデモ版に含まれず、デモ版では `CommandNotFound` を返します。`RuntimeReplicatedPropertyValueRead` と `RuntimeNetworkEmulationControl` はデモ版にも DefaultDenied で登録され、このエディションでは使えない印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。ini に書いても効果はなく、起動時に警告が出ます。`SetNetworkEmulation`・`ResetNetworkEmulation`・`RuntimeNetworkEmulationControl` は、エンジンのパケットエミュレーションを使えるビルドでだけ登録されるため、Shipping ビルドにはどれもありません。コマンドは `CommandNotFound` を返し、Capability はカタログに現れないので、ini に書いてもやはり効果はありません。読み取り専用の 3 コマンドと `RuntimeNetConnectionAddressRead` はデモ版でも提供されます。
+**デモ版と Shipping ビルドでは提供されません。** `DumpReplicatedPropertyValues`・`CompareReplicatedProperties`・`SetNetworkEmulation`・`ResetNetworkEmulation` はデモ版に含まれず、デモ版では `CommandNotFound` を返します。`RuntimeNetworkReplicatedPropertyValueRead` と `RuntimeNetworkEmulationControl` はデモ版にも DefaultDenied で登録され、このエディションでは使えない印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。ini に書いても効果はなく、起動時に警告が出ます。`SetNetworkEmulation`・`ResetNetworkEmulation`・`RuntimeNetworkEmulationControl` は、エンジンのパケットエミュレーションを使えるビルドでだけ登録されるため、Shipping ビルドにはどれもありません。コマンドは `CommandNotFound` を返し、Capability はカタログに現れないので、ini に書いてもやはり効果はありません。読み取り専用の 3 コマンドと `RuntimeNetworkConnectionAddressRead` はデモ版でも提供されます。
 
 **有効にする。** 必要な Capability を `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に追加します。
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=RuntimeNetConnectionAddressRead
-+AllowedCapabilities=RuntimeReplicatedPropertyValueRead
++AllowedCapabilities=RuntimeNetworkConnectionAddressRead
++AllowedCapabilities=RuntimeNetworkReplicatedPropertyValueRead
 +AllowedCapabilities=RuntimeNetworkEmulationControl
 ```
 
 その後、エディタを再起動します。`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できます。行を削除して再度リロードすれば、また外れます。付与していない間、それを必要とするコマンドは、その名前を示した `CapabilityNotAvailable` で失敗し、artifact は作られません。`SetNetworkEmulation` と `ResetNetworkEmulation` は読み取り専用ではないため、安全ポリシーが読み取り専用モードのときも `PolicyViolation` で拒否されます。
 
-**明示的に拒否する。** 3 つのどれかに `+DeniedCapabilities=` を指定すると、同じ Capability が許可されていても、それを必要とするコマンドを `PolicyViolation` で拒否します（拒否が優先）。`RuntimeNetConnectionAddressRead` の場合に拒否されるのは `IncludeRemoteAddress: true` の要求だけで、`ListNetConnections` のそれ以外の使い方は動いたままです。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、それを必要とする 5 コマンド — `GetNetDriverState`、`ListNetConnections`、`DumpActorReplication`、`DumpReplicatedPropertyValues`、`CompareReplicatedProperties` — を `PolicyViolation` で拒否します。どの拒否でも artifact は作られません。
+**明示的に拒否する。** 3 つのどれかに `+DeniedCapabilities=` を指定すると、同じ Capability が許可されていても、それを必要とするコマンドを `PolicyViolation` で拒否します（拒否が優先）。`RuntimeNetworkConnectionAddressRead` の場合に拒否されるのは `IncludeRemoteAddress: true` の要求だけで、`ListNetConnections` のそれ以外の使い方は動いたままです。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドとともに、それを必要とする 5 コマンド — `GetNetDriverState`、`ListNetConnections`、`DumpActorReplication`、`DumpReplicatedPropertyValues`、`CompareReplicatedProperties` — を `PolicyViolation` で拒否します。どの拒否でも artifact は作られません。
 
 #### Runtime Subsystem
 
@@ -1045,24 +1045,24 @@ Subsystem のコマンド（[`UAIP.Runtime.Observation`](commands.md#subsystem2)
 
 | Capability | 有効になる操作 |
 |---|---|
-| `SubsystemStateDump` | 1 つの Subsystem の実体（Engine・GameInstance・World・LocalPlayer）のすべてのプロパティの値を出力します。**プロジェクトが独自に定義した Subsystem が宣言するプロパティも含みます** — `DumpSubsystemState`。`RuntimeInspect` に加えて必要です。値はプロジェクトが保持しているもので、AI クライアントへ渡され artifact に書き出されるうえ、ランタイムでの秘密の伏せは判定であって保証ではないため（[秘密値の平文での読み取り](#秘密値の平文での読み取り) の **ランタイムのダンプ**）、既定では拒否されています。秘密の値は `***` になり、平文が artifact に書かれることはありません。この Capability を付与しても秘密は平文になりません |
+| `RuntimeSubsystemStateRead` | 1 つの Subsystem の実体（Engine・GameInstance・World・LocalPlayer）のすべてのプロパティの値を出力します。**プロジェクトが独自に定義した Subsystem が宣言するプロパティも含みます** — `DumpSubsystemState`。`RuntimeInspect` に加えて必要です。値はプロジェクトが保持しているもので、AI クライアントへ渡され artifact に書き出されるうえ、ランタイムでの秘密の伏せは判定であって保証ではないため（[秘密値の平文での読み取り](#秘密値の平文での読み取り) の **ランタイムのダンプ**）、既定では拒否されています。秘密の値は `***` になり、平文が artifact に書かれることはありません。この Capability を付与しても秘密は平文になりません |
 
 > ⚠️ **何が出力されるか。** `DumpSubsystemState` は、呼び出した時点の値を返します。秘密と判定した値（メタデータ・秘密らしい名前・型による）は `***` になりますが、判定が見分けられないトークン・キー・アカウント情報などは、Subsystem が持っていればそのまま出ます。制限されるのは量であって種類ではありません: 構造体は 1 段だけ展開され、コンテナは先頭 32 要素、文字列は 1024 文字で切られ、参照は参照先のパスで書かれ（辿ることもロードすることもしません）、デリゲートは生きている束縛の数で書かれ、1 回の要求のプロパティが合計 256 KiB を超えると残りは省かれて印が付きます。エディタ専用のプロパティと、Subsystem の共通の基底クラスが持つプロパティは出力されません。プロジェクトが Subsystem に保持しているものを AI クライアントが読んでよい環境でだけ、この Capability を許可してください。
 
-> ⚠️ **ワーカースレッドが書き換え中の値は、安全に読めません。** Subsystem のプロパティを、読み取る瞬間にワーカースレッドが書き換えているかどうかを、UAIP は判別できません。書き換えられている場合、読み取りは安全ではなく、中途半端な値を返すことがあり、最悪の場合はエディタやゲームがクラッシュします。UAIP にはそれを事前に検出する手段がありません。`SubsystemStateDump` を許可するかどうかは、プロジェクトの Subsystem を踏まえて判断してください。ワーカースレッドから書き込まれていると分かっている Subsystem は、それが動いているあいだにダンプしないでください。
+> ⚠️ **ワーカースレッドが書き換え中の値は、安全に読めません。** Subsystem のプロパティを、読み取る瞬間にワーカースレッドが書き換えているかどうかを、UAIP は判別できません。書き換えられている場合、読み取りは安全ではなく、中途半端な値を返すことがあり、最悪の場合はエディタやゲームがクラッシュします。UAIP にはそれを事前に検出する手段がありません。`RuntimeSubsystemStateRead` を許可するかどうかは、プロジェクトの Subsystem を踏まえて判断してください。ワーカースレッドから書き込まれていると分かっている Subsystem は、それが動いているあいだにダンプしないでください。
 
-> ⚠️ **すでに作られた artifact は、Capability を外しても残ります。** 成功した呼び出しは、結果の全体を JSON artifact として保存します。`SubsystemStateDump` を外すと新しいダンプは止まりますが、すでに作られたものは消えません。artifact のガベージコレクション（[設定](config.md) の `[UAIP.ArtifactGC]`）が消すまで artifact ストアに残り、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み戻せ、UAIP の作業ディレクトリを読める人ならファイルを読めます。値を残したくないときは、そのファイルを自分で削除してください。
+> ⚠️ **すでに作られた artifact は、Capability を外しても残ります。** 成功した呼び出しは、結果の全体を JSON artifact として保存します。`RuntimeSubsystemStateRead` を外すと新しいダンプは止まりますが、すでに作られたものは消えません。artifact のガベージコレクション（[設定](config.md) の `[UAIP.ArtifactGC]`）が消すまで artifact ストアに残り、作ったセッションは `UAIP.Core.Artifacts.GetArtifact` で読み戻せ、UAIP の作業ディレクトリを読める人ならファイルを読めます。値を残したくないときは、そのファイルを自分で削除してください。
 
 **許可する。** `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に Capability を追加します。
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=SubsystemStateDump
++AllowedCapabilities=RuntimeSubsystemStateRead
 ```
 
-その後、エディタを再起動するか、`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば、再起動せずに反映されます。行を削除してもう一度リロードすれば外せます。デモ版の既定の設定もこれを許可していないので、デモ版でも同じ行が必要です。許可されていないあいだ、`DumpSubsystemState` は `SubsystemStateDump` の名前を示した `CapabilityNotAvailable` で失敗します。この確認はパラメータやプレイセッションを調べるより前に行われ、artifact は作られません。
+その後、エディタを再起動するか、`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば、再起動せずに反映されます。行を削除してもう一度リロードすれば外せます。デモ版の既定の設定もこれを許可していないので、デモ版でも同じ行が必要です。許可されていないあいだ、`DumpSubsystemState` は `RuntimeSubsystemStateRead` の名前を示した `CapabilityNotAvailable` で失敗します。この確認はパラメータやプレイセッションを調べるより前に行われ、artifact は作られません。
 
-**明示的に拒否する。** `+DeniedCapabilities=SubsystemStateDump` は、同じ Capability が許可されていても、`DumpSubsystemState` を `PolicyViolation` で拒否します（拒否が優先されます）。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドと一緒に、Subsystem の**両方の**コマンドを `PolicyViolation` で拒否します。どちらの拒否でも artifact は作られません。
+**明示的に拒否する。** `+DeniedCapabilities=RuntimeSubsystemStateRead` は、同じ Capability が許可されていても、`DumpSubsystemState` を `PolicyViolation` で拒否します（拒否が優先されます）。`+DeniedCapabilities=RuntimeInspect` は、`RuntimeInspect` を必要とする他のすべてのコマンドと一緒に、Subsystem の**両方の**コマンドを `PolicyViolation` で拒否します。どちらの拒否でも artifact は作られません。
 
 #### Runtime ゲームビューポートの UI
 
@@ -1070,8 +1070,8 @@ Subsystem のコマンド（[`UAIP.Runtime.Observation`](commands.md#subsystem2)
 
 | Capability | 有効になる操作 |
 |---|---|
-| `RuntimeUIInputInjection` | 実行中のゲームの UI を、その入力経路で操作する — `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText`。**`RuntimeInputInjection` とは別**です。後者は入力をゲームへ直接注入するもので UI は操作できず、この Capability は `InjectInputKey` などを許可しません。要求を受け付けたときと、実際に送る直前に確かめます |
-| `RuntimeUIEditorReservedKeyInput` | エディタ内の PIE で、エディタが自身の PIE 用コマンドに割り当てている UI キー（既定では PIE を停止する Escape）を送る。`RuntimeUIInputInjection` に**加えて**必要です。ショートカットの割り当ては、その時点のものを読みます（割り当てを変えていればそれに従い、物理キーボードの修飾キーを押している間は、その修飾キー付きの割り当ても見ます）。割り当てを読めないときは、UI 用のキーをすべて拒否します。Standalone とパッケージ版では制限されません |
+| `RuntimeUIInputInject` | 実行中のゲームの UI を、その入力経路で操作する — `ClickGameViewportWidget`・`PressGameViewportUIKey`・`TypeGameViewportText`。**`RuntimeInputInject` とは別**です。後者は入力をゲームへ直接注入するもので UI は操作できず、この Capability は `InjectInputKey` などを許可しません。要求を受け付けたときと、実際に送る直前に確かめます |
+| `RuntimeUIEditorReservedKeyInject` | エディタ内の PIE で、エディタが自身の PIE 用コマンドに割り当てている UI キー（既定では PIE を停止する Escape）を送る。`RuntimeUIInputInject` に**加えて**必要です。ショートカットの割り当ては、その時点のものを読みます（割り当てを変えていればそれに従い、物理キーボードの修飾キーを押している間は、その修飾キー付きの割り当ても見ます）。割り当てを読めないときは、UI 用のキーをすべて拒否します。Standalone とパッケージ版では制限されません |
 | `RuntimeWidgetTextRead` | **すべての**テキスト Widget のテキストと、入力欄の値を、画面に出ているかを問わず読む — `DumpGameViewportWidgetTexts`。切り取られた・透明な・折りたたまれたテキストは画面キャプチャでは読めず、値は AI クライアントへ渡り artifact にも保存されるため、既定で無効です。通常のダンプ（`IncludeText` 付きの `DumpGameViewportWidgets`）が平文にするのは画面に出ているテキストだけで、入力欄は長さの区分しか返しません。CommonUI のアクションの表示テキストを読む `GetActionDisplayNames` もこれを必要とします（[Runtime CommonUI の観測](#runtime-commonui-の観測) を参照） |
 | `RuntimeWidgetPasswordTextRead` | `DumpGameViewportWidgetTexts` の応答に、パスワード欄（またはパスワード欄かどうか判定できない欄）の平文を含める。`RuntimeWidgetTextRead` に**加えて**必要です。値は応答にだけ入り（最大 16 件・各 256 文字）、artifact にも完了通知にも監査記録にも書かれません。安全設定 `AllowRuntimePasswordFieldRead` も必要です（下記参照）。運用者が `DeniedCapabilities` で明示的に拒否した Capability では、返りません |
 
@@ -1083,15 +1083,15 @@ Subsystem のコマンド（[`UAIP.Runtime.Observation`](commands.md#subsystem2)
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=RuntimeUIInputInjection
-; +AllowedCapabilities=RuntimeUIEditorReservedKeyInput
++AllowedCapabilities=RuntimeUIInputInject
+; +AllowedCapabilities=RuntimeUIEditorReservedKeyInject
 ; +AllowedCapabilities=RuntimeWidgetTextRead
 ; +AllowedCapabilities=RuntimeWidgetPasswordTextRead
 ```
 
 その後エディタを再起動します。`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば再起動なしで反映できます。許可されていない間、それを必要とするコマンドは、その名前を示した `CapabilityNotAvailable` で失敗します。これらに `+DeniedCapabilities=` を指定すると、同じ Capability が許可されていても `PolicyViolation` で拒否されます（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は、上の DefaultAllow の 3 コマンドも拒否します。
 
-**パスワード欄への入力 — `AllowRuntimePasswordFieldWrite`。** `RuntimeUIInputInjection` が許可されていても、この安全設定がオンでない限り、`TypeGameViewportText` はパスワード欄と、パスワード欄かどうか判定できない欄への入力を `PolicyViolation` で拒否します。エディタ自身の UI（`FillForm`）を対象にする `AllowPasswordFieldWrite` とは独立です。`[UAIP.SafetyPolicy]` か、起動引数 `-uaip-policy-allow-runtime-password-field-write=True` で設定でき、`QueryCapabilities` は現在の状態を `OperationalConstraints.IsRuntimePasswordFieldWriteAllowed` で返します。打った文字列はログにも応答にも記録にも残りませんが、CLI（`-uaip-request=`、`-uaip-request-file=`）で渡した場合は、そのコマンドラインやファイルに残ります。
+**パスワード欄への入力 — `AllowRuntimePasswordFieldWrite`。** `RuntimeUIInputInject` が許可されていても、この安全設定がオンでない限り、`TypeGameViewportText` はパスワード欄と、パスワード欄かどうか判定できない欄への入力を `PolicyViolation` で拒否します。エディタ自身の UI（`FillForm`）を対象にする `AllowPasswordFieldWrite` とは独立です。`[UAIP.SafetyPolicy]` か、起動引数 `-uaip-policy-allow-runtime-password-field-write=True` で設定でき、`QueryCapabilities` は現在の状態を `OperationalConstraints.IsRuntimePasswordFieldWriteAllowed` で返します。打った文字列はログにも応答にも記録にも残りませんが、CLI（`-uaip-request=`、`-uaip-request-file=`）で渡した場合は、そのコマンドラインやファイルに残ります。
 
 **ゲームのパスワード欄を読む — `AllowRuntimePasswordFieldRead`。** `DumpGameViewportWidgetTexts` がパスワード欄の平文を返すのは、セッションが `RuntimeWidgetPasswordTextRead` を持ち、**かつ**この安全設定がオンのときだけです。エディタ自身の UI（`SnapshotUI`）を対象にする `AllowPasswordFieldRead` とは独立しています。`[UAIP.SafetyPolicy]` で設定するか、起動フラグ `-uaip-policy-allow-runtime-password-field-read=True` で指定し、エディタを再起動してください（起動時に読まれます）。`QueryCapabilities` は `OperationalConstraints.IsRuntimePasswordFieldReadAllowed` として報告します。Capability だけの場合、呼び出しは成功し、値は伏せられます。伏せたエントリは `***` のままで、`Result.SecretValuesWithheldReason` は `PasswordTextWithheldBySafetyPolicy`（設定がオフ。Capability の有無によらず）になります。設定がオンで Capability が無い、または拒否されているときは `PasswordTextWithheld` です。`Result.MaskedFieldCount` と `Result.UnverifiedMaskedFieldCount` が、伏せた欄の数を示します。
 
@@ -1103,16 +1103,16 @@ Subsystem のコマンド（[`UAIP.Runtime.Observation`](commands.md#subsystem2)
 
 | Capability | 解禁する操作 |
 |---|---|
-| `InputProjectCodeExecution` | ゲームビューポートクライアントのプロジェクトの override を実行して注入ゲートを評価する — `EvaluateInputGateWithProjectCode`。`RuntimeInspect` に加えて必要です。そのコードは UAIP のものではなく、ゲームにできることは何でもできるため、既定で無効です。このコマンドは読み取り専用ではないので、安全設定の読み取り専用モードでは `PolicyViolation`、モーダルダイアログや長い処理がゲームループを止めている間は `NotAllowed` で拒否されます。付与しても注入は許可されません。注入コマンドには引き続き `RuntimeInputInjection` が必要です |
+| `RuntimeInputProjectCodeExecute` | ゲームビューポートクライアントのプロジェクトの override を実行して注入ゲートを評価する — `EvaluateInputGateWithProjectCode`。`RuntimeInspect` に加えて必要です。そのコードは UAIP のものではなく、ゲームにできることは何でもできるため、既定で無効です。このコマンドは読み取り専用ではないので、安全設定の読み取り専用モードでは `PolicyViolation`、モーダルダイアログや長い処理がゲームループを止めている間は `NotAllowed` で拒否されます。付与しても注入は許可されません。注入コマンドには引き続き `RuntimeInputInject` が必要です |
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=InputProjectCodeExecution
++AllowedCapabilities=RuntimeInputProjectCodeExecute
 ```
 
-その後エディタを再起動します。`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば再起動なしで反映できます。`+DeniedCapabilities=InputProjectCodeExecution` を指定すると、このコマンドは `PolicyViolation` で拒否されます。
+その後エディタを再起動します。`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば再起動なしで反映できます。`+DeniedCapabilities=RuntimeInputProjectCodeExecute` を指定すると、このコマンドは `PolicyViolation` で拒否されます。
 
-**デモ版では提供しません。** `EvaluateInputGateWithProjectCode` はデモ版のバイナリに含まれません（`CommandNotFound`）。`InputProjectCodeExecution` はデモ版にも登録され、DefaultDenied で「このエディションには無い」印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。デモ版の `DumpInputState` は、Capability の代わりに `NotInThisEdition` を示し、コマンドへの案内は付けません。`RuntimeInputInjection`・`RuntimeUIInputInjection`・`RuntimeUIEditorReservedKeyInput` もデモ版に同じ形で登録され、DefaultDenied で「このエディションには無い」印が付きます。デモ版のどのコマンドもこれらを要求しないので、ini に書いても効かず、起動時に警告が出ます。
+**デモ版では提供しません。** `EvaluateInputGateWithProjectCode` はデモ版のバイナリに含まれません（`CommandNotFound`）。`RuntimeInputProjectCodeExecute` はデモ版にも登録され、DefaultDenied で「このエディションには無い」印が付きます（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。デモ版の `DumpInputState` は、Capability の代わりに `NotInThisEdition` を示し、コマンドへの案内は付けません。`RuntimeInputInject`・`RuntimeUIInputInject`・`RuntimeUIEditorReservedKeyInject` もデモ版に同じ形で登録され、DefaultDenied で「このエディションには無い」印が付きます。デモ版のどのコマンドもこれらを要求しないので、ini に書いても効かず、起動時に警告が出ます。
 
 #### Runtime CommonUI の観測
 
@@ -1120,16 +1120,16 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 
 | Capability | 解禁する操作 |
 |---|---|
-| `CommonUIProjectCodeExecution` 🧩 | プロジェクトのコードを実行して、活性化ウィジェットが求めるものを読む — `DescribeActivatableWidgetsWithProjectCode`。`RuntimeInspect` に加えて必要です。プロジェクトの活性化ウィジェットが override しうる getter（求める入力設定とフォーカス先）を呼びます。ほかの CommonUI のコマンドはそれらを省き、`ProjectCodeFields` で示します。そのコードは UAIP のものではなく、実行中に画面を変えることも含めてゲームにできることは何でもできるため、既定で無効です。UAIP は呼び出しの前後ごとにワールドとウィジェットを確かめ直し、変わっていれば `ScreenChangedDuringProjectCode` で止めますが、任意のプロジェクトのコードを安全にすることはできません。このコマンドは読み取り専用ではないので、安全設定の読み取り専用モードでは `PolicyViolation`、モーダルダイアログや長い処理がゲームループを止めている間は `NotAllowed` で拒否されます |
+| `RuntimeCommonUIProjectCodeExecute` 🧩 | プロジェクトのコードを実行して、活性化ウィジェットが求めるものを読む — `DescribeActivatableWidgetsWithProjectCode`。`RuntimeInspect` に加えて必要です。プロジェクトの活性化ウィジェットが override しうる getter（求める入力設定とフォーカス先）を呼びます。ほかの CommonUI のコマンドはそれらを省き、`ProjectCodeFields` で示します。そのコードは UAIP のものではなく、実行中に画面を変えることも含めてゲームにできることは何でもできるため、既定で無効です。UAIP は呼び出しの前後ごとにワールドとウィジェットを確かめ直し、変わっていれば `ScreenChangedDuringProjectCode` で止めますが、任意のプロジェクトのコードを安全にすることはできません。このコマンドは読み取り専用ではないので、安全設定の読み取り専用モードでは `PolicyViolation`、モーダルダイアログや長い処理がゲームループを止めている間は `NotAllowed` で拒否されます |
 
 ```ini
 [UAIP.SafetyPolicy]
-+AllowedCapabilities=CommonUIProjectCodeExecution
++AllowedCapabilities=RuntimeCommonUIProjectCodeExecute
 ```
 
-その後エディタを再起動します。`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば再起動なしで反映できます。許可されていない間、このコマンドはその名前を示した `CapabilityNotAvailable` で失敗します。`+DeniedCapabilities=CommonUIProjectCodeExecution` を指定するとこのコマンドは `PolicyViolation` で拒否され、`+DeniedCapabilities=RuntimeInspect` は CommonUI の 4 コマンドすべてを拒否します。
+その後エディタを再起動します。`AllowCapabilityReload=True` の環境では `UAIP.Core.ReloadCapabilities` を呼べば再起動なしで反映できます。許可されていない間、このコマンドはその名前を示した `CapabilityNotAvailable` で失敗します。`+DeniedCapabilities=RuntimeCommonUIProjectCodeExecute` を指定するとこのコマンドは `PolicyViolation` で拒否され、`+DeniedCapabilities=RuntimeInspect` は CommonUI の 4 コマンドすべてを拒否します。
 
-デモ版には CommonUI の連携そのものが含まれないので、`CommonUIProjectCodeExecution` は登録されません。カタログに現れず、ini に書いても効果はありません（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。
+デモ版には CommonUI の連携そのものが含まれないので、`RuntimeCommonUIProjectCodeExecute` は登録されません。カタログに現れず、ini に書いても効果はありません（[デモ版が提供しない Capability](#デモ版が提供しない-capability) を参照）。
 
 #### オプショングラフエディタ
 
@@ -1147,18 +1147,18 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | `PCGBlueprintNodeEdit` 🧩 | `PCG` | Blueprint カスタム PCG ノードへのプロパティ書き込み（Class CDO / インスタンス 2 モード）（`SetCustomBlueprintPCGNodeProperty`） |
 | `PCGGraphAssetCreate` 🧩 | `PCG` | UPCGGraph アセットを新規作成（`CreatePCGGraph`） |
 | `PCGGraphExecute` 🧩 | `PCG` | アクターなしの fire-and-forget PCG グラフ実行（`RunPCGInstantGraph`） |
-| `PCGVolumeSpawn` 🧩 | `PCG` | APCGVolume アクターを World にスポーン（`SpawnPCGGraphInstance`） — ⚠️ `DefaultUAIP.ini` の `AllowedCapabilities` への追記禁止（World ミューテーションリスク） |
-| `PCGNodeInspect` 🧩 | `PCG` | PCG ノードの実行データビューを検査（`GetPCGNodeDataView`） — `PCG_PROFILING_ENABLED=1` 時のみ有効 |
-| `PCGToolsetUnsafeNodeAdd` 🧩 | `PCG` + `PCGToolset` | `Toolset.Editor.PCG.AddNode` のノードタイプ Allowlist ガードをバイパス — ⚠️ `DefaultUAIP.ini` の `AllowedCapabilities` への追記禁止（Allowlist 迂回リスク） |
-| `PCGSplineDraw` 🧩 | `PCG` | レベルビューポートを人間へ引き渡すスプライン描画の対話を開始 — ネイティブ `DrawPCGSpline` と `Toolset.Editor.PCG.DrawSpline` ブリッジ。`SafetyPolicy.AllowUserInteractionPrompt` も別途必要。この Capability は「何に触れてよいか」を、ポリシーフラグは「対話を開始すること自体が人間のビューポートと入力フォーカスを奪う」ことを表す |
+| `PCGVolumeCreate` 🧩 | `PCG` | APCGVolume アクターを World にスポーン（`SpawnPCGGraphInstance`） — ⚠️ `DefaultUAIP.ini` の `AllowedCapabilities` への追記禁止（World ミューテーションリスク） |
+| `PCGNodeDataRead` 🧩 | `PCG` | PCG ノードの実行データビューを検査（`GetPCGNodeDataView`） — `PCG_PROFILING_ENABLED=1` 時のみ有効 |
+| `PCGToolsetUnsafeNodeEdit` 🧩 | `PCG` + `PCGToolset` | `Toolset.Editor.PCG.AddNode` のノードタイプ Allowlist ガードをバイパス — ⚠️ `DefaultUAIP.ini` の `AllowedCapabilities` への追記禁止（Allowlist 迂回リスク） |
+| `PCGSplineCreate` 🧩 | `PCG` | レベルビューポートを人間へ引き渡すスプライン描画の対話を開始 — ネイティブ `DrawPCGSpline` と `Toolset.Editor.PCG.DrawSpline` ブリッジ。`SafetyPolicy.AllowUserInteractionPrompt` も別途必要。この Capability は「何に触れてよいか」を、ポリシーフラグは「対話を開始すること自体が人間のビューポートと入力フォーカスを奪う」ことを表す |
 | `ConversationGraphEdit` 🧩 | `CommonConversation` | `UConversationDatabase` アセットの構造的編集 |
 | `ConversationCustomTypeEdit` 🧩 | `CommonConversation` | mutation が触れる `UConversationNode` 派生クラスが `/Script/CommonConversationRuntime` の外から来た場合に、`ConversationGraphEdit` に**追加で**必要になります — プロジェクトのモジュール、プラグインのモジュール、または `UConversationTaskNode` / `UConversationRequirementNode` / `UConversationSideEffectNode` / `UConversationChoiceNode`（いずれも標準グラフエディタの「Add Node」メニューが Blueprintable な基底クラスとして提示する）の Blueprint 派生サブクラスが該当します。そのようなクラスが名指しされたときの `AddConversationNode` / `AddConversationSubNode`、対象ノードまたは端点がそのようなクラスであるときの `RemoveConversationNode` / `ConnectConversationNodes` / `DisconnectConversationNodes` / `SetConversationNodeProperty` をゲートします — トップレベルノードの削除は、一緒に削除される全 SubNode についても同じ確認を行います。すべての mutation が行う暗黙のバンク再構築は、データベースが既に保持しているクラスに対してはこの Capability を一切要求しません — 再構築はリクエストが持ち込んだコードを一切実行しないため、プロジェクト製のノードを含むデータベースは付与なしにコンパイルも修復もできます。コマンドではなくリクエストで名指しされた型（または対象が持つ型）から判定されるため、どのハンドラーの宣言 `RequiredCapabilities` にも現れません。このドメインに対になる「危険な型」用の Capability はありません — `UConversationNode` 派生クラスは自身のクラスが実装する挙動を実行するだけで、リクエストが持ち込んだコードは一切実行しないためです。[コマンドリファレンス — UAIP.Editor.Conversation](commands.md#uaipeditorconversation-) を参照 |
 | `EQSAssetEdit` 🧩 | `EnvironmentQueryEditor` | EQS クエリへの Generator・Test の追加・削除・プロパティ設定 |
 | `EQSCustomTypeEdit` 🧩 | `EnvironmentQueryEditor` | Generator クラス・Test クラス、またはプロパティを宣言しているクラスが `/Script/AIModule` の外から来た場合に、`EQSAssetEdit` に**追加で**必要になります — プロジェクトのモジュール、プラグインのモジュール（`SmartObjects` や `MassEQS` のようなエンジンプラグインを含む）、Blueprint 生成の Test クラスが該当します。3 か所で 1 つの名前を共有しているのは意図的です — プロジェクト製の型がどの面から届くかは、その許可を与える運用者が別々に決めたい事柄ではありません。コマンドではなくリクエストで名指しされた型（または対象が持つ型）から判定されるため、どのハンドラーの宣言 `RequiredCapabilities` にも現れません |
 | `EQSDelegatedGeneratorEdit` 🧩 | `EnvironmentQueryEditor` | 項目の生成が自身のコンパイル済みコードではない Generator 種別 — 内部に保持した複数の子 Generator インスタンスを走らせる `UEnvQueryGenerator_Composite` と、サブクラスがエディタで組まれたグラフを持つ `UEnvQueryGenerator_BlueprintBase` — と、そうした Generator が宣言するプロパティに対して、`EQSAssetEdit` に**追加で**必要になります。継承で判定し、クラスの出自とは独立に要求されます — `/Script/AIModule` 自身がこの 2 種を出荷しているため、クラスを信頼できることは何を実行するかについて何も語りません。⚠️ プロジェクト製の Composite 派生 Generator は**両方**に該当するため、これと `EQSCustomTypeEdit` が同時に必要です。片方だけを付与しても拒否され、もう一方が不足として名指しされます。Test 面に対になる「危険な型」用の Capability はありません — このドメインが受け入れる Test はどれも自身のコンパイル済みクラス以外の場所でコードを実行しないためです。[コマンドリファレンス — UAIP.Editor.EQS](commands.md#uaipeditoreqs-) を参照 |
-| `WorldConditionStructureEdit` 🧩 | `WorldConditions` | WorldCondition アセットへの条件追加・削除 |
-| `WorldConditionNodeEdit` 🧩 | `WorldConditions` | WorldCondition の Operator・式の深さ・プロパティの編集 |
-| `WorldConditionsCustomTypeEdit` 🧩 | `WorldConditions` | 条件の型 — またはプロパティを宣言している型 — が `/Script/WorldConditions` の外から来た場合に、`WorldConditionStructureEdit` または `WorldConditionNodeEdit` に**追加で**必要になります。プロジェクトのモジュール、プラグインのモジュール（`SmartObjects` のようなエンジンプラグインを含む）、Blueprint 生成の型が該当します。2 か所で 1 つの名前を共有しているのは意図的です — プロジェクト製の条件は自分のプロパティを自分で宣言するため、プロパティ面に別の許可を求める理由がありません。そのような型が名指しされたときの `AddWorldCondition` / `ReplaceWorldCondition`、対象条件または書き込み対象のプロパティがそのような型であるときの `RemoveWorldCondition` / `ClearWorldConditionQuery` / `MoveWorldCondition` / `DuplicateWorldCondition` / `SetWorldConditionOperator` / `SetWorldConditionExpressionDepth` / `SetWorldConditionProperty` / `SetMultipleWorldConditionProperties` をゲートします。既にアセットに置かれているプロパティへの書き込みにも必要です — これは移行ではなく新設です。この Capability が存在する前は、プロジェクト製の条件が持つプロパティは宣言型に対する Capability 確認なしに書き込めていました。コマンドではなくリクエストで名指しされた型（または対象が持つ型）から判定されるため、どのハンドラーの宣言 `RequiredCapabilities` にも現れません。このドメインに対になる「危険な型」用の Capability はありません — 条件の `IsTrue()` は常にその条件自身の作者が書いたコンパイル済みコードであり、リクエストが持ち込むものではないためです。[コマンドリファレンス — UAIP.Editor.WorldConditions](commands.md#uaipeditorworldconditions-) を参照 |
+| `WorldConditionsStructureEdit` 🧩 | `WorldConditions` | WorldCondition アセットへの条件追加・削除 |
+| `WorldConditionsNodeEdit` 🧩 | `WorldConditions` | WorldCondition の Operator・式の深さ・プロパティの編集 |
+| `WorldConditionsCustomTypeEdit` 🧩 | `WorldConditions` | 条件の型 — またはプロパティを宣言している型 — が `/Script/WorldConditions` の外から来た場合に、`WorldConditionsStructureEdit` または `WorldConditionsNodeEdit` に**追加で**必要になります。プロジェクトのモジュール、プラグインのモジュール（`SmartObjects` のようなエンジンプラグインを含む）、Blueprint 生成の型が該当します。2 か所で 1 つの名前を共有しているのは意図的です — プロジェクト製の条件は自分のプロパティを自分で宣言するため、プロパティ面に別の許可を求める理由がありません。そのような型が名指しされたときの `AddWorldCondition` / `ReplaceWorldCondition`、対象条件または書き込み対象のプロパティがそのような型であるときの `RemoveWorldCondition` / `ClearWorldConditionQuery` / `MoveWorldCondition` / `DuplicateWorldCondition` / `SetWorldConditionOperator` / `SetWorldConditionExpressionDepth` / `SetWorldConditionProperty` / `SetMultipleWorldConditionProperties` をゲートします。既にアセットに置かれているプロパティへの書き込みにも必要です — これは移行ではなく新設です。この Capability が存在する前は、プロジェクト製の条件が持つプロパティは宣言型に対する Capability 確認なしに書き込めていました。コマンドではなくリクエストで名指しされた型（または対象が持つ型）から判定されるため、どのハンドラーの宣言 `RequiredCapabilities` にも現れません。このドメインに対になる「危険な型」用の Capability はありません — 条件の `IsTrue()` は常にその条件自身の作者が書いたコンパイル済みコードであり、リクエストが持ち込むものではないためです。[コマンドリファレンス — UAIP.Editor.WorldConditions](commands.md#uaipeditorworldconditions-) を参照 |
 
 #### セマンティック検索
 
@@ -1176,7 +1176,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | `NiagaraBlueprintCreate` 🧩 | Niagara System・Component から Blueprint ラッパークラスを生成 |
 | `NiagaraEmitterEdit` 🧩 | Niagara System へのエミッター追加・削除・設定 |
 | `NiagaraStackEdit` 🧩 | Niagara エミッターへのモジュール追加・削除・スタック入力パラメータの設定、レンダラーデータの書き込み（`SetRendererData`。ネイティブ / ブリッジ共通） |
-| `NiagaraStackAutoFix` 🧩 | Niagara スタック診断 Issue の自動修正 |
+| `NiagaraStackFixApply` 🧩 | Niagara スタック診断 Issue の自動修正 |
 | `NiagaraReferenceEdit` 🧩 | [公式 Toolset を名前で実行する入口](commands.md#公式-toolset-を名前で実行する)の同名のツールでも、オブジェクトやデータインターフェースの値を書くときに必要。`AddSetParameterEntry` / `AddSetParametersModule` が、型がデータインターフェースまたはオブジェクト参照であるパラメータへ `DefaultValue` を指定する場合に `NiagaraStackEdit` に加えて必要。値はオブジェクトパスで渡し、`FNiagaraVariant` のデータインターフェース / オブジェクト専用スロットへ保存されるため、参照は正しく保持されます — 他のパラメータ型が使うバイト列へ詰め込まれるわけではありません。書き込み実行時にパラメータの型から決まるため、どちらのコマンドの宣言する `RequiredCapabilities` にも現れません — [Level / アクター / プロパティ編集](#level--アクター--プロパティ編集) の Note を参照。`DefaultValue` を指定しない場合は追加の Capability は不要です。⚠️ 実運用で到達できるのは**データインターフェース**型だけです。`UTexture2D` のような通常のオブジェクト型は、この Capability が参照されるより前に、パラメータ型名の許可リストの段階で拒否されます |
 
 #### World Partition 編集
@@ -1193,7 +1193,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 |---|---|
 | `FoliageTypeEdit` | フォリッジタイプの登録・設定変更 — `AddFoliageTypeToLevel`、`RemoveFoliageTypeFromLevel`、`SetFoliageTypeSettings` |
 | `FoliageInstanceEdit` | フォリッジインスタンスの追加・削除 — `AddFoliageInstances`、`RemoveFoliageInstances`、`ResimulateProceduralFoliage` |
-| `FoliageBulkDelete` | フォリッジタイプの全インスタンスを一括削除 — `DeleteAllFoliageInstances` |
+| `FoliageBulkInstanceDelete` | フォリッジタイプの全インスタンスを一括削除 — `DeleteAllFoliageInstances` |
 
 #### ConfigSettings 編集
 
@@ -1201,8 +1201,8 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 |---|---|
 | `ConfigSettingsEdit` | プロジェクト設定・エディタ設定の変更および raw ini キーの書き込み — `SetSettingsValues`（`DryRun` 呼び出しにも必要）、`SetConfigValue`（ランタイム） |
 | `ConfigSettingsSave` | `ISettingsSection::Save()` 経由でのディスク書き出し — `SaveSettings`（`bDisableSave` が設定されている場合は実行不可） |
-| `ConfigSettingsReset` | 設定をクラスデフォルトに戻す — `ResetSettingsToDefaults` |
-| `ConfigExecutionSettingsEdit` | コードの実行を始める・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める設定の書き込み・保存・リセット。基本の設定の Capability（`ConfigSettingsEdit` / `ConfigSettingsSave` / `ConfigSettingsReset`、`SetProjectSetting` では `ProjectConfigEdit`）に加えて要る。Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定のようにクラス全体が対象のものはどのプロパティでも要り、汎用のクラスではリストにある危険なプロパティだけが対象（たとえば、パッケージ化・署名・ビルドの引数、外部のプログラムやライブラリの場所、エンジンが生成するクラスの名前、接続先のホストとポート。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照）。`SetProjectSetting`・`SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults` と、Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` に当てはまる。拒否には `Result.Reason: ExecutionReachingSetting` が付く。デモ版には含まれない |
+| `ConfigSettingsRevert` | 設定をクラスデフォルトに戻す — `ResetSettingsToDefaults` |
+| `ConfigExecutionSettingsEdit` | コードの実行を始める・待ち受けや外向きの接続を開く・外部プロセスを起動する・外部ライブラリを読み込む・ツール制限のリストを緩める設定の書き込み・保存・リセット。基本の設定の Capability（`ConfigSettingsEdit` / `ConfigSettingsSave` / `ConfigSettingsRevert`、`SetProjectSetting` では `ConfigProjectFileEdit`）に加えて要る。Python・Remote Control・メッセージバス・Live Coding・ターミナル・MCP・Android SDK の設定のようにクラス全体が対象のものはどのプロパティでも要り、汎用のクラスではリストにある危険なプロパティだけが対象（たとえば、パッケージ化・署名・ビルドの引数、外部のプログラムやライブラリの場所、エンジンが生成するクラスの名前、接続先のホストとポート。[設定の書き込み: 何が断られ、何が要るか](commands.md#settings-write-requirements)を参照）。`SetProjectSetting`・`SetSettingsValues`・`SaveSettings`・`ResetSettingsToDefaults` と、Toolset ブリッジの `SetSectionProperties`・`SaveSection`・`ResetSectionToDefaults` に当てはまる。拒否には `Result.Reason: ExecutionReachingSetting` が付く。デモ版には含まれない |
 | `ConfigUserGlobalSettingsEdit` | ユーザーごとに保存され、このマシンのすべてのプロジェクトで共有される設定（エディタの個人設定とグローバルなユーザー設定）の書き込み・保存・リセット。基本の設定の Capability に加えて要る。対象は同じ 7 コマンド。拒否には `Result.Reason: UserGlobalConfig`（両方が要るときは `ExecutionReachingSetting+UserGlobalConfig`）と、場所の種類とファイル名を示す `Result.Path` が付く。デモ版には含まれない |
 
 この 2 つの Capability はどちらも DefaultDenied です。付与されていないと、該当する書き込みは `CapabilityNotAvailable` と `MissingCapabilities` で断られます（ポリシーが拒否しているときは `PolicyViolation` と `DeniedCapabilities`）。`GetProjectSetting`・`ListSettingsSections`・`GetSettingsSchema` は、要る Capability を `WriteRequirements` で事前に示します。付与するには、`[UAIP.SafetyPolicy]` に `+AllowedCapabilities=ConfigExecutionSettingsEdit` と `+AllowedCapabilities=ConfigUserGlobalSettingsEdit` を追記します（[DefaultDenied Capability の有効化](#defaultdenied-capability-を有効にする)を参照）。
@@ -1349,7 +1349,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 
 | Capability | 有効になる操作 |
 |---|---|
-| `PluginEnableToggle` 🧩 | プロジェクトプラグインの有効・無効切り替え — ネイティブ `SetPluginEnabled` およびブリッジ `Toolset.Plugin.SetPluginEnabled`。常に `RestartRequired: true` を返します。⚠️ GameFeature プラグインはこの Capability に関わらずブロックされます |
+| `PluginEnablementEdit` 🧩 | プロジェクトプラグインの有効・無効切り替え — ネイティブ `SetPluginEnabled` およびブリッジ `Toolset.Plugin.SetPluginEnabled`。常に `RestartRequired: true` を返します。⚠️ GameFeature プラグインはこの Capability に関わらずブロックされます |
 | `PluginDescriptorEdit` 🧩 | プラグインの `.uplugin` ファイルの選択フィールドを上書き — ネイティブ `UpdatePluginDescriptor` およびブリッジ `Toolset.Plugin.UpdatePluginDescriptor`。`DryRun` 呼び出しにも必要です |
 | `PluginDependencyEdit` 🧩 | プラグインの `.uplugin` の依存エントリを追加・削除 — ネイティブ `AddPluginDependency`・`RemovePluginDependency` およびそれぞれの Toolset ブリッジ |
 
@@ -1360,8 +1360,8 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | Capability | 有効になる操作 |
 |---|---|
 | `SandboxSessionControl` 🧩 | FileSandbox セッションの開始・終了 — `BeginSandboxSession`、`EndSandboxSession` |
-| `SandboxPersist` 🧩 | Sandbox 変更のディスクへのフラッシュ — `CommitSandboxChanges` |
-| `SandboxRevert` 🧩 | 保留中の Sandbox 変更の破棄 — `RevertSandboxChanges` |
+| `SandboxChangeSave` 🧩 | Sandbox 変更のディスクへのフラッシュ — `CommitSandboxChanges` |
+| `SandboxChangeRevert` 🧩 | 保留中の Sandbox 変更の破棄 — `RevertSandboxChanges` |
 
 #### Subsonic 編集・試聴
 
@@ -1370,7 +1370,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | Capability | 有効になる操作 |
 |---|---|
 | `SubsonicEventEdit` 🧩 | `USubsonicEventCollection` アセットに対する編集系の event / action / modifier / parameter / property-binding コマンドすべて — 16 コマンド。いずれも 1 つのアセットを 1 トランザクション内で変更するため、`PhysicsAssetEdit` と同じ粒度でまとめられている。3 つのプロパティ setter における参照側の Capability も兼ねるため、参照の書き込みに別途の付与は不要。ただし構造体・コンテナの書き込みにはさらに `PropertyStructuredEdit` が必要 |
-| `SubsonicEventAudition` 🧩 | イベントの試聴と現在の試聴の停止 — `AuditionSubsonicEvent`、`StopSubsonicAudition`。試聴はアセットを変更しないが、オーディオデバイスの副作用を駆動しロード済みアクション型の `Execute()` を実行するため、`SubsonicEventEdit` とは別に切り出されている |
+| `SubsonicAuditionControl` 🧩 | イベントの試聴と現在の試聴の停止 — `AuditionSubsonicEvent`、`StopSubsonicAudition`。試聴はアセットを変更しないが、オーディオデバイスの副作用を駆動しロード済みアクション型の `Execute()` を実行するため、`SubsonicEventEdit` とは別に切り出されている |
 
 #### Groom 編集
 
@@ -1389,8 +1389,8 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 
 | Capability | 有効になる操作 |
 |---|---|
-| `AssetValidation` 🧩 | プロジェクトが登録したバリデータをアセットに対して実行 — `ValidateAssets`（同期、最大 8 件）と `StartValidationJob`（フォルダまたはリストを段階実行）。検証はプロジェクトが提供する任意の C++ / Blueprint / Python コードを実行し、エンジンはそれらに副作用を禁じていないこと、およびアセットのロードとシェーダーコンパイルを伴うことから、既定では拒否されます。両コマンドは無関係のセッションが Sandbox を開いているだけで止まらないよう read-only を宣言しますが、`ReadOnly` ポリシーは自前で評価し、有効なら拒否します |
-| `AssetValidationFix` 🧩 | バリデータが提供した修正を 1 件適用 — `ApplyValidationFix`。実アセットを書き換え、fixer 経由でディスクへ保存されうるため、既定では拒否されます。`DisableSave` が有効な間は修正の種類を問わず一律に拒否され、UAIP が書き込まないルート配下のアセットも拒否されます — 検証はエンジンコンテンツを読めますが、修正はそこまで届きません |
+| `AssetValidationExecute` 🧩 | プロジェクトが登録したバリデータをアセットに対して実行 — `ValidateAssets`（同期、最大 8 件）と `StartValidationJob`（フォルダまたはリストを段階実行）。検証はプロジェクトが提供する任意の C++ / Blueprint / Python コードを実行し、エンジンはそれらに副作用を禁じていないこと、およびアセットのロードとシェーダーコンパイルを伴うことから、既定では拒否されます。両コマンドは無関係のセッションが Sandbox を開いているだけで止まらないよう read-only を宣言しますが、`ReadOnly` ポリシーは自前で評価し、有効なら拒否します |
+| `AssetValidationFixApply` 🧩 | バリデータが提供した修正を 1 件適用 — `ApplyValidationFix`。実アセットを書き換え、fixer 経由でディスクへ保存されうるため、既定では拒否されます。`DisableSave` が有効な間は修正の種類を問わず一律に拒否され、UAIP が書き込まないルート配下のアセットも拒否されます — 検証はエンジンコンテンツを読めますが、修正はそこまで届きません |
 
 #### LiveLink
 
@@ -1400,18 +1400,18 @@ LiveLink の状態を読むことは DefaultAllow です — `UAIP.Runtime.LiveL
 
 | Capability | 有効になる操作 |
 |---|---|
-| `LiveLinkClientControl` | クライアントが評価する Subject の構成を変更 — `SetLiveLinkSubjectEnabled`、`AddLiveLinkVirtualSubject`、`RemoveLiveLinkVirtualSubject`。`LiveLinkSourceDelete` と分けてあるのは、これらがいずれも同種の呼び出しで元に戻せるため |
-| `LiveLinkSourceDelete` | クライアントから Source を削除 — `RemoveLiveLinkSource`。独立した名前にしているのは、**削除した Source を同じ Guid で作り直せない**ため。この一群で唯一の不可逆な操作であり、可逆な変更と不可逆な変更を 1 つの付与でまとめて許可しない設計にしてある |
-| `LiveLinkSyntheticSource` | 実機なしで LiveLink を動かすための、UAIP 所有の最小 Source の作成・削除 — `CreateLiveLinkSyntheticSource`、`RemoveLiveLinkSyntheticSource`。UAIP 自身が所有するものであっても Source の登録はクライアント構成の変更であるため、既定では拒否されます |
-| `LiveLinkFrameInjection` | このセッションが作成した合成 Source へのフレーム流し込み — `PushLiveLinkSyntheticFrame`。`LiveLinkSyntheticSource` と意図的に分けてあります — Source を作ることとデータを流し込むことは別の権限であり、Source の作成・削除は許さずにテストデータの流し込みだけを許可できるようにするため |
-| `LiveLinkSourceInspectSensitive` | Source や探索で見つかった提供元が自由に決められる、ホストアドレスや資格情報を含みうるフィールドの読み取り — `ListLiveLinkSources` の `IncludeSensitiveDetails: true`（`ConnectionString` / `StatusText` / `MachineName`）と、`DiscoverLiveLinkMessageBusProviders` の同フラグ（`MachineName`）。保有していない場合はそのフィールドが省略されるだけで、応答の他の部分は変わりません。**静的な宣言ではなくパラメータ値から決まる**ため、どちらのコマンドの `RequiredCapabilities` にも現れません。両コマンドとも、要求の有無にかかわらず全応答で名前を `SensitiveDetailsRequiredCapability` として返します |
-| `LiveLinkNetworkDiscovery` 🧩 | MessageBus の探索 ping をブロードキャストして応答を読む — `DiscoverLiveLinkMessageBusProviders`。ネットワークにトラフィックを出し、プロセス全体で 1 つしかない探索スロットを最大 30 秒占有するため、既定では拒否されます。`LiveLinkSourceConnect` と分けてあるのは、ネットワーク上に何があるかを見ることは許しつつ、そのいずれかを接続することは許さない、という運用ができるようにするため |
+| `RuntimeLiveLinkClientControl` | クライアントが評価する Subject の構成を変更 — `SetLiveLinkSubjectEnabled`、`AddLiveLinkVirtualSubject`、`RemoveLiveLinkVirtualSubject`。`RuntimeLiveLinkSourceDelete` と分けてあるのは、これらがいずれも同種の呼び出しで元に戻せるため |
+| `RuntimeLiveLinkSourceDelete` | クライアントから Source を削除 — `RemoveLiveLinkSource`。独立した名前にしているのは、**削除した Source を同じ Guid で作り直せない**ため。この一群で唯一の不可逆な操作であり、可逆な変更と不可逆な変更を 1 つの付与でまとめて許可しない設計にしてある |
+| `RuntimeLiveLinkSyntheticSourceEdit` | 実機なしで LiveLink を動かすための、UAIP 所有の最小 Source の作成・削除 — `CreateLiveLinkSyntheticSource`、`RemoveLiveLinkSyntheticSource`。UAIP 自身が所有するものであっても Source の登録はクライアント構成の変更であるため、既定では拒否されます |
+| `RuntimeLiveLinkFrameInject` | このセッションが作成した合成 Source へのフレーム流し込み — `PushLiveLinkSyntheticFrame`。`RuntimeLiveLinkSyntheticSourceEdit` と意図的に分けてあります — Source を作ることとデータを流し込むことは別の権限であり、Source の作成・削除は許さずにテストデータの流し込みだけを許可できるようにするため |
+| `LiveLinkSensitiveSourceRead` | Source や探索で見つかった提供元が自由に決められる、ホストアドレスや資格情報を含みうるフィールドの読み取り — `ListLiveLinkSources` の `IncludeSensitiveDetails: true`（`ConnectionString` / `StatusText` / `MachineName`）と、`DiscoverLiveLinkMessageBusProviders` の同フラグ（`MachineName`）。保有していない場合はそのフィールドが省略されるだけで、応答の他の部分は変わりません。**静的な宣言ではなくパラメータ値から決まる**ため、どちらのコマンドの `RequiredCapabilities` にも現れません。両コマンドとも、要求の有無にかかわらず全応答で名前を `SensitiveDetailsRequiredCapability` として返します |
+| `LiveLinkNetworkDiscoveryExecute` 🧩 | MessageBus の探索 ping をブロードキャストして応答を読む — `DiscoverLiveLinkMessageBusProviders`。ネットワークにトラフィックを出し、プロセス全体で 1 つしかない探索スロットを最大 30 秒占有するため、既定では拒否されます。`LiveLinkSourceConnect` と分けてあるのは、ネットワーク上に何があるかを見ることは許しつつ、そのいずれかを接続することは許さない、という運用ができるようにするため |
 | `LiveLinkSourceConnect` 🧩 | 探索で見つかった提供元を新しい Source としてクライアントへ接続 — `ConnectLiveLinkMessageBusSource`。接続した Source は本物のクライアント構成であり、セッション終了時に**片付けられません** |
 | `LiveLinkPresetApply` 🧩 | プリセットでクライアントの構成全体を置き換える — `ApplyLiveLinkPreset` — に加え、`AddLiveLinkPresetToClient` の `RecreateExisting` フラグにも必要。⚠️ **このドメインで最も破壊的な操作**です。既存の Source をすべて取り除いてからプリセットを作り直すため、途中で失敗すると元の構成ではなく一部だけ取り除かれた構成が残ります。エンジンは元の構成を保持していません |
-| `LiveLinkPresetAdd` 🧩 | プリセットの Source と Subject を現在の構成へ追加 — `AddLiveLinkPresetToClient`。構成を増やすだけであるため `LiveLinkPresetApply` より弱い権限で、置き換えは許さず追加だけを許可できます |
+| `LiveLinkPresetAdditiveApply` 🧩 | プリセットの Source と Subject を現在の構成へ追加 — `AddLiveLinkPresetToClient`。構成を増やすだけであるため `LiveLinkPresetApply` より弱い権限で、置き換えは許さず追加だけを許可できます |
 | `LiveLinkPresetSave` 🧩 | 現在の構成をプリセットアセットとして書き出す — `SaveLiveLinkPreset`。DefaultAllow の `AssetCreate` で代用**しない**のは意図的です — プリセットはクライアントが保持する全 Source の接続設定を記録するため、その生成は継承で得るものではなく、意図して許可する開示操作として扱います |
 | `LiveLinkComponentEdit` 🧩 | 配置済みアクターの LiveLink コントローラーコンポーネントへの Subject 割り当て — `SetLiveLinkComponentSubject`。`ActorComponentEdit` と分けてあるのは、これがコンポーネントの設定だけを変えるため — Subject の割り当てを保守するセッションが、アクターの持つコンポーネント自体を変更できる必要はありません |
-| `LiveLinkRecording` 🧩 | LiveLink Subject の Take Recorder 録画の開始・停止・中止 — `StartLiveLinkRecording`、`StopLiveLinkRecording`、`CancelLiveLinkRecording`。開始すると実行中はこのドメインの変更状態を占有し、停止・中止は実際の録画とそれが生成する LevelSequence に作用します。`GetLiveLinkRecordingStatus` は read-only でそうしたリスクが無いため、代わりに `EditorInspect` を使います |
+| `LiveLinkRecordingControl` 🧩 | LiveLink Subject の Take Recorder 録画の開始・停止・中止 — `StartLiveLinkRecording`、`StopLiveLinkRecording`、`CancelLiveLinkRecording`。開始すると実行中はこのドメインの変更状態を占有し、停止・中止は実際の録画とそれが生成する LevelSequence に作用します。`GetLiveLinkRecordingStatus` は read-only でそうしたリスクが無いため、代わりに `EditorInspect` を使います |
 
 > **停止と中止が作用するのは UAIP が始めた録画だけです。** Take Recorder パネルや他プラグインが始めた録画は `GetLiveLinkRecordingStatus` で観測できますが、どの Capability を持っていてもこれらのコマンドで停止・中止されることはありません。
 
@@ -1424,20 +1424,20 @@ Mass のコマンドは、実行中の Mass シミュレーションの観測（
 | `RuntimeMassFragmentValueRead` | プレイワールドの 1 体のエンティティの Fragment・Shared Fragment・Const Shared Fragment の値を読む — `GetMassEntityFragments`。`RuntimeInspect` に**加えて**必要です。これらの値はプロジェクトのデータで、AI クライアントに渡され、成果物に書き込まれるため、既定で無効です。シミュレーションの構造は対象外です |
 | `MassAssetEdit` | このドメインが編集するアセット（Mass のエンティティ構成とスポナー）への書き込み — `AddMassEntityConfigTrait`・`RemoveMassEntityConfigTrait`・`SetMassEntityConfigTraitProperty`・`ConfigureMassSpawner`。Mass のアセットへの**汎用のプロパティ書き込み**も対象です（最後の注意を参照）。どれもシミュレーションの元になるアセットを書き換えるため、既定で無効です。プレイセッション中の書き込みは断られます |
 | `MassCustomTypeEdit` | `MassAssetEdit` に**加えて**、このドメインが同梱しない Trait・スポナー生成器のクラス（プロジェクトのモジュール、ほかのプラグイン、Blueprint 生成クラス）を持ち込むときに必要です。これが無ければ、セッションが置けるクラスは、エンジン自身の Mass モジュールが宣言するものだけです。コマンドの実行中に判定され、どのコマンドの `RequiredCapabilities` にも現れません。追加に要るかどうかは、`ListMassEntityTraits` が `Admission` でクラスごとに示します |
-| `MassProjectCodeExecution` | 呼び出しがプロジェクトのコードを走らせることを許す。プロジェクトが宣言する Trait の組み立ての評価（要素の読み取り。`DumpMassEntityConfig`・`ValidateMassEntityConfig`・`ListMassEntityTraits`）、`AddMassEntityConfigTrait` への `InitialProperties` の指定、Trait のプロパティの書き込み（`SetMassEntityConfigTraitProperty`。Trait のクラスを問わない）、そして、エンティティの種類の置き換えでエディタのワールドがそのような Trait に行き着くテンプレートを登録する場合の `ConfigureMassSpawner`。プロジェクトの生成器クラスを足すだけなら要りません。生成器が走るのはプレイ中の生成時だけだからです。エディタの操作を、このプラグインが同梱していないコードの実行に変えるため、既定で無効です。これを持っていても、安全ポリシーが `ReadOnly` の間と、モーダルダイアログや長い処理がゲームループを止めている間は、読み取りはプロジェクトの Trait のコードを走らせません（理由 `ReadOnlyPolicy` と `NotAtSafePoint`。[`UAIP.Editor.Mass`](commands.md#uaipeditormass-) を参照） |
+| `MassProjectCodeExecute` | 呼び出しがプロジェクトのコードを走らせることを許す。プロジェクトが宣言する Trait の組み立ての評価（要素の読み取り。`DumpMassEntityConfig`・`ValidateMassEntityConfig`・`ListMassEntityTraits`）、`AddMassEntityConfigTrait` への `InitialProperties` の指定、Trait のプロパティの書き込み（`SetMassEntityConfigTraitProperty`。Trait のクラスを問わない）、そして、エンティティの種類の置き換えでエディタのワールドがそのような Trait に行き着くテンプレートを登録する場合の `ConfigureMassSpawner`。プロジェクトの生成器クラスを足すだけなら要りません。生成器が走るのはプレイ中の生成時だけだからです。エディタの操作を、このプラグインが同梱していないコードの実行に変えるため、既定で無効です。これを持っていても、安全ポリシーが `ReadOnly` の間と、モーダルダイアログや長い処理がゲームループを止めている間は、読み取りはプロジェクトの Trait のコードを走らせません（理由 `ReadOnlyPolicy` と `NotAtSafePoint`。[`UAIP.Editor.Mass`](commands.md#uaipeditormass-) を参照） |
 
 エディタ側の 3 つの Capability は、`MassGameplay` プラグインがコンパイルされているかどうかにかかわらず登録されるので、どちらのビルドでも運用者が許可でき、🧩 は付きません。エディタのコマンド自体は `MassGameplay` プラグインを必要とします（[`UAIP.Editor.Mass`](commands.md#uaipeditormass-) を参照）。`RuntimeMassFragmentValueRead` は実行時のコマンドのもので、プラグインは要りません。
 
-> ⚠️ **`MassProjectCodeExecution` が何にさらすか。** 許可すると、プロジェクト独自の Trait のコードが 2 つの場所で走ります。構成が何を組み立てるかを求めるために 1 回の呼び出しの間だけ作る専用の空のワールドと、スポナーのエンティティの種類を置き換えたときにエンジンがテンプレートを登録するエディタのワールドです。想定外の状態で止まる作りの Trait は、**エディタ全体を落とす**ことがあります。AI クライアントがそうしてよい場所でだけ許可してください。次の点にも注意してください。
+> ⚠️ **`MassProjectCodeExecute` が何にさらすか。** 許可すると、プロジェクト独自の Trait のコードが 2 つの場所で走ります。構成が何を組み立てるかを求めるために 1 回の呼び出しの間だけ作る専用の空のワールドと、スポナーのエンティティの種類を置き換えたときにエンジンがテンプレートを登録するエディタのワールドです。想定外の状態で止まる作りの Trait は、**エディタ全体を落とす**ことがあります。AI クライアントがそうしてよい場所でだけ許可してください。次の点にも注意してください。
 >
-> - **「プロジェクト独自」は Trait のクラスの単位で判定します。** エンジン同梱の Trait はエンジンの Trait として扱います。調べるコマンドがその Trait を呼んでも、その Trait の処理からプロジェクトのコードには届きません。調査用の呼び出しでは、Trait が参照するクラスやアセットに触る処理をエンジン自身が飛ばすためです。信頼する出自はエンジンの Mass モジュールだけで、ほかのエンジンプラグイン（`UAFMass` など）の Trait はプロジェクトの型と同じ扱いになり、`MassCustomTypeEdit` と `MassProjectCodeExecution` が要ります。
+> - **「プロジェクト独自」は Trait のクラスの単位で判定します。** エンジン同梱の Trait はエンジンの Trait として扱います。調べるコマンドがその Trait を呼んでも、その Trait の処理からプロジェクトのコードには届きません。調査用の呼び出しでは、Trait が参照するクラスやアセットに触る処理をエンジン自身が飛ばすためです。信頼する出自はエンジンの Mass モジュールだけで、ほかのエンジンプラグイン（`UAFMass` など）の Trait はプロジェクトの型と同じ扱いになり、`MassCustomTypeEdit` と `MassProjectCodeExecute` が要ります。
 > - **アセットの読み込みはプロジェクトのコードを走らせることがあり、この Capability では止まりません。** まだ読み込まれていない構成アセットをコマンドが読み込むと、そこから参照される StateTree も一緒に読み込まれます。そのとき、エンジンの通常の読み込み処理（読み込み後処理・リンク、エディタではコンパイル）が、プロジェクトが C++ で書いた StateTree のノードに対して走りうるのです。これはアセットの読み込み一般に伴う挙動です。
 > - **汎用のコマンドは、それでも Trait のコードを走らせます。** プレイの開始、アクターの削除、保存、Undo / Redo に対してエンジン自身が独自の Trait の処理を走らせることは、この Capability では止められません。Mass ではなく、それらのコマンドが元から持つ性質です。
 > - **Trait に入れ子になったプロジェクト独自の構造体は、汎用の書き込みの判定に捕まりません。** 判定は書き込む宣言型の単位で行います。プロジェクトが宣言する構造体（プロジェクトの Trait やエンジン同梱の Trait の中に入れ子になったもの）に届く書き込みは、通常の `PropertyEdit` だけで通り、その構造体の import のフックが走りうります。
 
 > ⚠️ **`GetMassEntityFragments` が返すもの。** 値は、呼び出した時点のものが成果物に書き込まれます。秘密と判定した値は `***` で、実行時に型が決まる Fragment の値は常に `***` です。上限があるのは量であって種類ではありません。1 つの Fragment の値は 16 KiB、1 回の応答は 256 KiB までです。強参照のオブジェクトは読まず、実行時に型が決まる構造体は展開せず、リフレクションされないメンバーは出力しません。AI クライアントが Fragment に入っているものを読んでよい場所でだけ許可してください。引き続き使える構造だけを返すコマンドからも、どのエンティティがありどう構成されているかは推測できます。
 
-> ⚠️ **Mass のアセットへの汎用のプロパティ書き込みに、2 つの Capability が加わりました（動作の変更）。** Mass のエンティティ構成・スポナー・Trait・スポーンデータ生成器、およびそれらの設定を運ぶ構造体のプロパティを汎用のプロパティコマンドで書くには、汎用コマンドがもともと求めるものに加えて、常に `MassAssetEdit` と `MassProjectCodeExecution` が要ります。対象の構造体は、構成・スポナー・Trait・生成器のプロパティからたどれる、Mass 系プラグイン（MassGameplay / MassAI / MassCrowd）の構造体に限ります。Mass のプロジェクト設定（移動のスタイル、群衆のレーンの密度、注視の優先度など）や StateTree のノードにだけ使われる構造体は対象になりません。Trait と別のアセット（データテーブルの行など）の両方で使われる構造体は、どちらで書いても対象になります。`PropertyEdit` だけでそのようなプロパティを書いていた手順は、2 つの Capability を足してください。参照や入れ子のオブジェクトを含む値には、従来どおり `PropertyReferenceEdit` または `PropertyStructuredEdit` が要ることがあります。
+> ⚠️ **Mass のアセットへの汎用のプロパティ書き込みに、2 つの Capability が加わりました（動作の変更）。** Mass のエンティティ構成・スポナー・Trait・スポーンデータ生成器、およびそれらの設定を運ぶ構造体のプロパティを汎用のプロパティコマンドで書くには、汎用コマンドがもともと求めるものに加えて、常に `MassAssetEdit` と `MassProjectCodeExecute` が要ります。対象の構造体は、構成・スポナー・Trait・生成器のプロパティからたどれる、Mass 系プラグイン（MassGameplay / MassAI / MassCrowd）の構造体に限ります。Mass のプロジェクト設定（移動のスタイル、群衆のレーンの密度、注視の優先度など）や StateTree のノードにだけ使われる構造体は対象になりません。Trait と別のアセット（データテーブルの行など）の両方で使われる構造体は、どちらで書いても対象になります。`PropertyEdit` だけでそのようなプロパティを書いていた手順は、2 つの Capability を足してください。参照や入れ子のオブジェクトを含む値には、従来どおり `PropertyReferenceEdit` または `PropertyStructuredEdit` が要ることがあります。
 
 **有効にする。**
 
@@ -1446,12 +1446,169 @@ Mass のコマンドは、実行中の Mass シミュレーションの観測（
 +AllowedCapabilities=RuntimeMassFragmentValueRead
 +AllowedCapabilities=MassAssetEdit
 +AllowedCapabilities=MassCustomTypeEdit
-+AllowedCapabilities=MassProjectCodeExecution
++AllowedCapabilities=MassProjectCodeExecute
 ```
 
 必要なものだけを許可してください。そのあとエディタを再起動するか、`AllowCapabilityReload=True` なら `UAIP.Core.ReloadCapabilities` を呼びます。与えられていない間、それを必要とするコマンドは Capability の名前を示した `CapabilityNotAvailable` で失敗し（書き込みは `RequiredCapabilities` と `MissingCapabilities` も返します）、何も変更しません。
 
 **明示的に拒否する。** 4 つのどれでも、`+DeniedCapabilities=<Name>` は、同じ Capability が許可されていても、それを必要とするコマンドを `PolicyViolation` で拒否します（拒否が優先）。`+DeniedCapabilities=RuntimeInspect` は実行時の Mass の 6 コマンドすべてを、`+DeniedCapabilities=EditorInspect` はエディタ側の読み取り 3 コマンドを、それらを要求するほかのコマンドとともに拒否します。
+
+### 2.0.0 で改名した Capability
+
+2.0.0 では、102 個の Capability の名前を 1 つの型にそろえて改名します。型は、機能の名前、対象（機能そのものが対象なら省きます）、動詞の順です。Runtime の Capability は `Runtime` で始まります。`RuntimeInspect` と `RuntimeCapture` は Runtime 全体を指すため、機能の名前を持ちません。変わるのは名前だけです。旧名 1 つは新名 1 つに対応し、既定は変わりません。
+
+#### 旧名の扱い
+
+旧名は別名として効き続けます。廃止する期限は決めていません。
+
+- 旧名は `AllowedCapabilities`、`DeniedCapabilities`、ロールの `DeniedCapabilities` で引き続き効きます。
+- ある行が Capability を許可し、別の行が拒否している場合は、それぞれをどちらの名前で書いても拒否が勝ちます。
+- 旧名で書いた許可は、その名前が新名 1 つに解決できるときだけ効きます（下の表の名前はすべて解決できます）。拒否は、つながる名前のすべてに効きます。
+- 応答、拒否文、Capability の一覧に出るのは新名だけです。
+- エディタの起動時に有効だった拒否は、これまでどおり再起動するまで残ります。
+- 起動フラグ `-uaip-reject-deprecated-aliases` は Capability の別名には効きません。旧名を断ると、旧名で書いた拒否が黙って外れてしまうためです。
+
+#### ログの警告
+
+エディタは起動時に、設定に残っている旧名をログに出します。例を示します。
+
+```
+Capability 'PIEControl' in DeniedCapabilities was renamed to 'RuntimePIEControl'. The old name still works; update the ini, together with any '-' line that removes it in another ini layer.
+```
+
+- ロールの場合、場所は `RoleDeniedCapabilities of role '<名前>'` と表示されます。
+- 同じ一覧に新名も書かれている場合は、警告ではなく通常のログになります。
+- どのモジュールも登録していない名前は、`... is not registered in any module; check for typos. It is either misspelled or the module providing it is not loaded.` と報告されます。拒否の行では、今は何も止めていないことと、行を消さないことも併せて出ます。ロールに書いた名前の打ち間違いは検出しません。
+
+`UAIP.Core.ReloadCapabilities` は、許可と拒否が同じ Capability に当たる組も警告します。
+
+#### `DeprecatedCapabilityNames` フィールド
+
+`QueryCapabilities` と `ReloadCapabilities` は、設定に残っている旧名の一覧 `DeprecatedCapabilityNames` を名前順で返します。このフィールドは常に返り、該当がなければ空の配列です。
+
+| フィールド | 意味 |
+|---|---|
+| `Name` | 設定に書かれたとおりの名前 |
+| `StatedIn` | 書かれている場所。`AllowedCapabilities`、`DeniedCapabilities`、`StartupDeniedCapabilities`、`RoleDeniedCapabilities` のいずれか（複数あり） |
+| `MigrationTarget` | 代わりに書く新名 |
+| `MigrationTargetAlsoStated` | 新名も書かれているかどうか |
+
+移行先の新名が 1 つに決まらない場合、`MigrationTarget` と `MigrationTargetAlsoStated` は省かれます。その行は消さないでください。
+
+- `QueryCapabilities` は、今の権限の判定に使っている内容を返します。許可は最後に読み込んだもの、拒否は起動時と再読込の分を合わせたもの、ロールの拒否は呼び出したセッションの分だけです。`IncludeUnavailable` の指定に関係なく返ります。
+- `ReloadCapabilities` は、今回読み込んだ許可と拒否だけを返し、ロールは含みません。新名を持つモジュールが今読み込まれていない旧名は `UnknownCapabilities` に入ります。それ以外の旧名は `UnknownCapabilities` に入りません。
+
+#### ini の更新
+
+- すべての ini の層の行を、同時に書き換えてください。上の層の `-` の行は、同じ綴りの `+` の行しか打ち消しません。片方の層だけを書き換えると行が効いたままになり、UAIP はこの食い違いを検出できません。プラグインに含まれる `DefaultUAIP.ini` には、Capability の `+` の行はありません。
+- 1.x に戻す可能性がある間は、両方の名前を書いてください。1.x は新名を知らないため、新名だけで書いた拒否は効きません。DefaultAllow の 9 件（旧名は `AssetMutate`、`EditorExecution`、`EditorLifecycle`、`EditorObservation`、`EditorUIAutomation`、`LiveCoding`、`PIEControl`、`RuntimeExecution`、`SandboxObserve`）は、拒否していても使えるようになります。
+
+#### 旧名と新名の一覧
+
+| 旧名 | 新名 | 既定 |
+|---|---|---|
+| `AIBehaviorProjectCodeExecution` | `RuntimeAIBehaviorProjectCodeExecute` | DefaultDenied |
+| `AIPerceptionConfigDump` | `RuntimeAIPerceptionConfigRead` | DefaultDenied |
+| `AnimInstanceVariableDump` | `RuntimeAnimInstanceVariableRead` | DefaultDenied |
+| `AssetFolderRefactor` | `AssetFolderEdit` | DefaultDenied |
+| `AssetMutate` | `AssetEdit` | DefaultAllow |
+| `AssetValidation` | `AssetValidationExecute` | DefaultDenied |
+| `AssetValidationFix` | `AssetValidationFixApply` | DefaultDenied |
+| `BlackboardValueRead` | `RuntimeBlackboardValueRead` | DefaultDenied |
+| `BlueprintReferencedGuidRegenerate` | `BlueprintReferencedGuidEdit` | DefaultDenied |
+| `BlueprintUnrestrictedNodePlace` | `BlueprintUnrestrictedNodeEdit` | DefaultDenied |
+| `BlueprintUnrestrictedVariableType` | `BlueprintUnrestrictedVariableTypeEdit` | DefaultDenied |
+| `ChaosDestructionForceNotify` | `RuntimeChaosDestructionForcedNotifyControl` | DefaultDenied |
+| `CommonUIProjectCodeExecution` | `RuntimeCommonUIProjectCodeExecute` | DefaultDenied |
+| `ConfigSettingsReset` | `ConfigSettingsRevert` | DefaultDenied |
+| `ContentBrowserNavigate` | `ContentBrowserControl` | DefaultDenied |
+| `ControlRigDeprecatedClassVariableType` | `ControlRigDeprecatedClassVariableTypeEdit` | DefaultDenied |
+| `ControlRigOffMenuVariableType` | `ControlRigOffMenuVariableTypeEdit` | DefaultDenied |
+| `EditorActorEdit` | `ActorEdit` | DefaultDenied |
+| `EditorDialogCrossSessionAnswer` | `EditorCrossSessionDialogControl` | DefaultDenied |
+| `EditorExecCommand` | `EditorNamedCommandExecute` | DefaultDenied |
+| `EditorExecution` | `EditorExecute` | DefaultAllow |
+| `EditorExecutionUtilityBlueprintExecute` | `EditorUtilityBlueprintExecute` | DefaultDenied |
+| `EditorForceCloseFloatingWindows` | `EditorForcedFloatingWindowControl` | DefaultDenied |
+| `EditorKeyboardInput` | `EditorKeyboardInputInject` | DefaultDenied |
+| `EditorLevelLoad` | `LevelLoad` | DefaultDenied |
+| `EditorLifecycle` | `EditorLifecycleControl` | DefaultAllow |
+| `EditorObservation` | `EditorWidgetInspect` | DefaultAllow |
+| `EditorTabSpawn` | `EditorArbitraryTabControl` | DefaultDenied |
+| `EditorUIAutomation` | `EditorUIAutomationControl` | DefaultAllow |
+| `EditorUndoRedo` | `EditorUndoHistoryControl` | DefaultDenied |
+| `FolderDelete` | `AssetFolderDelete` | DefaultDenied |
+| `FoliageBulkDelete` | `FoliageBulkInstanceDelete` | DefaultDenied |
+| `GameFeatureDeleteLinks` | `GameFeatureLinkedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteNestedPlugin` | `GameFeatureNestedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteOutsideGameFeatures` | `GameFeatureOutsidePluginDelete` | DefaultDenied |
+| `GameFeatureDeleteUnscanned` | `GameFeatureUnscannedPluginDelete` | DefaultDenied |
+| `GameplayCueMutation` | `GameplayCueEdit` | DefaultDenied |
+| `GauntletExecution` | `RuntimeGauntletExecute` | DefaultDenied |
+| `GauntletUnrestrictedArguments` | `RuntimeGauntletUnrestrictedArgumentExecute` | DefaultDenied |
+| `GauntletUnsafeProjectPath` | `RuntimeGauntletUnsafeProjectPathExecute` | DefaultDenied |
+| `GeometryCollectionFracture` | `GeometryCollectionTopologyEdit` | DefaultDenied |
+| `InputProjectCodeExecution` | `RuntimeInputProjectCodeExecute` | DefaultDenied |
+| `LiveCoding` | `LiveCodingExecute` | DefaultAllow |
+| `LiveLinkClientControl` | `RuntimeLiveLinkClientControl` | DefaultDenied |
+| `LiveLinkFrameInjection` | `RuntimeLiveLinkFrameInject` | DefaultDenied |
+| `LiveLinkNetworkDiscovery` | `LiveLinkNetworkDiscoveryExecute` | DefaultDenied |
+| `LiveLinkPresetAdd` | `LiveLinkPresetAdditiveApply` | DefaultDenied |
+| `LiveLinkRecording` | `LiveLinkRecordingControl` | DefaultDenied |
+| `LiveLinkSourceDelete` | `RuntimeLiveLinkSourceDelete` | DefaultDenied |
+| `LiveLinkSourceInspectSensitive` | `LiveLinkSensitiveSourceRead` | DefaultDenied |
+| `LiveLinkSyntheticSource` | `RuntimeLiveLinkSyntheticSourceEdit` | DefaultDenied |
+| `LogVerbosityEdit` | `RuntimeLogVerbosityEdit` | DefaultDenied |
+| `MassProjectCodeExecution` | `MassProjectCodeExecute` | DefaultDenied |
+| `MaterialUnappliedEditorChangesApply` | `MaterialUnappliedEditorChangeApply` | DefaultDenied |
+| `MetaHumanCloudRigging` | `MetaHumanCloudRigExecute` | DefaultDenied |
+| `MetaHumanTextureSynthesis` | `MetaHumanTextureSynthesisExecute` | DefaultDenied |
+| `NiagaraStackAutoFix` | `NiagaraStackFixApply` | DefaultDenied |
+| `PCGNodeInspect` | `PCGNodeDataRead` | DefaultDenied |
+| `PCGSplineDraw` | `PCGSplineCreate` | DefaultDenied |
+| `PCGToolsetUnsafeNodeAdd` | `PCGToolsetUnsafeNodeEdit` | DefaultDenied |
+| `PCGVolumeSpawn` | `PCGVolumeCreate` | DefaultDenied |
+| `PIEControl` | `RuntimePIEControl` | DefaultAllow |
+| `PhysicsBodyEdit` | `PhysicsAssetBodyEdit` | DefaultDenied |
+| `PluginEnableToggle` | `PluginEnablementEdit` | DefaultDenied |
+| `PoseSearchAssetEdit` | `MotionMatchingAssetEdit` | DefaultDenied |
+| `PrimaryAssetRulesOverride` | `PrimaryAssetRuleOverrideEdit` | DefaultDenied |
+| `PrimaryAssetTypeAdd` | `PrimaryAssetTypeRegistrationCreate` | DefaultDenied |
+| `PrimaryAssetTypeRemove` | `PrimaryAssetTypeRegistrationDelete` | DefaultDenied |
+| `ProjectConfigEdit` | `ConfigProjectFileEdit` | DefaultDenied |
+| `PythonCommandExecution` | `PythonCommandExecute` | DefaultDenied |
+| `PythonExtensionReload` | `PythonExtensionLoad` | DefaultDenied |
+| `RedirectorFixup` | `AssetRedirectorEdit` | DefaultDenied |
+| `RuntimeActorManipulation` | `RuntimeActorEdit` | DefaultDenied |
+| `RuntimeCVarWrite` | `RuntimeCVarEdit` | DefaultDenied |
+| `RuntimeExecCommand` | `RuntimeConsoleCommandExecute` | DefaultDenied |
+| `RuntimeExecution` | `RuntimeAutomationTestExecute` | DefaultAllow |
+| `RuntimeGASManipulation` | `RuntimeGASEdit` | DefaultDenied |
+| `RuntimeInputInjection` | `RuntimeInputInject` | DefaultDenied |
+| `RuntimeInsightsAnalyze` | `RuntimeInsightsTraceAnalysisRead` | DefaultDenied |
+| `RuntimeInsightsAttachTraceFile` | `RuntimeInsightsTraceFileRead` | DefaultDenied |
+| `RuntimeNavigationExtendedSearch` | `RuntimeNavigationExtendedSearchExecute` | DefaultDenied |
+| `RuntimeNavigationRebuild` | `RuntimeNavigationBuild` | DefaultDenied |
+| `RuntimeNetConnectionAddressRead` | `RuntimeNetworkConnectionAddressRead` | DefaultDenied |
+| `RuntimeNiagaraMutation` | `RuntimeNiagaraEdit` | DefaultDenied |
+| `RuntimeReplicatedPropertyValueRead` | `RuntimeNetworkReplicatedPropertyValueRead` | DefaultDenied |
+| `RuntimeSaveGameUnvalidatedWrite` | `RuntimeSaveGameUnvalidatedEdit` | DefaultDenied |
+| `RuntimeSaveGameWrite` | `RuntimeSaveGameEdit` | DefaultDenied |
+| `RuntimeUIEditorReservedKeyInput` | `RuntimeUIEditorReservedKeyInject` | DefaultDenied |
+| `RuntimeUIInputInjection` | `RuntimeUIInputInject` | DefaultDenied |
+| `SandboxObserve` | `SandboxInspect` | DefaultAllow |
+| `SandboxPersist` | `SandboxChangeSave` | DefaultDenied |
+| `SandboxRevert` | `SandboxChangeRevert` | DefaultDenied |
+| `ScenarioSensitiveValueToUndeclaredParam` | `ScenarioUndeclaredParamSensitiveValueInject` | DefaultDenied |
+| `ScriptExecution` | `PythonScriptExecute` | DefaultDenied |
+| `ShaderCompilation` | `ShaderBuild` | DefaultDenied |
+| `StateTreeInstanceDataDump` | `RuntimeStateTreeInstanceDataRead` | DefaultDenied |
+| `SubsonicEventAudition` | `SubsonicAuditionControl` | DefaultDenied |
+| `SubsystemStateDump` | `RuntimeSubsystemStateRead` | DefaultDenied |
+| `ViewportAnnotationCapture` | `EditorViewportAnnotationCapture` | DefaultDenied |
+| `WorldConditionNodeEdit` | `WorldConditionsNodeEdit` | DefaultDenied |
+| `WorldConditionPropertyReferenceEdit` | `WorldConditionsPropertyReferenceEdit` | DefaultDenied |
+| `WorldConditionStructureEdit` | `WorldConditionsStructureEdit` | DefaultDenied |
 
 ---
 
@@ -1464,7 +1621,7 @@ Mass のコマンドは、実行中の Mass シミュレーションの観測（
 +AllowedCapabilities=BlueprintEdit
 +AllowedCapabilities=BlueprintVariableEdit
 +AllowedCapabilities=BlueprintGraphEdit
-+AllowedCapabilities=EditorActorEdit
++AllowedCapabilities=ActorEdit
 ```
 
 ini を編集した後、Editor を再起動するか（`AllowCapabilityReload=True` が設定済みなら）以下を呼び出します：
@@ -1528,7 +1685,7 @@ AllowProjectNetDriverNetModeQuery=False
 ; +AllowedCapabilities=BlueprintEdit
 
 ; DefaultAllow の Capability をセッションから取り除く：
-; +DeniedCapabilities=EditorUIAutomation
+; +DeniedCapabilities=EditorUIAutomationControl
 
 ; 特定のコマンドをブロック（完全修飾名）：
 ; +DeniedCommands=UAIP.Editor.Level.PlaceActorInLevel
@@ -1543,10 +1700,10 @@ AllowProjectNetDriverNetModeQuery=False
 | `DisableSave` | `False` | ディスク書き込みコマンド（ファイルの削除・移動・リネームを含む）を拒否 — 下記参照 ディスクに書く Toolset 版のコマンド（`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.*` の書き込み 4 本、Toolset 版 `CreateGameFeaturePlugin`）と、保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）にも効きます |
 | `AllowLogDump` | `False` | `DumpOutputLog` / `DumpMessageLog` と `GetLogEntries`（`UAIP.Editor.Engine.Log.GetLogEntries` と `Toolset.Editor.Toolset.Logs.GetLogEntries`）を許可。`QueryCapabilities` は `OperationalConstraints.IsLogDumpAllowed` として報告します WebSocket のログを購読してよいか（`SubscribeOutputLog`。断られた要求には `PolicyViolation` の応答が返り、ログは 1 行も届きません）と、`GetLastCrashReport` がログの末尾を返すかも決めます。`+DeniedCommands=...DumpOutputLog` では WebSocket のストリームは**止まりません**。止めるのはこのフラグだけです |
 | `AllowContextMenuMutation` | `False` | `InvokeContextMenuAction` を許可 |
-| `AllowKeyboardInput` | `False` | `PressKey` を許可（`EditorKeyboardInput` Capability も別途必要） |
+| `AllowKeyboardInput` | `False` | `PressKey` を許可（`EditorKeyboardInputInject` Capability も別途必要） |
 | `AllowKeyboardModifierInput` | `False` | `PressKey` 内の Ctrl/Alt/Shift 修飾キーを許可 |
 | `AllowPasswordFieldWrite` | `False` | `FillForm` でパスワードフィールドへの書き込みを許可 Toolset 版の `InputText` / `FillForm` にも効きます。`False` の間は、パスワード欄かどうか判定できない対象（古い Ref・テキスト欄でない Ref・型の誤った引数）も断ります。Toolset 版の `PressKey` はウィジェットの参照を受け取らないので、このフラグでは判定できません |
-| `AllowRuntimePasswordFieldWrite` | `False` | `TypeGameViewportText` による、実行中のゲームの UI のパスワード欄と、パスワード欄かどうか判定できない欄への入力を許可（`RuntimeUIInputInjection` も必要）。`AllowPasswordFieldWrite` とは独立。起動引数: `-uaip-policy-allow-runtime-password-field-write=True` |
+| `AllowRuntimePasswordFieldWrite` | `False` | `TypeGameViewportText` による、実行中のゲームの UI のパスワード欄と、パスワード欄かどうか判定できない欄への入力を許可（`RuntimeUIInputInject` も必要）。`AllowPasswordFieldWrite` とは独立。起動引数: `-uaip-policy-allow-runtime-password-field-write=True` |
 | `AllowPasswordFieldRead` | `False` | `SnapshotUI` が、エディタの UI のパスワード欄と、パスワード欄かどうか判定できない欄の平文を返せるようにします（`EditorWidgetPasswordTextRead` も必要）。`AllowRuntimePasswordFieldRead` とは独立。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-password-field-read=True` |
 | `AllowRuntimePasswordFieldRead` | `False` | `DumpGameViewportWidgetTexts` が、実行中のゲームの UI のパスワード欄と、パスワード欄かどうか判定できない欄の平文を返せるようにします（`RuntimeWidgetTextRead` と `RuntimeWidgetPasswordTextRead` も必要）。`AllowPasswordFieldRead` とは独立。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-runtime-password-field-read=True` |
 | `AllowSecretValueRead` | `False` | `IncludeSecretValues` を受け付けるコマンドが、秘密の設定値の平文を返せるようにします（`SecretValueRead` も必要）。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-secret-value-read=True`。[秘密値の平文での読み取り](#秘密値の平文での読み取り) を参照 |
@@ -1554,14 +1711,14 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowSecretValuesInFingerprints` | `False` | Subsonic のアクションの指紋（`ActionFingerprint` / `ActionsFingerprint`）に、秘密のプロパティの値を含めます。ただし `SecretValueRead` も持つセッションでだけです。起動時に読まれ、再読み込みはできません。**ini で設定**（専用の CLI フラグもコンソール変数もありません。表の下の注を参照）。`AllowSecretValueRead` とは独立です。オンにすると、`SecretValueRead` を持つセッションが指紋から秘密の値を割り出せるようになります — [Subsonic の指紋と秘密の値](#subsonic-の指紋と秘密の値) を参照 |
 | `AllowInputModeBypass` | `False` | Inject 系コマンドの `BypassInputMode=true` を許可 |
 | `DisablePIEStart` | `False` | PIE 起動を拒否 Toolset 版の `Toolset.Editor.Toolset.PIE.StartPIE` にも `StartPIE` と同じ文言で効きます。PIE を始められない状態でも、先にこの拒否が返ります |
-| `AllowCheatCVarWrite` | `False` | `SetConsoleVariable` / `ResetConsoleVariable` による `ECVF_Cheat` フラグ付き CVar への書き込みを許可（`RuntimeCVarWrite` も別途必要） |
+| `AllowCheatCVarWrite` | `False` | `SetConsoleVariable` / `ResetConsoleVariable` による `ECVF_Cheat` フラグ付き CVar への書き込みを許可（`RuntimeCVarEdit` も別途必要） |
 | `AllowExternalTraceAnalysis` | `False` | UAIP 以外が採取した `.utrace` の `AnalyzeTrace` による読み取りを許可。**単体では何も許可しません** — `ExternalTraceDirectory` の設定も必須 |
 | `ExternalTraceDirectory` | 未設定 | UAIP 以外が採取した `.utrace` が置かれていなければならないルートディレクトリ。ini で設定（専用の CLI フラグなし。表の下の注を参照）で、意図的に既定値を持ちません |
 | `AdditionalReadDirectories` | 空 | パスでファイルを読むコマンド（MetaHuman の `.dna`、Groom の取り込み元、FBX の読み込み）が、既定の場所のほかに読めるディレクトリ。`+` 付きで 1 行に 1 つ。ini のみで、起動時に読まれる。[コマンドが読み・書き・実行できるディレクトリ](#コマンドが読み書き実行できるディレクトリ)を参照 |
 | `AdditionalWriteDirectories` | 空 | パスでファイルを書くコマンド（FBX の書き出し）が、既定の場所のほかに書けるディレクトリ。`AdditionalReadDirectories` とは別。ini のみで、起動時に読まれる |
 | `AdditionalPythonScriptDirectories` | 空 | `RunEditorPythonScript` の `ScriptPath` が、既定の場所のほかに実行できるディレクトリ。ほかの 2 つとは別。ini のみで、起動時に読まれる |
-| `AllowDisclosingTraceAttachment` | `False` | 採取した `.utrace` のチャネルが**ホスト側パス・画面内容・ネットワークアドレス**を記録しえた場合に、`StopTrace` がそのファイルを artifact として引き渡すことを許可。解析セクションはこれらをサニタイズ / マスク / メタデータ化して返しますが生ファイルは加工しないため、引き渡しは別の判断になります。**ログテキスト**の開示は本キーではなく `AllowLogDump` が担い、未分類チャネルは両方の設定に関わらず拒否されます。`RuntimeInsightsAttachTraceFile` Capability も別途必要。エディタではエンジンが log / screenshot チャネルを自分で有効化するため、通常は `AllowLogDump` との併用が必要です |
-| `AllowUserInteractionPrompt` | `False` | 保留中の対話（自力では完了せずエディタ内の人間へ処理を委ねるコマンド。例：`DrawPCGSpline`）の開始自体を許可する。無効時はリソースの予約やエディタへの変更が一切行われる前に `PolicyViolation` で拒否されます。対話型コマンド自身の DefaultDenied Capability（例：`PCGSplineDraw`）とは別の軸で、Capability が「何に触れてよいか」を表すのに対し、本フラグは「人間のビューポートと入力フォーカスを奪うこと自体を許可するか」を表します。本フラグとは独立に、人間へプロンプトを提示できるものが現在何も登録されていない場合も開始は拒否されます — [コマンドリファレンス](commands.md) の `UAIP.Editor.PCG` セクション参照 |
+| `AllowDisclosingTraceAttachment` | `False` | 採取した `.utrace` のチャネルが**ホスト側パス・画面内容・ネットワークアドレス**を記録しえた場合に、`StopTrace` がそのファイルを artifact として引き渡すことを許可。解析セクションはこれらをサニタイズ / マスク / メタデータ化して返しますが生ファイルは加工しないため、引き渡しは別の判断になります。**ログテキスト**の開示は本キーではなく `AllowLogDump` が担い、未分類チャネルは両方の設定に関わらず拒否されます。`RuntimeInsightsTraceFileRead` Capability も別途必要。エディタではエンジンが log / screenshot チャネルを自分で有効化するため、通常は `AllowLogDump` との併用が必要です |
+| `AllowUserInteractionPrompt` | `False` | 保留中の対話（自力では完了せずエディタ内の人間へ処理を委ねるコマンド。例：`DrawPCGSpline`）の開始自体を許可する。無効時はリソースの予約やエディタへの変更が一切行われる前に `PolicyViolation` で拒否されます。対話型コマンド自身の DefaultDenied Capability（例：`PCGSplineCreate`）とは別の軸で、Capability が「何に触れてよいか」を表すのに対し、本フラグは「人間のビューポートと入力フォーカスを奪うこと自体を許可するか」を表します。本フラグとは独立に、人間へプロンプトを提示できるものが現在何も登録されていない場合も開始は拒否されます — [コマンドリファレンス](commands.md) の `UAIP.Editor.PCG` セクション参照 |
 | `AllowProjectNetDriverNetModeQuery` | `False` | 実行時コマンドが、プレイワールドの NetMode（と一時停止中かどうか）を通常の方法でエンジンに問い合わせることを許可する。この方法はネットドライバーの override できるサーバー判定に届きます。既定では、UAIP はエンジン自身の override できない状態から NetMode を求めるので、読み取り専用のコマンドの中でプロジェクトのネットドライバーのコードが実行されることはありません。プロジェクトのネットドライバーが「サーバーであること」の意味を変えていない限り、答えは同じです。そのようなドライバーのときだけオンにしてください。オンの間は、読み取り専用の実行時コマンドが、`ReadOnly` の下でもゲームループが止まっている間でもそのプロジェクトのコードを実行し、エディタまたはゲームは読み込み時に警告を 1 回出します。起動引数: `-uaip-policy-allow-project-net-driver-net-mode-query=True`。再起動後に効きます。`QueryCapabilities` の `OperationalConstraints` には出ません |
 | `AllowedCapabilities` | 空 | DefaultDenied の Capability を解除（`+` 付きで 1 行に 1 つ） |
 | `DeniedCapabilities` | 空 | DefaultAllow の Capability を全セッションから取り除く |
@@ -1677,7 +1834,7 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 
 この例外が外すのは `ReadOnly` のゲートだけで、それ以外は何も変わりません。
 
-- 両コマンドは引き続き `EditorLifecycle` Capability を要求します。したがって `+DeniedCapabilities=EditorLifecycle` で全セッションから取り上げることは従来どおり可能です。
+- 両コマンドは引き続き `EditorLifecycleControl` Capability を要求します。したがって `+DeniedCapabilities=EditorLifecycleControl` で全セッションから取り上げることは従来どおり可能です。
 - `+DeniedCommands=UAIP.Editor.Workspace.ShutdownEditor` のようにコマンド名で個別にブロックすることも従来どおり有効です。`ReadOnly` の他の挙動はそのままに、この 2 コマンドだけを止めたい場合はこちらを使ってください。
 - 省略可能な `SaveAll` を制御するのは `ReadOnly` ではなく `DisableSave` です。`DisableSave=True` であればパッケージのディスク書き込みは従来どおり止まります。
 

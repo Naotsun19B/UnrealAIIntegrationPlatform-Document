@@ -15,7 +15,7 @@
 | `Log` | `.log` / `.txt` | OutputLog / MessageLog のダンプ |
 | `Report` | `.json` | Automation Test の結果 |
 | `Bundle` | アーカイブ | 複数 Artifact のまとめ（例：`CheckpointCapture`） |
-| `Trace` | `.utrace` | `StopTrace` が引き渡す Unreal Insights の採取ファイル。⚠️ `RuntimeInsightsAttachTraceFile` Capability が必要で、プロセスのコマンドラインを必ず開示します — [安全性と Capability](safety.md#runtime-insights-トレース採取) を参照 |
+| `Trace` | `.utrace` | `StopTrace` が引き渡す Unreal Insights の採取ファイル。⚠️ `RuntimeInsightsTraceFileRead` Capability が必要で、プロセスのコマンドラインを必ず開示します — [安全性と Capability](safety.md#runtime-insights-トレース採取) を参照 |
 
 ---
 

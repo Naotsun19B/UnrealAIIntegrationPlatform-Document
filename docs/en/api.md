@@ -426,12 +426,15 @@ Response `Data`:
 
 ```json
 {
-  "Capabilities": ["EditorInspect", "PIEControl", "RuntimeCapture", "..."],
+  "Capabilities": ["EditorInspect", "RuntimeCapture", "RuntimePIEControl", "..."],
   "RegisteredCapabilityCount": 163,
   "UngrantedCapabilityCount": 41,
+  "DeprecatedCapabilityNames": [],
   "OperationalConstraints": { "...": "see below" }
 }
 ```
+
+`DeprecatedCapabilityNames` lists the old capability names that the settings still use, and is empty when there are none; see [Safety → Renamed capabilities in 2.0.0](safety.md#renamed-capabilities-in-200).
 
 The `RegisteredCapabilities` catalog — every capability the loaded modules declare, held or not — is **not** in that response. It runs to well over a hundred entries, so it is opt-in, the same way `uaip_list_commands` hides unavailable commands by default. The two counts always come back, so a caller that never opts in still learns the catalog exists and how much of it this session cannot use.
 
@@ -446,9 +449,10 @@ Response `Data` (the same fields, plus the catalog):
 
 ```json
 {
-  "Capabilities": ["EditorInspect", "PIEControl", "RuntimeCapture", "..."],
+  "Capabilities": ["EditorInspect", "RuntimeCapture", "RuntimePIEControl", "..."],
   "RegisteredCapabilityCount": 163,
   "UngrantedCapabilityCount": 41,
+  "DeprecatedCapabilityNames": [],
   "RegisteredCapabilities": [
     { "Name": "EditorInspect",         "DefaultPolicy": "Allowed", "IsGranted": true  },
     { "Name": "PropertyReferenceEdit", "DefaultPolicy": "Denied",  "IsGranted": false },
@@ -474,7 +478,7 @@ Response `Data` (the same fields, plus the catalog):
 }
 ```
 
-The two arrays answer different questions. `Capabilities` is the **effective set** — what this session can use right now. `RegisteredCapabilities` is the **catalog** — every capability the loaded modules declare, held or not, so a name can appear there with `IsGranted: false` and be absent from `Capabilities`. The three entries above are an excerpt; `RegisteredCapabilityCount` is the real length, and it does not change with `IncludeUnavailable`.
+`Capabilities` and `RegisteredCapabilities` answer different questions. `Capabilities` is the **effective set** — what this session can use right now. `RegisteredCapabilities` is the **catalog** — every capability the loaded modules declare, held or not, so a name can appear there with `IsGranted: false` and be absent from `Capabilities`. The three entries above are an excerpt; `RegisteredCapabilityCount` is the real length, and it does not change with `IncludeUnavailable`.
 
 There is no separate list of the deny-by-default capabilities, because it is derivable: **the ones an operator would have to enable are the catalog entries whose `DefaultPolicy` is `Denied`.** See [Safety → Finding out which capabilities exist](safety.md#finding-out-which-capabilities-exist).
 
@@ -742,7 +746,7 @@ Runtime scales with the number of registered commands — up to ~1760 with every
 ```json
 {
   "Name": "UAIP.Editor.Level.SetActorTransform",
-  "RequiredCapabilities": ["EditorActorEdit"],
+  "RequiredCapabilities": ["ActorEdit"],
   "IsReadOnly": false,
   "ParameterSchema": {
     "Type": "Object", "AdditionalProperties": false,

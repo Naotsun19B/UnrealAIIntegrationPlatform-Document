@@ -26,9 +26,9 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | Runtime 観測（ビューポートキャプチャ・ワールドダンプ・HUD とウィジェットの状態） | ✅ | ✅ |
 | Runtime の AI 知覚・Chaos 破壊・ナビゲーションの観測（読み取り専用の一部） | ✅ | ✅ |
 | Runtime のアニメーション状態の観測（AnimInstance の状態・ステートマシン・ブレンドのウェイト・モンタージュ・カーブ。読み取り専用の一部） | ✅ | ✅ |
-| Runtime のネットワークの観測（NetDriver・コネクション・アクターのレプリケーション設定。読み取り専用の一部。`ListNetConnections` が生のアドレスを書くのは、利用者が許可する `RuntimeNetConnectionAddressRead` があるときだけ） | ✅ | ✅ |
+| Runtime のネットワークの観測（NetDriver・コネクション・アクターのレプリケーション設定。読み取り専用の一部。`ListNetConnections` が生のアドレスを書くのは、利用者が許可する `RuntimeNetworkConnectionAddressRead` があるときだけ） | ✅ | ✅ |
 | Runtime のレプリケートされるプロパティの値と比較、パケットエミュレーション（`DumpReplicatedPropertyValues`、`CompareReplicatedProperties`、`SetNetworkEmulation`、`ResetNetworkEmulation`） | — | ✅ |
-| Runtime の Subsystem の観測（`ListSubsystems`。`DumpSubsystemState` は利用者が許可する `SubsystemStateDump` も必要） | ✅ | ✅ |
+| Runtime の Subsystem の観測（`ListSubsystems`。`DumpSubsystemState` は利用者が許可する `RuntimeSubsystemStateRead` も必要） | ✅ | ✅ |
 | Runtime の入力状態の観測（`DumpInputState`、`GetEnhancedInputActionValue`） | ✅ | ✅ |
 | Runtime の入力注入（`InjectInputKey`、`InjectEnhancedInputAction`、`ClickGameViewportWidget` など） | — | ✅ |
 | シナリオ実行（`uaip_run_scenario`） | ✅ | ✅ |
@@ -95,7 +95,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Editor.Observation.CaptureActiveWindowImage` | アクティブウィンドウのスクリーンショット | 透かしあり |
 | `UAIP.Editor.Observation.CaptureEditorTabImage` | 指定エディタータブのスクリーンショット | 透かしあり |
 | `UAIP.Editor.Observation.CaptureGraphViewportImage` | グラフビューポート（Blueprint 等）のスクリーンショット | 透かしあり |
-| `UAIP.Editor.Observation.CaptureViewportImageAnnotated` | ワールド座標のラベルを描き込んだビューポートのスクリーンショット | 透かしあり。`ViewportAnnotationCapture` |
+| `UAIP.Editor.Observation.CaptureViewportImageAnnotated` | ワールド座標のラベルを描き込んだビューポートのスクリーンショット | 透かしあり。`EditorViewportAnnotationCapture` |
 | `UAIP.Editor.Observation.DumpEditorState` | エディター状態（開いているアセット・アクティブタブ等）を JSON で返す | |
 | `UAIP.Editor.Observation.DumpSelectionState` | 現在の選択状態を JSON で返す | |
 | `UAIP.Editor.Observation.DumpOpenTabs` | 開いているタブ一覧を JSON で返す | |
@@ -114,9 +114,9 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 |---|---|---|
 | `UAIP.Editor.Workspace.FocusEditorTab` | アセットのエディタータブを前面に出す（`AssetPath` で指定） | |
 | `UAIP.Editor.Workspace.CloseEditorTab` | アセットのエディタータブを閉じる（`AssetPath` で指定） | |
-| `UAIP.Editor.Workspace.ListSpawnableTabs` | 開くことのできるエディタータブを Slate のレイアウト ID 付きで返す | `EditorTabSpawn` |
-| `UAIP.Editor.Workspace.OpenTabById` | Slate のレイアウト ID でエディタータブを開く | `EditorTabSpawn` |
-| `UAIP.Editor.Workspace.CloseTabById` | Slate のレイアウト ID でエディタータブを閉じる | `EditorTabSpawn` |
+| `UAIP.Editor.Workspace.ListSpawnableTabs` | 開くことのできるエディタータブを Slate のレイアウト ID 付きで返す | `EditorArbitraryTabControl` |
+| `UAIP.Editor.Workspace.OpenTabById` | Slate のレイアウト ID でエディタータブを開く | `EditorArbitraryTabControl` |
+| `UAIP.Editor.Workspace.CloseTabById` | Slate のレイアウト ID でエディタータブを閉じる | `EditorArbitraryTabControl` |
 | `UAIP.Editor.Workspace.NormalizeEditorLayout` | メイングラフのタブにフォーカスし、一時的なパネルを隠す | |
 | `UAIP.Editor.Workspace.SetEditorWindowState` | エディタのメインウィンドウを最小化する、または最小化から復元する | `EditorWindowStateControl`。ユーザーが別のアプリで作業しているときは、復元してもエディタはそのアプリの後ろに残り、キーボードフォーカスを奪わない |
 | `UAIP.Editor.Workspace.SetGraphZoom` | グラフビューのズーム倍率を設定する | |
@@ -124,8 +124,8 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Editor.Workspace.FrameGraphSelection` | 選択ノードをビューに収める | |
 | `UAIP.Editor.Workspace.SetGraphSelection` | グラフノードを ID で選択する | |
 | `UAIP.Editor.Workspace.GetUndoHistory` | アンドゥ／リドゥの履歴を変更せずに読み取る | |
-| `UAIP.Editor.Workspace.Undo` | 直前のエディタ操作をアンドゥする | `EditorUndoRedo` |
-| `UAIP.Editor.Workspace.Redo` | アンドゥした操作をリドゥする | `EditorUndoRedo` |
+| `UAIP.Editor.Workspace.Undo` | 直前のエディタ操作をアンドゥする | `EditorUndoHistoryControl` |
+| `UAIP.Editor.Workspace.Redo` | アンドゥした操作をリドゥする | `EditorUndoHistoryControl` |
 | `UAIP.Editor.Workspace.SaveAllPackages` | 変更のあるパッケージをすべて保存する | |
 | `UAIP.Editor.Workspace.ShutdownEditor` | エディタを終了する | |
 | `UAIP.Editor.Workspace.RestartEditor` | エディタを再起動する | |
@@ -160,7 +160,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Runtime.Observation.DumpGameViewportWidgetTexts` | ゲームビューポートの全テキストウィジェットの文字列を JSON で返す | `RuntimeWidgetTextRead`（パスワード欄の平文は加えて `RuntimeWidgetPasswordTextRead` が必要） |
 | `UAIP.Runtime.Observation.DumpHUDState` | ローカルプレイヤーごとの HUD の状態を JSON で返す | |
 | `UAIP.Runtime.Observation.ListSubsystems` | エンジン・GameInstance・プレイワールド・ローカルプレイヤーの下で生きている Subsystem を、実体ごとに 1 行で返す | |
-| `UAIP.Runtime.Observation.DumpSubsystemState` | 1 つの Subsystem の実体のプロパティの値を JSON で返す | `SubsystemStateDump`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied で、利用者が `+AllowedCapabilities=SubsystemStateDump` を追加して許可する） |
+| `UAIP.Runtime.Observation.DumpSubsystemState` | 1 つの Subsystem の実体のプロパティの値を JSON で返す | `RuntimeSubsystemStateRead`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied で、利用者が `+AllowedCapabilities=RuntimeSubsystemStateRead` を追加して許可する） |
 
 ### `UAIP.Runtime.Input.*`（読み取り専用の一部）
 
@@ -180,11 +180,11 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Runtime.AI.GetActorPerceivers` | 指定したアクターを知覚している AI を返す | |
 | `UAIP.Runtime.AI.DumpAIPerceptionSystemState` | ワールドの知覚システム全体の状態を返す | |
 | `UAIP.Runtime.AI.ExplainSightPerception` | 視覚が対象を捉える（捉えない）理由を、順序のある 14 段階で説明する | |
-| `UAIP.Runtime.AI.DumpAIPerceptionSenseConfigs` | 1 体の AI の知覚コンポーネントにある全 Sense 設定の、全プロパティの値を返す | `AIPerceptionConfigDump`（`RuntimeInspect` に加えて必要） |
+| `UAIP.Runtime.AI.DumpAIPerceptionSenseConfigs` | 1 体の AI の知覚コンポーネントにある全 Sense 設定の、全プロパティの値を返す | `RuntimeAIPerceptionConfigRead`（`RuntimeInspect` に加えて必要） |
 | `UAIP.Runtime.AI.DumpBehaviorTreeState` | 1 つのアクターの BehaviorTree の全体像を返す | |
 | `UAIP.Runtime.AI.GetActiveBehaviorTreeNode` | 1 つのアクターの BehaviorTree のアクティブなノードとルートまでの経路を返す | |
 | `UAIP.Runtime.AI.ListBehaviorTreeAgents` | プレイワールドで BehaviorTree を実行しているアクターを列挙する | |
-| `UAIP.Runtime.AI.GetBlackboardValues` | 1 つのアクターの Blackboard の全キーの値を返す | `BlackboardValueRead`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied） |
+| `UAIP.Runtime.AI.GetBlackboardValues` | 1 つのアクターの Blackboard の全キーの値を返す | `RuntimeBlackboardValueRead`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied） |
 | `UAIP.Runtime.AI.StartBehaviorTreeCapture` | 1 つのアクターの BehaviorTree の時間変化の記録を開始する | |
 | `UAIP.Runtime.AI.StopBehaviorTreeCapture` | BehaviorTree の記録を止めて最終状態を返す | |
 | `UAIP.Runtime.AI.GetBehaviorTreeEventLog` | BehaviorTree の記録のエントリを古いものから読む | |
@@ -206,7 +206,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | コマンド | 説明 | 備考 |
 |---|---|---|
 | `UAIP.Runtime.Navigation.DumpNavigationSystemState` | ナビゲーションシステムの設定と状態を返す | |
-| `UAIP.Runtime.Navigation.FindPath` | 2 点間の経路と、終点に到達できるかどうかを返す | `MaxSearchNodes` が 8192 を超える場合のみ `RuntimeNavigationExtendedSearch` |
+| `UAIP.Runtime.Navigation.FindPath` | 2 点間の経路と、終点に到達できるかどうかを返す | `MaxSearchNodes` が 8192 を超える場合のみ `RuntimeNavigationExtendedSearchExecute` |
 | `UAIP.Runtime.Navigation.IsLocationReachable` | `FindPath` と同じ問いに、経路を付けずに答える | 同上 |
 | `UAIP.Runtime.Navigation.DumpNavMeshTiles` | 1 つのナビメッシュのタイルを返す | |
 | `UAIP.Runtime.Navigation.QueryNavModifiers` | 指定した範囲に触れるナビゲーションモディファイアと、そこのポリゴンのエリア別の内訳を返す | |
@@ -222,14 +222,14 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Runtime.Animation.GetAnimBlendWeights` | 再生中のアセット・ブレンドスペース・レイヤードブレンドの最終ブレンドウェイトを返す | |
 | `UAIP.Runtime.Animation.GetActiveMontages` | 有効なモンタージュ（ブレンドアウト中を含む）を返す | |
 | `UAIP.Runtime.Animation.GetAnimCurveValues` | アニメーションカーブの値と種別を返す | |
-| `UAIP.Runtime.Animation.DumpAnimInstanceVariables` | プロジェクト自身の AnimInstance クラスが宣言した変数の値を返す | `AnimInstanceVariableDump`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied） |
+| `UAIP.Runtime.Animation.DumpAnimInstanceVariables` | プロジェクト自身の AnimInstance クラスが宣言した変数の値を返す | `RuntimeAnimInstanceVariableRead`（`RuntimeInspect` に加えて必要。デモ版でも DefaultDenied） |
 
 ### `UAIP.Runtime.Network.*`（読み取り専用の一部）
 
 | コマンド | 説明 | 備考 |
 |---|---|---|
 | `UAIP.Runtime.Network.GetNetDriverState` | ワールドの NetDriver とその設定・通信量の合計を返す | |
-| `UAIP.Runtime.Network.ListNetConnections` | 1 つの NetDriver のコネクションと、それぞれの往復時間・損失・通信量を返す | `IncludeRemoteAddress` が `true` の場合のみ `RuntimeNetConnectionAddressRead`（デモ版でも DefaultDenied） |
+| `UAIP.Runtime.Network.ListNetConnections` | 1 つの NetDriver のコネクションと、それぞれの往復時間・損失・通信量を返す | `IncludeRemoteAddress` が `true` の場合のみ `RuntimeNetworkConnectionAddressRead`（デモ版でも DefaultDenied） |
 | `UAIP.Runtime.Network.DumpActorReplication` | 1 つのアクターのレプリケーション設定と、その送信についてサーバーが把握している状態を返す | |
 
 ### `UAIP.Runtime.Assertion.*`
@@ -243,7 +243,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 ### `UAIP.Editor.UIAutomation.*`
 
-エディタの UI を操作するコマンド（`ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction`・`FillForm`）は、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` が必要です。付与すると任意の処理の実行を許可することになるため、デモ版の `DefaultUAIP.ini` には付与していません。使うには、`[UAIP.SafetyPolicy]` に次の行を追加します。
+エディタの UI を操作するコマンド（`ClickWidget`・`SelectMenuItem`・`InputText`・`SetCheckboxState`・`SetComboSelection`・`DragGraphNode`・`ConnectGraphPins`・`AcceptDialog`・`CancelDialog`・`InvokeContextMenuAction`・`FillForm`）は、`EditorUIAutomationControl` に加えて `EditorUIAutomationExecute` が必要です。付与すると任意の処理の実行を許可することになるため、デモ版の `DefaultUAIP.ini` には付与していません。使うには、`[UAIP.SafetyPolicy]` に次の行を追加します。
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
@@ -264,7 +264,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 | `UAIP.Editor.UIAutomation.GetActiveDialog` | 今開いているモーダルダイアログ（タイトル・本文・ボタン）を読む | 読み取り専用 |
 | `UAIP.Editor.UIAutomation.InvokeContextMenuAction` | コンテキストメニューアクションを呼び出す | |
 | `UAIP.Editor.UIAutomation.HoverWidget` | ウィジェットをホバーする | |
-| `UAIP.Editor.UIAutomation.PressKey` | キー入力を送る | `EditorKeyboardInput` |
+| `UAIP.Editor.UIAutomation.PressKey` | キー入力を送る | `EditorKeyboardInputInject` |
 | `UAIP.Editor.UIAutomation.WaitForWidget` | ウィジェットの出現を待機する | |
 | `UAIP.Editor.UIAutomation.FillForm` | フォームを自動入力する | |
 | `UAIP.Editor.UIAutomation.DismissMenus` | 開いているメニューやポップアップを閉じる | |
@@ -405,8 +405,8 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 1. **意味的な編集コマンドは提供しません。** アセット・アクター・プロパティ・設定を意味の単位で書き換えるコマンド（アセットの作成・リネーム・削除、アクターの配置、`Set*Property` など）はデモ版にありません。[除外コマンド](#除外コマンド) を参照してください。
 2. **保存・終了・再起動は、観測の前提として残しています。** `SaveAllPackages`・`ShutdownEditor`・`RestartEditor` は、UI 操作の結果をエディタの再起動で確かめる流れを成り立たせるためのものです。`SaveAll` を指定しなければ（`DisableSave` が既定の `false` なら）、`ShutdownEditor` と `RestartEditor` は終了・再起動の前に、変更のあるパッケージをすべて保存します。
-3. **UI 自動化はアセットを変更・保存し得ます。** `ConnectGraphPins` と `DragGraphNode` は、開いているエディタのアセットを実際に変更します。`ClickWidget` は実際のクリックを送るため、保存ボタンも押せます。要求するのは DefaultAllow の `EditorUIAutomation` と `EditorUIAutomationExecute`（デモ版は付与していないため、自分で追加します）で、`DisableSave` は見ません。止まるのは `ReadOnly=True` のときだけです。「編集コマンドが無い」を「デモ版ではプロジェクトに書き込めない」と読まないでください。
-4. **`SaveAsset` は除外し、`SaveAllPackages` は残します。** `SaveAsset` は、アセットを 1 件開き・直し・保存する編集の流れの一部で、作成・リネーム・削除のコマンドと同じ系統です。`SaveAllPackages` は `ShutdownEditor` / `RestartEditor` と同じ `EditorLifecycle` に属し、終了・再起動がすでに行っている「全て保存」を単独で呼べるようにしただけなので、書き込みの手段は増えません。
+3. **UI 自動化はアセットを変更・保存し得ます。** `ConnectGraphPins` と `DragGraphNode` は、開いているエディタのアセットを実際に変更します。`ClickWidget` は実際のクリックを送るため、保存ボタンも押せます。要求するのは DefaultAllow の `EditorUIAutomationControl` と `EditorUIAutomationExecute`（デモ版は付与していないため、自分で追加します）で、`DisableSave` は見ません。止まるのは `ReadOnly=True` のときだけです。「編集コマンドが無い」を「デモ版ではプロジェクトに書き込めない」と読まないでください。
+4. **`SaveAsset` は除外し、`SaveAllPackages` は残します。** `SaveAsset` は、アセットを 1 件開き・直し・保存する編集の流れの一部で、作成・リネーム・削除のコマンドと同じ系統です。`SaveAllPackages` は `ShutdownEditor` / `RestartEditor` と同じ `EditorLifecycleControl` に属し、終了・再起動がすでに行っている「全て保存」を単独で呼べるようにしただけなので、書き込みの手段は増えません。
 
 `OpenPasswordTestWindow` は、別の理由でデモ版にも製品版にも含まれます。パスワード欄を持つ小さなウィンドウを開くだけのコマンドで、`InputText` やパスワード欄のポリシーがパスワード欄をどう扱うかを確かめるためのターゲットです。アセット・設定・保存済みの状態は何も変更しません。すでに公開されているコマンドであり、公開済みのコマンドを外すと破壊的変更になるためです。
 
@@ -432,7 +432,7 @@ UAIP のデモ版は GitHub Releases で無償配布している、機能を絞�
 
 ### デモ版が「使えない」と示す Capability
 
-デモ版は、含まれないコマンドの Capability も登録するため、Capability の一覧は製品版と同じ形に見えます。デモ版のどのコマンドも要求しない Capability には、**このエディションでは使えない**の印が付きます。`UAIP.Core.QueryCapabilities`（`IncludeUnavailable: true`）は、それを `UnavailableReason: "NotInThisEdition"` と `IsGranted: false` で列挙し、`+AllowedCapabilities` に書いても付与されず、書くと起動時にエディタが警告を出します。これは何かを解禁する手段ではありません。そのコマンドを持つのは製品版だけです。デモ版の利用者が使えない Capability のすべてに印が付くわけではなく、デモ版がそもそも登録しないもの（たとえば `CommonUIProjectCodeExecution`）は、一覧に現れません。詳しくは [Safety & Capabilities](safety.md#デモ版が提供しない-capability) を参照してください。
+デモ版は、含まれないコマンドの Capability も登録するため、Capability の一覧は製品版と同じ形に見えます。デモ版のどのコマンドも要求しない Capability には、**このエディションでは使えない**の印が付きます。`UAIP.Core.QueryCapabilities`（`IncludeUnavailable: true`）は、それを `UnavailableReason: "NotInThisEdition"` と `IsGranted: false` で列挙し、`+AllowedCapabilities` に書いても付与されず、書くと起動時にエディタが警告を出します。これは何かを解禁する手段ではありません。そのコマンドを持つのは製品版だけです。デモ版の利用者が使えない Capability のすべてに印が付くわけではなく、デモ版がそもそも登録しないもの（たとえば `RuntimeCommonUIProjectCodeExecute`）は、一覧に現れません。詳しくは [Safety & Capabilities](safety.md#デモ版が提供しない-capability) を参照してください。
 
 `EditorWindowStateControl` は、`SetEditorWindowState` がデモ版に含まれるので、印が付きません。デモ版の `DefaultUAIP.ini` は付与しないため、AI にエディタのメインウィンドウを最小化・復元させるには、`+AllowedCapabilities=EditorWindowStateControl` を追加してください。
 

@@ -51,7 +51,7 @@ Demo OK = works on the demo binary. Others require Pro.
 
 **Why every step carries `AbortOnFailure: false`**: the flag is evaluated on the step that **failed**, not on the steps after it. If `Load` … `Shot` kept the default `true`, the first failure would finalize the scenario and `Stop` would never be dispatched — PIE left running. Marking the earlier steps `false` is what makes `Stop` reachable; the price is that the scenario no longer stops at the first failure, so read `StepResults` to find it. See [Scenario Execution → Failure handling and cleanup](scenario.md#failure-handling-and-cleanup).
 
-**Capabilities**: `PIEControl`, `RuntimeCapture` — both DefaultAllow.
+**Capabilities**: `RuntimePIEControl`, `RuntimeCapture` — both DefaultAllow.
 
 ---
 
@@ -76,7 +76,7 @@ Then ask the AI: "Review this Blueprint — look for unconnected execution pins,
 
 **Demo note**: capture commands embed a `UAIP Demo` watermark in the output PNG. The AI can still see the layout and evaluate it.
 
-**Capabilities**: `EditorObservation`, `EditorInspect` — DefaultAllow.
+**Capabilities**: `EditorWidgetInspect`, `EditorInspect` — DefaultAllow.
 
 ---
 
@@ -199,7 +199,7 @@ If the ref has expired, call `SnapshotUI` again to get a fresh one.
 
 For interactive flows, chain `ClickWidget`, `InputText`, `SetComboSelection`, and `AcceptDialog`.
 
-**Capabilities**: `EditorUIAutomation` — DefaultAllow — is the base. `SelectMenuItem`, `ClickWidget`, `InputText`, `SetComboSelection` and `AcceptDialog` (the commands that act on the UI) also need `EditorUIAutomationExecute`, which is DefaultDenied: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` (it allows arbitrary code to run). `SnapshotUI`, `WaitForWidget` and the screenshot need only the base. Some sub-features need explicit opt-in: `EditorKeyboardInput` for `PressKey`, `AllowContextMenuMutation` for `InvokeContextMenuAction`. See [Safety & Capabilities](safety.md).
+**Capabilities**: `EditorUIAutomationControl` — DefaultAllow — is the base. `SelectMenuItem`, `ClickWidget`, `InputText`, `SetComboSelection` and `AcceptDialog` (the commands that act on the UI) also need `EditorUIAutomationExecute`, which is DefaultDenied: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]` (it allows arbitrary code to run). `SnapshotUI`, `WaitForWidget` and the screenshot need only the base. Some sub-features need explicit opt-in: `EditorKeyboardInputInject` for `PressKey`, `AllowContextMenuMutation` for `InvokeContextMenuAction`. See [Safety & Capabilities](safety.md).
 
 ---
 
@@ -237,7 +237,7 @@ Compare the two CheckpointCapture artifacts — different position / lighting / 
 
 Every step before `Stop` is marked `AbortOnFailure: false` for the same reason as recipe 1: without it, the first failure ends the scenario and `Stop` never runs. The assertion result is still visible in `StepResults[].Success` for the `Check` step.
 
-**Capabilities**: `PIEControl`, `RuntimeCapture`, `RuntimeInspect` — DefaultAllow.
+**Capabilities**: `RuntimePIEControl`, `RuntimeCapture`, `RuntimeInspect` — DefaultAllow.
 
 ---
 

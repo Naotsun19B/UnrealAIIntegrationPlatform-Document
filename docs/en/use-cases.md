@@ -21,7 +21,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.Property.*` for setting fields on assets and actors
 - `UAIP.Editor.Blueprint.CompileBlueprint` (see [Commands → Compile](commands.md#compile-2)) with structured error retrieval to close the edit-verify loop
 
-**Capabilities**: `BlueprintEdit`, `BlueprintGraphEdit`, `BlueprintVariableEdit`, `WidgetTreeEdit`, `EditorActorEdit`, `PropertyEdit` — all DefaultDenied. Enable only what your workflow actually needs (see [Security → Full editing profile](security.md#recommended-hardening-profiles)).
+**Capabilities**: `BlueprintEdit`, `BlueprintGraphEdit`, `BlueprintVariableEdit`, `WidgetTreeEdit`, `ActorEdit`, `PropertyEdit` — all DefaultDenied. Enable only what your workflow actually needs (see [Security → Full editing profile](security.md#recommended-hardening-profiles)).
 
 **Pro only** — editing modules are not in the demo binary.
 
@@ -42,7 +42,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Runtime.Assertion.AssertActorProperty` / `AssertWorldState` for declarative postconditions
 - Scenarios so the whole thing is one auditable record
 
-**Capabilities**: `PIEControl`, `RuntimeCapture`, `RuntimeInspect` (all DefaultAllow), `RuntimeActorManipulation` and `RuntimeInputInjection` if you need to drive characters.
+**Capabilities**: `RuntimePIEControl`, `RuntimeCapture`, `RuntimeInspect` (all DefaultAllow), `RuntimeActorEdit` and `RuntimeInputInject` if you need to drive characters.
 
 **Cookbook**: [PIE smoke test](cookbook.md#1-pie-smoke-test), [PIE playtest with captures](cookbook.md#6-pie-playtest-with-captures).
 
@@ -61,7 +61,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.Blueprint.ListBlueprintPins` so the AI can reason structurally instead of pixel-by-pixel
 - `UAIP.Editor.Observation.DumpEditorState` so the AI knows what else is open
 
-**Capabilities**: `EditorInspect`, `EditorObservation`, `EditorWorkspaceControl` — all DefaultAllow. **No write capabilities needed** — the demo binary is enough.
+**Capabilities**: `EditorInspect`, `EditorWidgetInspect`, `EditorWorkspaceControl` — all DefaultAllow. **No write capabilities needed** — the demo binary is enough.
 
 **Cookbook**: [AI code / Blueprint review](cookbook.md#2-ai-code--blueprint-review).
 
@@ -79,7 +79,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.GameplayTags.FindGameplayTagReferencers` to walk tag usage
 - A semantic command surface that survives editor UI changes
 
-**Capabilities**: `EditorInspect` (DefaultAllow). Add `AssetDelete` / `AssetFolderRefactor` if you want the AI to also fix violations, not just report them.
+**Capabilities**: `EditorInspect` (DefaultAllow). Add `AssetDelete` / `AssetFolderEdit` if you want the AI to also fix violations, not just report them.
 
 **Cookbook**: [Asset audit & naming check](cookbook.md#3-asset-audit--naming-check).
 
@@ -99,7 +99,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `AcceptDialog` / `CancelDialog` for modal handling
 - `CaptureActiveWindowImage` for visual regression evidence
 
-**Capabilities**: `EditorUIAutomation` (DefaultAllow). `EditorUIAutomationExecute` (DefaultDenied) for the commands that act on the UI: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]`, knowing that it allows arbitrary code to run. `EditorKeyboardInput` for `PressKey`. `AllowContextMenuMutation` for `InvokeContextMenuAction`.
+**Capabilities**: `EditorUIAutomationControl` (DefaultAllow). `EditorUIAutomationExecute` (DefaultDenied) for the commands that act on the UI: add `+AllowedCapabilities=EditorUIAutomationExecute` under `[UAIP.SafetyPolicy]`, knowing that it allows arbitrary code to run. `EditorKeyboardInputInject` for `PressKey`. `AllowContextMenuMutation` for `InvokeContextMenuAction`.
 
 **Cookbook**: [UI automation test](cookbook.md#5-ui-automation-test).
 
@@ -138,7 +138,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.Physics.*` for physics asset tuning
 - Runtime checks via `UAIP.Runtime.PIE.*` and Anim observation (planned, see [Roadmap → AnimInstance Runtime State](roadmap.md#animinstance-runtime-state))
 
-**Capabilities**: `AnimBlueprintGraphEdit`, `AnimStateMachineEdit`, `ControlRigGraphEdit`, `ControlRigHierarchyEdit`, `SequencerStructureEdit`, `SequencerKeyframeEdit`, `SkeletonAssetEdit`, `PhysicsAssetEdit`, `PhysicsBodyEdit` — all DefaultDenied.
+**Capabilities**: `AnimBlueprintGraphEdit`, `AnimStateMachineEdit`, `ControlRigGraphEdit`, `ControlRigHierarchyEdit`, `SequencerStructureEdit`, `SequencerKeyframeEdit`, `SkeletonAssetEdit`, `PhysicsAssetEdit`, `PhysicsAssetBodyEdit` — all DefaultDenied.
 
 **Pro only**.
 
@@ -156,7 +156,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - Planned: AI Perception, BT / StateTree runtime state, AnimInstance state, Network / Replication state ([Roadmap → Runtime Inspection](roadmap.md#runtime--inspection--debugging))
 - Scenarios to reproduce the bad state and capture evidence in one shot
 
-**Capabilities**: `PIEControl`, `RuntimeInspect`, `RuntimeGASInspect` (all DefaultAllow). Editing requires `RuntimeActorManipulation`.
+**Capabilities**: `RuntimePIEControl`, `RuntimeInspect`, `RuntimeGASInspect` (all DefaultAllow). Editing requires `RuntimeActorEdit`.
 
 ---
 
@@ -172,7 +172,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - Planned: `ValidateAsset` / `ValidateFolder` ([Roadmap → Asset Validation](roadmap.md#asset-validation))
 - Planned: Build & Package pipeline ([Roadmap → Build & Package Pipeline](roadmap.md#build--package-pipeline))
 
-**Capabilities**: `EditorInspect`, `EditorExecution` (DefaultAllow).
+**Capabilities**: `EditorInspect`, `EditorExecute` (DefaultAllow).
 
 **Cookbook**: [Run automation tests from CI (Pro)](cookbook.md#7-run-automation-tests-from-ci-pro).
 
@@ -192,7 +192,7 @@ Who uses UAIP, for what, and why. Each scenario links to the relevant Cookbook r
 - `UAIP.Editor.Property.GetProjectSetting` / `SetProjectSetting` for `UDeveloperSettings`-backed configs
 - `UAIP.Runtime.GAS.*` for verifying the effect on attribute / ability state in PIE
 
-**Capabilities**: `DataTableRowEdit`, `DataTableImport`, `BlueprintEdit`, `ProjectConfigEdit` — DefaultDenied.
+**Capabilities**: `DataTableRowEdit`, `DataTableImport`, `BlueprintEdit`, `ConfigProjectFileEdit` — DefaultDenied.
 
 **Pro only**.
 

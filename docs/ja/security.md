@@ -164,7 +164,7 @@ flowchart TB
 
 ### Layer 1 — Capability セット
 
-各コマンドは必要な Capability を宣言しています（`BlueprintEdit`・`PIEControl` など）。何を呼べるかは、セッションが持つ Capability セットで決まります。DefaultAllow の Capability は自動で付与されますが、DefaultDenied の Capability を使うには `Config/DefaultUAIP.ini` に `+AllowedCapabilities=<名前>` を明示的に追加する必要があります。
+各コマンドは必要な Capability を宣言しています（`BlueprintEdit`・`RuntimePIEControl` など）。何を呼べるかは、セッションが持つ Capability セットで決まります。DefaultAllow の Capability は自動で付与されますが、DefaultDenied の Capability を使うには `Config/DefaultUAIP.ini` に `+AllowedCapabilities=<名前>` を明示的に追加する必要があります。
 
 ### Layer 2 — SafetyPolicy 真偽フラグ
 
@@ -241,10 +241,10 @@ ReadOnly=False
 DisableSave=True
 AllowLogDump=True
 
-+AllowedCapabilities=PIEControl
-+AllowedCapabilities=RuntimeActorManipulation
-+AllowedCapabilities=RuntimeExecCommand
-+AllowedCapabilities=RuntimeInputInjection
++AllowedCapabilities=RuntimePIEControl
++AllowedCapabilities=RuntimeActorEdit
++AllowedCapabilities=RuntimeConsoleCommandExecute
++AllowedCapabilities=RuntimeInputInject
 ```
 
 PIE 制御・Runtime 入力・アサートは使えますが、エディタの編集とディスク書き込みは禁止される構成です。
@@ -266,7 +266,7 @@ AllowCapabilityReload=True
 +AllowedCapabilities=BlueprintVariableEdit
 +AllowedCapabilities=PropertyEdit
 +AllowedCapabilities=AssetDelete
-+AllowedCapabilities=EditorActorEdit
++AllowedCapabilities=ActorEdit
 ; エディタの UI を操作するコマンド（ClickWidget・InputText・FillForm など）に必要。任意の処理の実行を許す
 +AllowedCapabilities=EditorUIAutomationExecute
 ; …ワークフローに応じて追加

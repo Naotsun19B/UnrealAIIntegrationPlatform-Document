@@ -26,9 +26,9 @@ The UAIP demo binary is a free, feature-limited build distributed via GitHub Rel
 | Runtime observation (viewport capture, world dump, HUD and widget state) | ✅ | ✅ |
 | Runtime AI perception, Chaos destruction and navigation observation (read-only subset) | ✅ | ✅ |
 | Runtime animation observation (anim instance state, state machines, blend weights, montages, curves; read-only subset) | ✅ | ✅ |
-| Runtime network observation (net drivers, connections, actor replication setup; read-only subset — `ListNetConnections` writes raw addresses only with `RuntimeNetConnectionAddressRead`, which you allow yourself) | ✅ | ✅ |
+| Runtime network observation (net drivers, connections, actor replication setup; read-only subset — `ListNetConnections` writes raw addresses only with `RuntimeNetworkConnectionAddressRead`, which you allow yourself) | ✅ | ✅ |
 | Runtime replicated property values and comparison, packet emulation (`DumpReplicatedPropertyValues`, `CompareReplicatedProperties`, `SetNetworkEmulation`, `ResetNetworkEmulation`) | — | ✅ |
-| Runtime subsystem observation (`ListSubsystems`; `DumpSubsystemState` also needs `SubsystemStateDump`, which you allow yourself) | ✅ | ✅ |
+| Runtime subsystem observation (`ListSubsystems`; `DumpSubsystemState` also needs `RuntimeSubsystemStateRead`, which you allow yourself) | ✅ | ✅ |
 | Runtime input state observation (`DumpInputState`, `GetEnhancedInputActionValue`) | ✅ | ✅ |
 | Runtime input injection (`InjectInputKey`, `InjectEnhancedInputAction`, `ClickGameViewportWidget`, …) | — | ✅ |
 | Scenario execution (`uaip_run_scenario`) | ✅ | ✅ |
@@ -95,7 +95,7 @@ Every command below is registered in the demo build. Where a namespace is marked
 | `UAIP.Editor.Observation.CaptureActiveWindowImage` | Screenshot of the active editor window | Watermarked |
 | `UAIP.Editor.Observation.CaptureEditorTabImage` | Screenshot of a specific editor tab | Watermarked |
 | `UAIP.Editor.Observation.CaptureGraphViewportImage` | Screenshot of a graph editor (Blueprint, Material, …) | Watermarked |
-| `UAIP.Editor.Observation.CaptureViewportImageAnnotated` | Viewport screenshot with world-coordinate labels drawn on it | Watermarked; `ViewportAnnotationCapture` |
+| `UAIP.Editor.Observation.CaptureViewportImageAnnotated` | Viewport screenshot with world-coordinate labels drawn on it | Watermarked; `EditorViewportAnnotationCapture` |
 | `UAIP.Editor.Observation.DumpEditorState` | JSON dump of open assets, active tab, window dimensions | |
 | `UAIP.Editor.Observation.DumpSelectionState` | JSON dump of the current selection | |
 | `UAIP.Editor.Observation.DumpOpenTabs` | JSON list of open tabs | |
@@ -114,9 +114,9 @@ Every command below is registered in the demo build. Where a namespace is marked
 |---|---|---|
 | `UAIP.Editor.Workspace.FocusEditorTab` | Bring the editor tab of an asset to the front (by `AssetPath`) | |
 | `UAIP.Editor.Workspace.CloseEditorTab` | Close the editor tab of an asset (by `AssetPath`) | |
-| `UAIP.Editor.Workspace.ListSpawnableTabs` | List the editor tabs that can be opened, with their Slate layout IDs | `EditorTabSpawn` |
-| `UAIP.Editor.Workspace.OpenTabById` | Open an editor tab by its Slate layout ID | `EditorTabSpawn` |
-| `UAIP.Editor.Workspace.CloseTabById` | Close an editor tab by its Slate layout ID | `EditorTabSpawn` |
+| `UAIP.Editor.Workspace.ListSpawnableTabs` | List the editor tabs that can be opened, with their Slate layout IDs | `EditorArbitraryTabControl` |
+| `UAIP.Editor.Workspace.OpenTabById` | Open an editor tab by its Slate layout ID | `EditorArbitraryTabControl` |
+| `UAIP.Editor.Workspace.CloseTabById` | Close an editor tab by its Slate layout ID | `EditorArbitraryTabControl` |
 | `UAIP.Editor.Workspace.NormalizeEditorLayout` | Focus the main graph tab and hide transient panels | |
 | `UAIP.Editor.Workspace.SetEditorWindowState` | Minimize the editor main window, or restore it from the minimized state | `EditorWindowStateControl`; while the user works in another application, restoring leaves the editor behind it and does not take the keyboard focus |
 | `UAIP.Editor.Workspace.SetGraphZoom` | Set the graph viewport zoom level | |
@@ -124,8 +124,8 @@ Every command below is registered in the demo build. Where a namespace is marked
 | `UAIP.Editor.Workspace.FrameGraphSelection` | Fit the selected nodes in the graph viewport | |
 | `UAIP.Editor.Workspace.SetGraphSelection` | Select graph nodes by ID | |
 | `UAIP.Editor.Workspace.GetUndoHistory` | Read the undo/redo history without changing it | |
-| `UAIP.Editor.Workspace.Undo` | Undo the last editor operation | `EditorUndoRedo` |
-| `UAIP.Editor.Workspace.Redo` | Redo the last undone operation | `EditorUndoRedo` |
+| `UAIP.Editor.Workspace.Undo` | Undo the last editor operation | `EditorUndoHistoryControl` |
+| `UAIP.Editor.Workspace.Redo` | Redo the last undone operation | `EditorUndoHistoryControl` |
 | `UAIP.Editor.Workspace.SaveAllPackages` | Save all modified packages | |
 | `UAIP.Editor.Workspace.ShutdownEditor` | Shut down the editor | |
 | `UAIP.Editor.Workspace.RestartEditor` | Restart the editor | |
@@ -160,7 +160,7 @@ Every command below is registered in the demo build. Where a namespace is marked
 | `UAIP.Runtime.Observation.DumpGameViewportWidgetTexts` | JSON dump of the text of every text widget of the game viewport | `RuntimeWidgetTextRead` (the plain value of a password field also needs `RuntimeWidgetPasswordTextRead`) |
 | `UAIP.Runtime.Observation.DumpHUDState` | JSON dump of the HUD state of each local player | |
 | `UAIP.Runtime.Observation.ListSubsystems` | The subsystems alive in the engine, the game instance, the play world and the local players, one row per instance | |
-| `UAIP.Runtime.Observation.DumpSubsystemState` | JSON dump of the property values of one subsystem instance | `SubsystemStateDump` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too — you allow it yourself with `+AllowedCapabilities=SubsystemStateDump`) |
+| `UAIP.Runtime.Observation.DumpSubsystemState` | JSON dump of the property values of one subsystem instance | `RuntimeSubsystemStateRead` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too — you allow it yourself with `+AllowedCapabilities=RuntimeSubsystemStateRead`) |
 
 ### `UAIP.Runtime.Input.*` (read-only subset)
 
@@ -180,11 +180,11 @@ The commands that inject input exist only in Pro (see [Excluded commands](#exclu
 | `UAIP.Runtime.AI.GetActorPerceivers` | Which AIs sense a given actor | |
 | `UAIP.Runtime.AI.DumpAIPerceptionSystemState` | The state of the perception system of the world as a whole | |
 | `UAIP.Runtime.AI.ExplainSightPerception` | Why sight does or does not see a target, as 14 ordered steps | |
-| `UAIP.Runtime.AI.DumpAIPerceptionSenseConfigs` | The value of every property of every sense configuration on one AI's perception component | `AIPerceptionConfigDump` (needed in addition to `RuntimeInspect`) |
+| `UAIP.Runtime.AI.DumpAIPerceptionSenseConfigs` | The value of every property of every sense configuration on one AI's perception component | `RuntimeAIPerceptionConfigRead` (needed in addition to `RuntimeInspect`) |
 | `UAIP.Runtime.AI.DumpBehaviorTreeState` | Everything the default observation may say about one actor's behavior tree | |
 | `UAIP.Runtime.AI.GetActiveBehaviorTreeNode` | The active node of one actor's behavior tree and the path from it to the root | |
 | `UAIP.Runtime.AI.ListBehaviorTreeAgents` | The actors of the play world that are running a behavior tree | |
-| `UAIP.Runtime.AI.GetBlackboardValues` | The value of every key of one actor's Blackboard | `BlackboardValueRead` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too) |
+| `UAIP.Runtime.AI.GetBlackboardValues` | The value of every key of one actor's Blackboard | `RuntimeBlackboardValueRead` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too) |
 | `UAIP.Runtime.AI.StartBehaviorTreeCapture` | Start recording how one actor's behavior tree changes over time | |
 | `UAIP.Runtime.AI.StopBehaviorTreeCapture` | Stop a behavior tree capture and return its final state | |
 | `UAIP.Runtime.AI.GetBehaviorTreeEventLog` | Read the entries of a behavior tree capture, oldest first | |
@@ -206,7 +206,7 @@ The commands that inject input exist only in Pro (see [Excluded commands](#exclu
 | Command | Description | Note |
 |---|---|---|
 | `UAIP.Runtime.Navigation.DumpNavigationSystemState` | The setup and state of the navigation system | |
-| `UAIP.Runtime.Navigation.FindPath` | A path between two points and whether the end point can be reached | `RuntimeNavigationExtendedSearch`, only when `MaxSearchNodes` is above 8192 |
+| `UAIP.Runtime.Navigation.FindPath` | A path between two points and whether the end point can be reached | `RuntimeNavigationExtendedSearchExecute`, only when `MaxSearchNodes` is above 8192 |
 | `UAIP.Runtime.Navigation.IsLocationReachable` | The same question as `FindPath`, answered without the path | Same as above |
 | `UAIP.Runtime.Navigation.DumpNavMeshTiles` | The tiles of one navigation mesh | |
 | `UAIP.Runtime.Navigation.QueryNavModifiers` | The navigation modifiers that touch a box, and how the polygons there are divided among areas | |
@@ -222,14 +222,14 @@ The commands that inject input exist only in Pro (see [Excluded commands](#exclu
 | `UAIP.Runtime.Animation.GetAnimBlendWeights` | The final blend weight of the playing assets, blend spaces and layered blends | |
 | `UAIP.Runtime.Animation.GetActiveMontages` | The montages that are active, a montage that is blending out included | |
 | `UAIP.Runtime.Animation.GetAnimCurveValues` | The animation curves with their values and kinds | |
-| `UAIP.Runtime.Animation.DumpAnimInstanceVariables` | The values of the variables that the project's own anim instance classes declare | `AnimInstanceVariableDump` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too) |
+| `UAIP.Runtime.Animation.DumpAnimInstanceVariables` | The values of the variables that the project's own anim instance classes declare | `RuntimeAnimInstanceVariableRead` (needed in addition to `RuntimeInspect`; DefaultDenied in the demo too) |
 
 ### `UAIP.Runtime.Network.*` (read-only subset)
 
 | Command | Description | Note |
 |---|---|---|
 | `UAIP.Runtime.Network.GetNetDriverState` | The net drivers of a world with their settings and traffic totals | |
-| `UAIP.Runtime.Network.ListNetConnections` | The connections of one net driver with their round trip time, loss and traffic | `RuntimeNetConnectionAddressRead`, only when `IncludeRemoteAddress` is `true` (DefaultDenied in the demo too) |
+| `UAIP.Runtime.Network.ListNetConnections` | The connections of one net driver with their round trip time, loss and traffic | `RuntimeNetworkConnectionAddressRead`, only when `IncludeRemoteAddress` is `true` (DefaultDenied in the demo too) |
 | `UAIP.Runtime.Network.DumpActorReplication` | How one actor is set up to replicate and what the server knows about sending it | |
 
 ### `UAIP.Runtime.Assertion.*`
@@ -243,7 +243,7 @@ The commands that inject input exist only in Pro (see [Excluded commands](#exclu
 
 ### `UAIP.Editor.UIAutomation.*`
 
-The commands that act on the editor UI (`ClickWidget`, `SelectMenuItem`, `InputText`, `SetCheckboxState`, `SetComboSelection`, `DragGraphNode`, `ConnectGraphPins`, `AcceptDialog`, `CancelDialog`, `InvokeContextMenuAction` and `FillForm`) need `EditorUIAutomationExecute` as well as `EditorUIAutomation`. The demo's `DefaultUAIP.ini` does not grant it, because granting it allows arbitrary code to run. To use them, add this line under `[UAIP.SafetyPolicy]`:
+The commands that act on the editor UI (`ClickWidget`, `SelectMenuItem`, `InputText`, `SetCheckboxState`, `SetComboSelection`, `DragGraphNode`, `ConnectGraphPins`, `AcceptDialog`, `CancelDialog`, `InvokeContextMenuAction` and `FillForm`) need `EditorUIAutomationExecute` as well as `EditorUIAutomationControl`. The demo's `DefaultUAIP.ini` does not grant it, because granting it allows arbitrary code to run. To use them, add this line under `[UAIP.SafetyPolicy]`:
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
@@ -264,7 +264,7 @@ The commands that act on the editor UI (`ClickWidget`, `SelectMenuItem`, `InputT
 | `UAIP.Editor.UIAutomation.GetActiveDialog` | Read the modal dialog that is open now (title, body, buttons) | Read-only |
 | `UAIP.Editor.UIAutomation.InvokeContextMenuAction` | Invoke a context menu action | |
 | `UAIP.Editor.UIAutomation.HoverWidget` | Hover over a widget | |
-| `UAIP.Editor.UIAutomation.PressKey` | Send a key input | `EditorKeyboardInput` |
+| `UAIP.Editor.UIAutomation.PressKey` | Send a key input | `EditorKeyboardInputInject` |
 | `UAIP.Editor.UIAutomation.WaitForWidget` | Wait for a widget to appear | |
 | `UAIP.Editor.UIAutomation.FillForm` | Auto-fill a form | |
 | `UAIP.Editor.UIAutomation.DismissMenus` | Close the open menus and popups | |
@@ -405,8 +405,8 @@ The demo restricts which **commands** exist. It does not stop the editor from do
 
 1. **No semantic editing commands.** The demo has no command that rewrites an asset, an actor, a property or a setting as a unit of meaning (creating, renaming or deleting assets, placing actors, `Set*Property`, and so on). See [Excluded commands](#excluded-commands).
 2. **Saving, shutting down and restarting stay, because observation depends on them.** `SaveAllPackages`, `ShutdownEditor` and `RestartEditor` let a session check the result of a UI operation by restarting the editor. Unless `SaveAll` is given (and `DisableSave` is left at its default of `false`), `ShutdownEditor` and `RestartEditor` save every package that has unsaved changes before they close.
-3. **UI automation can change and save assets.** `ConnectGraphPins` and `DragGraphNode` do change the asset in the open editor, and `ClickWidget` sends a real click, which can press a Save button. They need `EditorUIAutomationExecute` as well as the DefaultAllow `EditorUIAutomation` (the demo does not grant the first, so you add it yourself) and do not look at `DisableSave`; only `ReadOnly=True` stops them. Do not read "the demo has no editing commands" as "the demo cannot write to your project".
-4. **`SaveAsset` is left out, but `SaveAllPackages` stays.** `SaveAsset` belongs to the editing flow that opens, changes and saves one asset, the same family as the create, rename and delete commands. `SaveAllPackages` belongs to the same `EditorLifecycle` capability as `ShutdownEditor` and `RestartEditor`, and only makes callable on its own the "save everything" that closing and restarting already do, so it adds no new way to write.
+3. **UI automation can change and save assets.** `ConnectGraphPins` and `DragGraphNode` do change the asset in the open editor, and `ClickWidget` sends a real click, which can press a Save button. They need `EditorUIAutomationExecute` as well as the DefaultAllow `EditorUIAutomationControl` (the demo does not grant the first, so you add it yourself) and do not look at `DisableSave`; only `ReadOnly=True` stops them. Do not read "the demo has no editing commands" as "the demo cannot write to your project".
+4. **`SaveAsset` is left out, but `SaveAllPackages` stays.** `SaveAsset` belongs to the editing flow that opens, changes and saves one asset, the same family as the create, rename and delete commands. `SaveAllPackages` belongs to the same `EditorLifecycleControl` capability as `ShutdownEditor` and `RestartEditor`, and only makes callable on its own the "save everything" that closing and restarting already do, so it adds no new way to write.
 
 `OpenPasswordTestWindow` is in the demo, and in Pro, for a different reason: it only opens a small window with a password field, as a target for checking how `InputText` and the password-field policy treat a password field. It changes no asset, setting or saved state. It was already a published command, and removing a published command would have been a breaking change.
 
@@ -432,7 +432,7 @@ When a Toolset bridge command is called in the demo, the error names the integra
 
 ### Capabilities the demo marks as unavailable
 
-The demo registers the capabilities of the commands it leaves out, so the capability list looks the same as in Pro. A capability that no command of the demo requires is marked **not in this edition**: `UAIP.Core.QueryCapabilities` (with `IncludeUnavailable: true`) lists it with `UnavailableReason: "NotInThisEdition"` and `IsGranted: false`, naming it in `+AllowedCapabilities` does not grant it, and the editor logs a warning at startup if you did. It is not a way to unlock anything: only the Pro edition has the commands. Not every capability a demo user cannot use is marked — one the demo does not register at all (`CommonUIProjectCodeExecution`, for example) is simply absent from the list. See [Safety & Capabilities](safety.md#capabilities-the-demo-build-does-not-ship).
+The demo registers the capabilities of the commands it leaves out, so the capability list looks the same as in Pro. A capability that no command of the demo requires is marked **not in this edition**: `UAIP.Core.QueryCapabilities` (with `IncludeUnavailable: true`) lists it with `UnavailableReason: "NotInThisEdition"` and `IsGranted: false`, naming it in `+AllowedCapabilities` does not grant it, and the editor logs a warning at startup if you did. It is not a way to unlock anything: only the Pro edition has the commands. Not every capability a demo user cannot use is marked — one the demo does not register at all (`RuntimeCommonUIProjectCodeExecute`, for example) is simply absent from the list. See [Safety & Capabilities](safety.md#capabilities-the-demo-build-does-not-ship).
 
 `EditorWindowStateControl` is not marked, because `SetEditorWindowState` is in the demo. The demo's `DefaultUAIP.ini` does not grant it, so add `+AllowedCapabilities=EditorWindowStateControl` to let an AI minimize and restore the editor main window.
 

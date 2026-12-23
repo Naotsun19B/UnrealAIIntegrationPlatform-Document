@@ -164,7 +164,7 @@ flowchart TB
 
 ### Layer 1 — Capability set
 
-Each command declares required capabilities (`BlueprintEdit`, `PIEControl`, …). The session's capability set determines what it can call. DefaultAllow capabilities are granted automatically; DefaultDenied require an explicit `+AllowedCapabilities=<name>` in `Config/DefaultUAIP.ini`.
+Each command declares required capabilities (`BlueprintEdit`, `RuntimePIEControl`, …). The session's capability set determines what it can call. DefaultAllow capabilities are granted automatically; DefaultDenied require an explicit `+AllowedCapabilities=<name>` in `Config/DefaultUAIP.ini`.
 
 ### Layer 2 — SafetyPolicy boolean flags
 
@@ -241,10 +241,10 @@ ReadOnly=False
 DisableSave=True
 AllowLogDump=True
 
-+AllowedCapabilities=PIEControl
-+AllowedCapabilities=RuntimeActorManipulation
-+AllowedCapabilities=RuntimeExecCommand
-+AllowedCapabilities=RuntimeInputInjection
++AllowedCapabilities=RuntimePIEControl
++AllowedCapabilities=RuntimeActorEdit
++AllowedCapabilities=RuntimeConsoleCommandExecute
++AllowedCapabilities=RuntimeInputInject
 ```
 
 PIE control + runtime input + assertions, but no editor-side editing and no disk writes.
@@ -266,7 +266,7 @@ AllowCapabilityReload=True
 +AllowedCapabilities=BlueprintVariableEdit
 +AllowedCapabilities=PropertyEdit
 +AllowedCapabilities=AssetDelete
-+AllowedCapabilities=EditorActorEdit
++AllowedCapabilities=ActorEdit
 ; The commands that act on the editor UI (ClickWidget, InputText, FillForm, ...) need this; it allows arbitrary code to run
 +AllowedCapabilities=EditorUIAutomationExecute
 ; …add others as your workflow needs

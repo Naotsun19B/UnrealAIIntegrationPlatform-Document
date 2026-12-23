@@ -87,19 +87,19 @@ UAIP v1.0 は **Windows（Win64）のみ対応** です。`.uplugin` の `Platfo
 
 詳細は [Safety & Capabilities](safety.md) を参照してください。
 
-### `EditorKeyboardInput` を有効にしたのに `PressKey` が拒否されます
+### `EditorKeyboardInputInject` を有効にしたのに `PressKey` が拒否されます
 
 `PressKey` には SafetyPolicy 側のフラグ `AllowKeyboardInput=True` も必要です（プロセスレベルで deny-by-default）。修飾キー（Ctrl / Alt / Shift / Cmd）まで使う場合は、さらに `AllowKeyboardModifierInput=True` も必要です。Capability は「どのセッションがその要求を出せるか」、SafetyPolicy は「そもそも要求を受け付けるかどうか」を制御していると考えてください。
 
 ### `ClickWidget`（や `InputText`・`FillForm`・`AcceptDialog` など）が `CapabilityNotAvailable` で拒否されます
 
-エディタの UI を操作するコマンドは、`EditorUIAutomation` に加えて `EditorUIAutomationExecute` が必要になり、`EditorUIAutomationExecute` は DefaultDenied です。`Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に次の行を追加し、エディタを再起動してください（または `ReloadCapabilities` を呼び出します）。
+エディタの UI を操作するコマンドは、`EditorUIAutomationControl` に加えて `EditorUIAutomationExecute` が必要になり、`EditorUIAutomationExecute` は DefaultDenied です。`Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に次の行を追加し、エディタを再起動してください（または `ReloadCapabilities` を呼び出します）。
 
 ```ini
 +AllowedCapabilities=EditorUIAutomationExecute
 ```
 
-付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます。先に [Safety & Capabilities](safety.md#エディタ操作) を読んでください。`RunEditorUtilityBlueprint` も、`EditorExecutionUtilityBlueprintExecute` で同じ扱いです。
+付与すると任意の処理の実行を許すことになり、ロールで外していないすべてのセッションに届きます。先に [Safety & Capabilities](safety.md#エディタ操作) を読んでください。`RunEditorUtilityBlueprint` も、`EditorUtilityBlueprintExecute` で同じ扱いです。
 
 ### UAIP の安全の仕組みは、UE 5.9 の公式の MCP サーバーにも効きますか？
 
