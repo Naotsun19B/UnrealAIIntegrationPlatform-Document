@@ -50,6 +50,8 @@ UAIP 2.0.0 Pro の Win64 UE 5.8・5.9 では、ツールごとに 1 つのコマ
 
 **Stable** の契約範囲は完全名の規則（`Toolset.<Toolset>.<Tool>`、衝突時は接頭辞の直後に識別子を追加）、入力と出力のエンベロープ、拒否コードと `Reason` です。上流の名前・引数・戻り値の形は UE のバージョンによって変わります。[Toolset の権限](safety.md#toolset)も参照してください。
 
+Niagara のツール `AddSetParameterEntry` と `AddSetParametersModule` では、オブジェクトやデータインターフェースの値を書くときに `NiagaraReferenceEdit` も必要です。呼び出し時に引数を見て判定するため、`DescribeCommand` の条件付き Capability の欄には出ません。拒否メッセージがこの Capability の名前を示します。
+
 ## UAIP コマンドと Toolset ブリッジコマンド
 
 UAIP では 2 種類のコマンドを公開しています：
@@ -125,12 +127,12 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 | `EngineVersion` | 現在動作しているものとは異なるエンジンバージョンを必要とする（特定のリリースで導入された、または特定のリリースまでしか存在しない API など） | エンジンバージョンを上げる、または下げる |
 | `BuildConfiguration` | このプロセスがビルドされていないビルド構成を必要とする（Developer Tools・Editor ターゲットなど） | 必要な構成でリビルドする |
 | `ExecutionEnvironment` | この実行環境が提供していないインフラを必要とする（レンダーハードウェアインターフェース、対話セッション、オプションの Runtime プラグインが登録するモジュラー機能クライアントなど） | 別の実行環境で動かす |
-| `OptionalPluginDisabled` | 依存先のオプションプラグインへの対応が、このバイナリには一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します（Shipping のゲームには `.uproject` で有効にした統合だけが入り、Development のパッケージにはプラグインが存在する統合がすべて組み込まれます）。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](#uaipcore) を参照 |
+| `OptionalPluginDisabled` | 依存先のオプションプラグインを使えない。汎用コマンド以外では、そのプラグインへの対応が、このバイナリには一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する。汎用コマンド（[公式 Toolset を名前で実行する](#公式-toolset-を名前で実行する)）では、ツールが必要とするプラグインが無効か、導入されていない。`UnavailableDetailMessage` は `Required plugin is disabled: <プラグイン名>.` | 汎用コマンド以外: **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します（Shipping のゲームには `.uproject` で有効にした統合だけが入り、Development のパッケージにはプラグインが存在する統合がすべて組み込まれます）。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（対処付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。[`UAIP.Core.ListIntegrations`](#uaipcore) を参照。汎用コマンド: メッセージが示すプラグインを有効化して（導入されていなければ導入して）、エディタを再起動する |
 | `EngineApiNotExported` | サポート対象のどのエンジンバージョンでもプラグインへエクスポートされないエンジン側 API に依存している | エンジンバージョンの変更やプラグインの切り替えでは解決しない — 別の経路（例: エディタスクリプティング経由で同じ効果に到達する Toolset ブリッジコマンド）を探す |
-| `DelegationTargetMissing` | 委譲先の外部サーフェス（Toolset ブリッジのターゲット）に、サポート対象のどのエンジンバージョンも実際には宣言していない関数を呼び出しており、実装へ到達する手段がそもそも存在しない | これも解決しない — そのサーフェスを持つプラグイン自体はすでに有効になっている場合がある。同じ操作を行うネイティブコマンドがあれば、それを使う |
+| `DelegationTargetMissing` | コマンドの委譲先である Toolset の関数を呼び出せない。Toolset ブリッジコマンドでは、サポート対象のどのエンジンバージョンもその関数を宣言しておらず、実装へ到達する手段がそもそも存在しない。汎用コマンド（[公式 Toolset を名前で実行する](#公式-toolset-を名前で実行する)）では、ツールは定義表にあるが、実行中のエディタに登録されていない。原因は区別しない（例: エンジンの任意コンテンツを入れていない） | ブリッジコマンド: これも解決しない — そのサーフェスを持つプラグイン自体はすでに有効になっている場合がある。同じ操作を行うネイティブコマンドがあれば、それを使う。汎用コマンド: ツールが必要とする任意コンテンツとプラグインが導入・有効化されているかを確かめ、エディタを再起動する |
 | `SafetyPolicyDisabled` | 環境にもビルドにも欠けているものは無い — 既定で無効な SafetyPolicy フラグでゲートされており、そのフラグがこのプロセスでオフになっている | `Config/DefaultUAIP.ini` でそのフラグを設定して再起動する（`ErrorMessage` がフラグ名を名指しする）。`AllowCapabilityReload=True` の環境なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できる |
 
-`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は、いずれも人間が変更できるものを指します。`EngineApiNotExported` と `DelegationTargetMissing` はそうではありません — ini フラグ、Capability 付与、エンジンバージョン、プラグインの切り替えのいずれも解決しません。取れる手段は別の経路を探すことだけです。`SafetyPolicyDisabled` だけは性質が異なり、**唯一 ini の問題である値**です。`Config/DefaultUAIP.ini` への `AllowedCapabilities` / `DeniedCapabilities` と同種の編集で解決する値はこれだけです。
+`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は、いずれも人間が変更できるものを指します。`EngineApiNotExported` と、Toolset ブリッジコマンドの `DelegationTargetMissing` はそうではありません — ini フラグ、Capability 付与、エンジンバージョン、プラグインの切り替えのいずれも解決しません。取れる手段は別の経路を探すことだけです。汎用コマンドの `DelegationTargetMissing` は、ツールが必要とするものを導入・有効化すれば解決する場合があります。`SafetyPolicyDisabled` だけは性質が異なり、**唯一 ini の問題である値**です。`Config/DefaultUAIP.ini` への `AllowedCapabilities` / `DeniedCapabilities` と同種の編集で解決する値はこれだけです。
 
 `Available: false` のコマンドを名前で呼び出すと失敗しますが、**返る ErrorCode は detail によって変わります**。環境・ビルドに関する 6 値（`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` / `EngineApiNotExported` / `DelegationTargetMissing`）は `AbilityUnavailable`（HTTP 501「ここでは実行できない」）で失敗します。`SafetyPolicyDisabled` と `Unspecified` は `PolicyViolation`（HTTP 403）で失敗します — この 2 つだけが「設定を変えれば直る」に当てはまるためです。`ErrorMessage` にはいずれの場合も同じ情報が繰り返されます：`"Command '<name>' is not available (<UnavailableDetail>): <UnavailableDetailMessage>"` — `UnavailableDetail` が `Unspecified` の場合は、従来からの汎用的な文 `"... is not available in the current SafetyPolicy configuration."` になります。
 
@@ -341,8 +343,11 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 |---|---|
 | `RequiredCapabilities` | そのコマンド自身の書き込み経路が実際に照会する Capability 名。付与すれば実際に書けるようになる名前 |
 | `HeldCapabilities` / `MissingCapabilities` | 上記のうち、読み取りを発行したセッションが保有しているもの / していないもの |
-| `IsWritable` / `RefusalReason` | セッションが何を持っているかに関わらず、そのプロパティの型とフラグが書き込みを許すかどうか |
+| `IsWritable` / `RefusalReason` | セッションが何を持っているかに関わらず、書き込みができるかどうか。プロパティの型とフラグに加え、専用コマンドに限定されたプロパティと、[使えない統合](#使えない統合と専用コマンドによる拒否)も含みます |
 | `WriteInputForm` | `TextOrJson` / `JsonOnly` / `None` — 値をどちらの入力欄で渡す必要があるか。`None` は `IsWritable: false` と対で返り、どの形式でも受け付けないこと（どの Capability を付与しても変わらないこと）を意味します |
+| `SuggestedCommands` | 案内できるコマンドがあるときだけ付きます。そのプロパティの専用コマンド、または一部の使えない統合では `UAIP.Core.ListIntegrations` |
+| `MembersWithDedicatedCommands` | 値の中で、専用コマンドでしか書けないメンバー。そのメンバーを含む値の書き込みは、`IsWritable` が `true` のままでも断られます。要素は `OwningType`・`PropertyName`・`SuggestedCommands`（使えるコマンドが無いときは省略）です。該当が無ければ空配列、値の中を調べなかったときは欄がありません（Anim Notify・Behavior Tree・World Conditions・Pose Search の読み取り、Niagara のスタック入力、書けない型の StateTree のルートパラメータ、パスを解決できなかった場合）。現時点で登録されたプロパティは無いため、今は空配列です |
+| `IsDegraded` / `Limitations` | 報告の一部を判定できなかったときだけ付きます。`Limitations` の要素は `Reason` と `Fields`（影響を受けるキー）です。`Reason: OwningTypeDomainUnavailable`（対象の型の統合が使えないため、Capability の一覧にその統合が求める分が入らない）か `Reason: PropertyPathNotResolved`（パスを解決できず、値の中を調べなかった）です |
 
 一部のコマンドは独自の判定で書き込み可否を決めており、この報告を添えません。その場合は書き込みを試してください — 拒否の返答に不足している Capability 名が載ります。無いのは事前の案内だけで、進めなくなるわけではありません。
 
@@ -366,6 +371,27 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 
 > ⚠️ **破壊的変更**: `GetAnimNotifyClassSchema` と `GetPoseSearchChannelClassSchema` は従来、この報告をプロパティエントリの直下に、独自の名前 — `bIsWritable` / `NotWritableReason` / `WriteInputForm` / `RequiredCapabilities` — で返しており、`HeldCapabilities` / `MissingCapabilities` に相当するものは一切ありませんでした。両コマンドとも、上の表と同じ入れ子の `WriteRequirements` オブジェクトを返すようになったため、旧来のフラットな名前を読み続けている呼び出し側には何も見つかりません。`WriteRequirements.IsWritable` / `.RefusalReason` / `.WriteInputForm` / `.RequiredCapabilities` を読んでください。`.HeldCapabilities` / `.MissingCapabilities` は改名ではなく新しい情報です。どのプロパティが書けるか、書くのに何が要るかという判定自体は変わっておらず、変わったのは読む位置だけです。これにより、UAIP 全体で「書き込みに何が必要か」を返す取得系コマンドが、すべて同じ形になりました。
 
+#### 使えない統合と専用コマンドによる拒否
+
+[型を扱う統合が使えない](safety.md#統合が使えない型が関わる書き込み)場合や、プロパティが[専用コマンド](safety.md#専用コマンドで書くプロパティ)に限定されている場合は、書き込みを断り、何も変えません。
+
+| `Reason` | `ErrorCode` | 状況 | 対処 | `Result.SuggestedCommands` |
+|---|---|---|---|---|
+| `IntegrationLoading` | `TooManyRequests` | 統合を読み込んでいる途中 | 少し待ってやり直します。この間に読んだ `IsWritable: false` は一時的なものです | なし |
+| `ExecutionEnvironment` | `AbilityUnavailable` | 必要なプラグインが無効か入っていない、依存するものが未読み込み、今の起動のしかたでは使えない、読み込みに失敗した | `UAIP.Core.ListIntegrations` を確認します。多くはプラグインを有効にして再起動します | `UAIP.Core.ListIntegrations` |
+| `OptionalPluginDisabled` | `AbilityUnavailable` | この UAIP のビルドに、その統合が含まれていない | 含むビルドを使います | `UAIP.Core.ListIntegrations` |
+| `EngineVersion` | `AbilityUnavailable` | 統合が別の版のエンジンを必要とする | その版のエンジンと UAIP を使います | `UAIP.Core.ListIntegrations` |
+| `TypeJudgeNotRegistered` | `InternalError` | 答えるはずの統合が答えない（UAIP の不具合） | 起動の直後なら一度やり直し、続けば報告してください | なし |
+| `PropertyHasDedicatedCommands` | `InvalidParams` | 専用のコマンドで書くプロパティ | 挙げられたコマンドを使います | 専用コマンド（登録に不具合があると無し。報告してください） |
+
+- **先に返るもの。** 存在しない・編集できない・書けない型のプロパティは、今までどおりの理由で断ります。値の誤りや、構築スクリプトで元に戻る値の拒否は、統合の拒否より後です。そのため、値の誤りで失敗していた呼び出しが、統合の理由を返すことがあります。
+- **Capability も足りない場合。** 対象の型の統合が使えず、Capability も足りないときは `CapabilityNotAvailable`（明示的に拒否されていれば `PolicyViolation`）を返し、文に統合の理由も添えます。`SuggestedCommands` は付きません。参照へ入れる型の場合は、書き込み先の不足が先に返り、型の理由は付与した後に分かります。
+- **参照へ入れる型**は、読み取りでは分かりません。`WriteRequirements` は書き込み先についての報告で、これから書く値は対象外です。
+- **複数の値をまとめて書く**場合（設定やウィジェットのプロパティ）は、1 つでもこのどちらかの理由で断られると、どれも反映せず、プロパティ名を返します。
+- **専用の扱いのメンバーを複数含む構造体**は、必要なコマンドをすべて挙げて断ります（使ったコマンド自身は除きます）。メンバーごとに分けて書いてください。文字列の値や Map のキーは、全メンバーを含むものとして扱います。
+- **秘密のプロパティ**の拒否の文は、値も、入れようとした型も示しません。
+- 汎用のプロパティコマンドのほか、`SetSettingsValues`・`SetBehaviorTreeNodeProperty`・World Conditions の設定コマンドなどの拒否にも、今まで無かった `Reason` と `SuggestedCommands` が付くことがあります。文の中でだけコマンドを案内していた Blueprint の拒否では、`Result.SuggestedCommands` にも挙げます。
+
 ### つまずきやすいところ
 
 - **ハード参照は、既に読み込まれているアセットしか指せません。** プロパティの書き込みが副作用でアセットを読み込むことはないため、オブジェクトパスは、そのアセットを既に何かが開いている場合にのみ解決されます。「存在しない」と「存在するが読み込まれていない」は同じ拒否として返ります — 読み込まずに両者を区別する手段がないためです。先にアセットを開いてから書き込んでください。ソフト参照（`TSoftObjectPtr` / `TSoftClassPtr` / `FSoftObjectPath` / `FSoftClassPath`）は対象外で、アセットレジストリに対して検証されるため対象の読み込みを必要としません。この規則は、参照を書き込む**すべての** UAIP コマンドに及びます — 従来は参照先を暗黙に読み込んでいた Subsonic の各コマンドも含まれるため、以前は通っていた書き込みが、先にアセットを開かないと通らなくなる場合があります。
@@ -374,7 +400,7 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 - **ユーザー製 PCG ノードでは、Capability を持たないセッションに見える型が絞られます。** `GetCustomPCGNodeSchema` / `GetCustomBlueprintPCGNodeSchema` / `GetPCGNativeNodeSchema` はそうしたセッションに対して curated な型だけを列挙し、対応する setter の拒否文も意図的に型名を明かしません。ただし応答は「何かが除かれたこと」自体は伝えます — `HiddenCount`、`HiddenCapabilities`（どの権限があれば見えるか）、そして `MissingCapability` / `Unwritable` の 2 キーを常に持ち合計が `HiddenCount` と一致する `HiddenReasons` オブジェクトが返ります。案内された Capability を付与すれば隠れていた項目が現れ、`HiddenCount` は 0 に戻ります。なお**プロパティ名**は元から隠していません — 綴りを間違えれば「そのプロパティは無い」と返るため、打ち間違いと権限不足は引き続き区別できます。
 - **パスの途中のセグメントも検査されます。** `Struct` 自体が読み取り専用・非推奨・Details パネルに現れない場合、`Struct.Inner` は拒否されます — 内側のメンバーを名指しして読み取り専用の階層を通り抜けることはできません。コンテナのインデックスを挟む場合（`Array[0].Inner`）にも同じ検査が働き、判定対象はコンテナ本体になります。既定値でだけ編集できる部分は、インスタンスでは `PropertyDefaultsOnlyEdit` が要ります（テンプレートでは、インスタンスでだけ編集できる部分に要ります）。これは末端だけでなくパスのすべての部分に当てはまり、ドメイン固有のゲートの Capability も同じように効きます。Capability が足りないパスは `CapabilityNotAvailable`（運用者が明示的に拒否した Capability があれば `PolicyViolation`）で断り、足りない Capability の名前を 1 回の拒否で全て挙げます。
 - **アセットパスを保持する値は 1 つのまとまりとして書き込みます。** `FSoftObjectPath` / `FSoftClassPath` / `FTopLevelAssetPath` はメンバー単位では指定できません — 内側を書き換えられると参照のゲートを素通りできてしまうためです。
-- **参照へ書き込むクラス自体が、`PropertyReferenceEdit` に加えてドメイン自身の Capability を要求することがあります。** 従来は `PropertyEdit` + `PropertyReferenceEdit` を持っていれば、`SetAssetProperty` など同型のコマンドで、既にロード済みのどのクラスでもハード参照や instanced subobject プロパティへ書き込めました — そのクラスが何であるかは一切問われませんでした。呼び出し側が名指ししたクラスから instanced subobject を構築する経路も同じ確認を通ります。この 2 つの Capability しか持たないセッションはどちらにしても影響を受けません — そもそも参照書き込みへ到達できたことが一度もないためです。現時点では `UAIP.Editor.Material` にこの確認が配線されています。`UMaterialExpression` 派生クラスを参照または instanced subobject プロパティへ書き込むには、`AddMaterialNode` が要求するのと同じく `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` が追加で必要になります — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。他のドメインはまだこの確認を登録していないため、汎用プロパティコマンド経由でそのドメイン自身がゲートしている型を書き込んでも、現時点では捕捉されません。
+- **参照へ書き込むクラス自体が、`PropertyReferenceEdit` に加えてドメイン自身の Capability を要求することがあります。** 従来は `PropertyEdit` + `PropertyReferenceEdit` を持っていれば、`SetAssetProperty` など同型のコマンドで、既にロード済みのどのクラスでもハード参照や instanced subobject プロパティへ書き込めました — そのクラスが何であるかは一切問われませんでした。呼び出し側が名指ししたクラスから instanced subobject を構築する経路も同じ確認を通ります。この 2 つの Capability しか持たないセッションはどちらにしても影響を受けません — そもそも参照書き込みへ到達できたことが一度もないためです。たとえば `UMaterialExpression` 派生クラスを参照または instanced subobject プロパティへ書き込むには、`AddMaterialNode` が要求するのと同じく `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` が追加で必要になります — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。こうした型を持つ他のドメインも、統合が使える間は同じように要求します。統合が使えない間は、書き込みを[断ります](#使えない統合と専用コマンドによる拒否)。
 
 ---
 
@@ -611,7 +637,7 @@ Niagara と StateTree には整列コマンドがありません。
 | `WaitForWidget` | `WaitTimeoutSeconds` [0.05, 30]、`PollIntervalSeconds` [0.05, 5] | `Stopped` | `UAIP.Editor.UIAutomation.SnapshotUI` |
 | `CompileNiagaraSystem` | `TimeoutSeconds` [5, 110] | `StillRunning` | `UAIP.Editor.Niagara.GetSystemCompileState` |
 | `WaitForShaderCompilation` | `TimeoutSeconds` [5, 300] | `Stopped` | —（残りは `RemainingJobs` で分かる） |
-| `RecompileGlobalShaders` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.WaitForShaderCompilation` |
+| `RecompileGlobalShaders` | なし（`TimeoutSeconds` は廃止。Workspace のコマンドの表の下の注を参照） | `StillRunning` | —（ログの終了の行で確かめる。`WaitForShaderCompilation` では成否が分からない） |
 | `CompileLiveCoding` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.GetLiveCodingStatus` |
 | `LoadPrimaryAsset` | `MaxWaitSeconds` [1, 20] | `Stopped` | — |
 | `AcquireItems` | `TimeoutSeconds` (0, 600] | `StillRunning` | `UAIP.Editor.DataRegistry.GetItems`、`UAIP.Editor.DataRegistry.GetAllCachedItems` |
@@ -626,7 +652,50 @@ Niagara と StateTree には整列コマンドがありません。
 | `FindGameplayTagReferencers` | なし | `Stopped` | — |
 | 待ち行列の中で実行される前に期限が切れたコマンド | — | `NotStarted` | — |
 
-`WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、待ち切れなかったときに成功を返していましたが、これからは観測した値つきの `Timeout` を返します。`FillForm` は、全体の期限が過ぎた時点で手を付けていない欄があれば `Timeout` を返し、欄ごとの結果は `FieldResults` に残ります。シナリオは、値によらず `Timeout` のステップを再試行しません。
+`WaitForShaderCompilation`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、待ち切れなかったときに成功を返していましたが、これからは観測した値つきの `Timeout` を返します。`FillForm` は、全体の期限が過ぎた時点で手を付けていない欄があれば `Timeout` を返し、欄ごとの結果は `FieldResults` に残ります。シナリオは、値によらず `Timeout` のステップを再試行しません。
+
+---
+
+## 旧いコマンド名とパラメーターのキー
+
+コマンドやパラメーターのキーを改名しても、旧い書き方は動き続けます。呼び出しは新しい名前で呼んだときと同じに実行され、必要な Capability も結果も同じで、応答が直す場所を教えます。旧い名前は呼び方にすぎず、`ListCommands` には非推奨として載ります。どの transport でも、[シナリオ](scenario.md)でも同じです。拡張のコマンド（`Custom.*`）と `Toolset.*` は対象外です。これらの名前とキーはこの仕組みでは改名されず、`Toolset.*` は上流のエンジンに従います。
+
+**旧いコマンド名。** 新しい名前と同じく、大文字小文字と前後の空白は無視して照合します。成功の応答の最上位に `DeprecationWarning` オブジェクトが付き、`Message` と、移行先があれば `MigrationTarget`（これから使う完全名。移行先も非推奨なら最後の名前）を持ちます。旧い名前の `ListCommands` の項目には `Deprecated`・`DeprecationMessage`・`MigrationTarget` が付き、1 件と数えます。旧い名前を渡した `DescribeCommand` は、新しいコマンドのスキーマに、非推奨であることと新しい名前を添えて返します。
+
+```json
+"DeprecationWarning": {
+  "Message": "'UAIP.Runtime.World.GetConsoleVariable' was renamed to 'UAIP.Runtime.Engine.CVar.GetConsoleVariable'.",
+  "MigrationTarget": "UAIP.Runtime.Engine.CVar.GetConsoleVariable"
+}
+```
+
+**旧いキー。** キーは最上位でも、入れ子のオブジェクトの中でも、配列の要素の中でもかまいません。成功の応答の最上位に `DeprecatedParams` 配列が付きます。各要素は `Param`（旧いキーの場所。配列の位置は `[]` で表し、同じ場所は 1 件にまとまる）、`Message`、移行先があれば `MigrationTarget`（新しいキーの名前だけ）を持ちます。受け付けるだけで使わないキーには `MigrationTarget` がありません。値が `null` の旧いキーは渡されていないものとみなし、載りません。次のキーは形を示すための架空のもので、実在のパラメーターではありません。
+
+```json
+"DeprecatedParams": [
+  {
+    "Param": "Items[].OldKey",
+    "Message": "Parameter 'Items[].OldKey' is deprecated. Use 'Items[].NewKey' instead.",
+    "MigrationTarget": "NewKey"
+  }
+]
+```
+
+単位も一緒に変わったキー（例: ミリ秒から秒）は値が換算され、`Message` の末尾に `The value is converted by dividing it by <n>.` が付きます。[シナリオ](scenario.md)では、成功した手順ごとに `DeprecationWarning` と `DeprecatedParams` が載ります。失敗の応答には、どちらも付きません。
+
+**スキーマ。** `DescribeCommand` は、パラメーターのスキーマで旧いキーに `Deprecated: true` を付けます。`MigrationTarget` は移行先のキーの名前です。単位が変わったときは `MigrationDivisor` が付き、新しい値は旧い値をこの数で割ったものです（`1000` なら旧い値は 1000 倍の単位）。
+
+**断る場合。**
+
+- 新しいキーと旧いキーの両方に値がある（`null` は数えない）: 2 つの値が同じでも `InvalidParams` で断ります。同じ新しいキーに置き換わる旧いキーを 2 つ渡した場合も同じです。文に送ったキーを示し、新しいキーだけを渡すよう案内します。コマンドは実行されません。Capability の不足・`ReadOnly`・プレイ中の拒否などは、これより先に返ります。
+- 旧いキーの値が、そのパラメーターの条件に合わない（単位が変わるキーは、まず旧い単位の条件で確かめます）: 文に新旧の両方のキー名を載せて `InvalidParams` で断ります。
+- 旧い名前やキーを使い、それ以外の理由で失敗した場合は、新しい名前で呼んだときと同じ `ErrorCode` を返します。`InvalidParams` のときは、どの旧いキーで受けたかも文に足されます。
+
+**`-uaip-reject-deprecated-aliases`。** 直し残しを洗い出すための起動スイッチです（例: `UnrealEditor.exe <project> -uaip-reject-deprecated-aliases`）。人がエディタの起動の引数に付けます。AI エージェントは MCP から足せません。付けたまま残らないよう、ini のキーは用意していません。外して起動すれば元に戻ります。
+
+- 断るもの: 旧いコマンド名は `CommandNotFound`、`Result.Reason: DeprecatedAliasRejected` で断り、新しい名前を文と `Result.SuggestedCommands` で示します。`ListCommands` には旧い名前が出ず、`DescribeCommand` も同じ形で断ります。値のある旧いキーは、旧いキーと新しいキーを示す `InvalidParams` で断ります。シナリオの手順も同じ文で失敗します。
+- 断らないもの: 値が `null` の旧いキー、受け付けるが使わない引数、1.x の形のまま残して `DeprecationWarning` だけを付けたコマンド（例: `UAIP.Core.ListPlugins`）、`DeniedCommands` や `StarvedTickAllowList` に書いた旧い名前、旧いコマンド名で保存した成果物の読み取り。これらは応答や設定を読んで確かめます。
+- 1 つ直すと次が見えることがあります（旧い名前と旧いキーを両方使った呼び出しなど）。失敗が無くなるまで繰り返してください。
 
 ---
 
@@ -732,10 +801,27 @@ Niagara と StateTree には整列コマンドがありません。
 | 🆓 `GetUndoHistory` | 取り消し履歴を読む（何も実行しない）。戻せる件数・やり直せる件数と操作名を返す |
 | 🆓 `GetLastCrashReport` | 最新のクラッシュレポートを取得 クラッシュの本体（例外の文言・コールスタック）は設定に関係なく返ります。`CrashTime` はコマンドを実行した時刻ではなくクラッシュの時刻です（UTC。書式は今までと同じ。クラッシュの記録に時刻が無ければ記録のファイルの更新時刻）。`DiagnosticLogTail` はクラッシュフォルダの最新の `.log` の末尾 50 行で、ファイルパスはほかの欄と同じく伏せます。`AllowLogDump=False`（既定）の間は外されます。空のときは `DiagnosticLogTailReason` が理由を示します: `LogDumpNotAllowed`（設定で外した）、`LogFileNotFound`（ログのファイルが無い）、`LogFileUnreadable`（ログのファイルが読めなかった）。⚠️ 以前はログの末尾が常に空で（存在しないファイルを読んでいた）、`CrashTime` はコマンドを実行した時刻でした。 |
 | `WaitForShaderCompilation` | シェーダーコンパイル完了まで待機 |
-| `RecompileGlobalShaders` | 全グローバルシェーダーを強制再コンパイルし完了を待つ |
+| `RecompileGlobalShaders` | 有効な Feature Level の全グローバルシェーダーを再コンパイルし、終わったら返る（マテリアルは再コンパイルしない）。引数は無い。`TimeoutSeconds` は廃止で、これも知らない引数も `InvalidParams` で断る。返るまでエディタは応答しない。表の下の注を参照 |
 | `CompileLiveCoding` | Live Coding 再コンパイルをトリガー |
 | `GetLiveCodingStatus` | 現在の Live Coding ステータスを取得 |
 | `EnableLiveCodingForSession` | セッションに対して Live Coding を有効化 |
+
+> **`RecompileGlobalShaders` — 同期の呼び出し・結果・拒否。** 更新はエディタのメインスレッドで実行されるので、返るまでエディタは応答しない。先に作業を保存する。ほかのシェーダーのコンパイルのジョブがまだ動いているときは、始めずに断る。先に `WaitForShaderCompilation` を呼ぶ。シナリオでは、このコマンドの前に `WaitForShaderCompilation` のステップを置く。シナリオは `ExecutionFailed` のステップを再試行するので、失敗し続けるコンパイルは、再試行のたびにエディタを止める。描画しないプロセスと `-NoShaderCompile` で起動したプロセスでは使えない。
+>
+> `Result.Status` は `Completed`、`AlreadyCompiling`（更新の実行中に重ねて呼ばれた。成功）、`NotAvailable`（`Reason: ModuleUnavailable`。成功）のいずれか。失敗の応答では `Failed`。`Result` には `ElapsedSeconds` も入り、状態を読むコマンドがあれば `SuggestedCommands` も入る。`Status`・`Reason`・`ElapsedSeconds` を持つ JSON アーティファクトが付く。コンパイルに失敗したときは、元のグローバルシェーダーに戻す。失敗は、固定の文字列の `Reason` で見分ける:
+>
+> | `Reason` | `ErrorCode` | 意味 |
+> |---|---|---|
+> | `ShaderCompilationFailed` | `ExecutionFailed` | コンパイルに失敗し、元のシェーダーに戻した。シェーダーのソースを直してから送り直す。直すまでは、マテリアルのコンパイルも同じエラーで失敗しうる |
+> | `ShaderRestoreIncomplete` | `ExecutionFailed` | コンパイルに失敗し、始める前からグローバルシェーダーが不完全だったので、戻しても完全にならなかった。作業を保存し、ソースを直してから送り直す |
+> | `ShaderSourceNotFound` | `PreconditionFailed` | シェーダーのソースのファイルが見つからない、または読めない。更新は始めていない |
+> | `ShaderCompilationPaused` | `PreconditionFailed` | シェーダーのコンパイルが一時停止中。更新は始めていない。止めている処理が終わってから送り直す |
+> | `SafeguardUnavailable` | `PreconditionFailed` | 失敗したときに元へ戻す手段が整っていない。更新は始めていない。エディタを再起動する |
+> | `OperationInProgress` | `TooManyRequests` | ほかのシェーダーのコンパイルのジョブがまだ動いている。更新は始めていない。`SuggestedCommands` に `WaitForShaderCompilation` が入る |
+>
+> 失敗の原因は、`UAIP.Editor.Engine.Log.GetLogEntries` で `LogShaders` カテゴリを読んで調べる。これには `AllowLogDump` が要り、既定では拒否される（許可が無ければ、人にエディタのログを読んでもらう）。
+>
+> **要求が時間切れになっても、送り直さない。** 送り直すと、全てのシェーダーをもう一度更新する。更新は期限では止まらない。エディタが応答するようになったら、`GetLogEntries` で `LogUAIPEditorWorkspace` カテゴリを読み、ソースを保存した後に始まった回の `RecompileGlobalShaders #N (started at <UTC>) finished: <outcome> after <seconds> seconds.` の行を探す。`Completed` で終わっていれば、変更は反映されている。該当する行がまだ無ければ、その回は始まっていないか実行中なので、待ってから読み直す。`WaitForShaderCompilation` が報告するのは残りのジョブだけで、更新の成否は分からない。
 
 > **`SetEditorWindowState` — 結果と拒否。** `Result` は `PreviousState`・`State`（どちらも `Normal` / `Minimized` / `Maximized`。待機中にウィンドウが破棄された場合は `NoWindow`）・`Changed`（bool）・`Size`（画面ピクセルの `Width` / `Height`）を返し、同じ内容を JSON アーティファクトにも保存する。すでに指定の状態にあるときは、待たずに `Changed: false` ですぐ返る。そうでなければ最大 2 秒、ウィンドウが落ち着くのを待つ。落ち着かない、または待つ間にウィンドウが破棄された場合は、観測した状態を添えて `ExecutionFailed` を返す。待つ間にウィンドウを変更するため、このコマンドは実行中のコマンドとして数えられ、最大 2 秒のあいだ transport のスロットを占有する。
 >
@@ -1514,12 +1600,12 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 
 | コマンド | 説明 |
 |---|---|
-| `OpenAsset` | 指定アセットをエディタで開く。エディタ状態の成果物は、フォーカス中のエディタのアセットを `ActiveAssetPath` として返す。⚠️ **非推奨のフィールド:** 同じ成果物の `ActiveTabId` もそのアセットのパスを持つ（`DumpEditorState` が同じ名前で返す Slate レイアウト識別子ではない）。2.0.0 でレイアウト識別子に切り替わるため、`ActiveAssetPath` を読むこと。成果物の `DeprecatedFields` 配列が同じことを機械可読な形で示す。エディタを `-uaip-active-tab-id-as-layout-id` 付きで起動すると、切り替え後の意味を先行して試せる（1.x の間だけ提供し、2.0.0 で削除）。UE 5.8 未満の、描画しないエディタでは、アセットエディタをメインウィンドウの中に開き、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、`Result.Skipped` を付けて成功することもある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
-| `CloseAsset` | 指定アセットの全エディタを閉じる。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 ⚠️ アセットエディタが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed` と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断る。これまでは閉じていないのに成功と答えていた。閉じたエディタは閉じたままになる（下の `Result` を参照）。変更を適用するか破棄してから（Blueprint なら実行を続けてから）、もう一度呼ぶ |
+| `OpenAsset` | 指定アセットをエディタで開く。レベルシーケンスを開くには `SequencerStructureEdit` も必要。エディタ状態の成果物は、フォーカス中のエディタのアセットを `ActiveAssetPath` として返す。⚠️ **非推奨のフィールド:** 同じ成果物の `ActiveTabId` もそのアセットのパスを持つ（`DumpEditorState` が同じ名前で返す Slate レイアウト識別子ではない）。2.0.0 でレイアウト識別子に切り替わるため、`ActiveAssetPath` を読むこと。成果物の `DeprecatedFields` 配列が同じことを機械可読な形で示す。エディタを `-uaip-active-tab-id-as-layout-id` 付きで起動すると、切り替え後の意味を先行して試せる（1.x の間だけ提供し、2.0.0 で削除）。UE 5.8 未満の、描画しないエディタでは、アセットエディタをメインウィンドウの中に開き、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、`Result.Skipped` を付けて成功することもある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
+| `CloseAsset` | 指定アセットの全エディタを閉じる。レベルシーケンスを閉じるには `SequencerStructureEdit` と `EditorInspect` も必要。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 ⚠️ アセットエディタが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed` と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断る。これまでは閉じていないのに成功と答えていた。閉じたエディタは閉じたままになる（下の `Result` を参照）。変更を適用するか破棄してから（Blueprint なら実行を続けてから）、もう一度呼ぶ |
 | `SaveAsset` | 名指ししたアセットだけをディスクへ書き込む（`AssetMutate` 必要）。確認ダイアログを出さないため非対話でも完結する。World Partition のマップでは、そのマップの未保存の外部アクターのパッケージも一緒に書き込み、それらが未保存だったことを `Result.Warnings` で伝える。循環したマテリアルのアセットに届くパッケージは保存しない: 名指ししたパッケージのどれか 1 つでも当たれば、何も書き込まず `NotAllowed` で断る（[保存済みのマテリアルの循環](#saved-material-loops)を参照） |
 | 🆓 `ListDirtyPackages` | 未保存の変更を持つパッケージを列挙する（保存前の事前確認用） |
 | 🆓 `SearchAssets` | パス・クラス・タグでアセットを検索 |
-| `CreateAsset` | 指定クラスの新規アセットを作成。`AssetPath` に既にアセットがある場合（保存済みかどうか・クラスを問わない）は `InvalidParams` で断り、何も作らず既存のアセットにも触れず、上書き確認ダイアログも出ません。先に削除するか別のパスを指定してください。レジストリが既存アセットを把握している場合は、応答の `Result` にそのクラスが `ExistingClassName` として入ります。Factory が `ClassName` と違うクラスのアセットを作った場合、またはアセット種別ごとの後処理に失敗した場合は、作成したアセットを破棄してからエラーを返します。破棄できなかったときはエラーにその旨が書かれ、`Result.RemainingAssetPath` が残っている場所を示します。要求した種類を無視して常に普通の Blueprint を作る汎用の Blueprint Factory は、特定の種類の Blueprint では候補から外れます（`/Script/Engine.Blueprint` 自体では今までどおり使えます）。`/Script/Engine.Blueprint` を指定した次の 2 つの要求は、何も作る前に `InvalidParams` で断ります。汎用の Factory は、そのままだと別の種類のアセットを、その種類に必要な検査を通さずに作ってしまうためです。エンジンが専用の Blueprint の種類を対応付けている `FactoryParams.ParentClass`（Animation Instance の派生は Animation Blueprint、User Widget の派生は Widget Blueprint など）には、代わりに使うクラスをメッセージと `Result.RequiredClassName` で返します（例: `/Script/Engine.AnimBlueprint`。そのクラスの Factory と受け取る `FactoryParams` は `ListFactoriesForClass` で調べられます）。`UControlRig` の派生を `ParentClass` に渡した場合は、使うべき Control Rig のクラスを挙げるメッセージで断ります（`Result.RequiredClassName` は付きません）。Actor など専用の種類が要らない親と、`ParentClass` の省略は、今までどおり作れます。Control Rig については [Control Rig アセットの形式](#control-rig-アセットの形式) を参照。親を指定した MaterialInstanceConstant の作成で、親の鎖が循環している（または読み込み済みの別のマテリアルインスタンスに循環がある）場合は、`Result.Reason` なしの `InvalidParams` で断り、何も残しません — [マテリアルインスタンスの `Parent` の書き込み](#material-parent-refusals) を参照 |
+| `CreateAsset` | 指定クラスの新規アセットを作成。レベルシーケンスの作成には `SequencerStructureEdit` も必要で、Play / Simulate セッション中は拒否される（`ToolsetEditDuringPlaySession` で解禁できる）。ViewModel Blueprint の作成は Play / Simulate セッション中は拒否され、解禁する方法はない。`AssetPath` に既にアセットがある場合（保存済みかどうか・クラスを問わない）は `InvalidParams` で断り、何も作らず既存のアセットにも触れず、上書き確認ダイアログも出ません。先に削除するか別のパスを指定してください。レジストリが既存アセットを把握している場合は、応答の `Result` にそのクラスが `ExistingClassName` として入ります。Factory が `ClassName` と違うクラスのアセットを作った場合、またはアセット種別ごとの後処理に失敗した場合は、作成したアセットを破棄してからエラーを返します。破棄できなかったときはエラーにその旨が書かれ、`Result.RemainingAssetPath` が残っている場所を示します。要求した種類を無視して常に普通の Blueprint を作る汎用の Blueprint Factory は、特定の種類の Blueprint では候補から外れます（`/Script/Engine.Blueprint` 自体では今までどおり使えます）。`/Script/Engine.Blueprint` を指定した次の 2 つの要求は、何も作る前に `InvalidParams` で断ります。汎用の Factory は、そのままだと別の種類のアセットを、その種類に必要な検査を通さずに作ってしまうためです。エンジンが専用の Blueprint の種類を対応付けている `FactoryParams.ParentClass`（Animation Instance の派生は Animation Blueprint、User Widget の派生は Widget Blueprint など）には、代わりに使うクラスをメッセージと `Result.RequiredClassName` で返します（例: `/Script/Engine.AnimBlueprint`。そのクラスの Factory と受け取る `FactoryParams` は `ListFactoriesForClass` で調べられます）。`UControlRig` の派生を `ParentClass` に渡した場合は、使うべき Control Rig のクラスを挙げるメッセージで断ります（`Result.RequiredClassName` は付きません）。Actor など専用の種類が要らない親と、`ParentClass` の省略は、今までどおり作れます。Control Rig については [Control Rig アセットの形式](#control-rig-アセットの形式) を参照。親を指定した MaterialInstanceConstant の作成で、親の鎖が循環している（または読み込み済みの別のマテリアルインスタンスに循環がある）場合は、`Result.Reason` なしの `InvalidParams` で断り、何も残しません — [マテリアルインスタンスの `Parent` の書き込み](#material-parent-refusals) を参照 |
 | 🆓 `ListCreatableAssetClasses` | `CreateAsset` が作成可能な全 UClass をFactory数・デフォルトFactory付きで返す（重い呼び出し） |
 | 🆓 `ListFactoriesForClass` | 指定 `ClassName` に対応する Factory 候補と各 `FactoryParams` スキーマを返す。汎用の Blueprint Factory は、特定の種類の Blueprint では一覧に出なくなりました（`CreateAsset` を参照） |
 | `DuplicateAsset` | 既存アセットを複製 |
@@ -1634,10 +1720,10 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 | `SetActorTransform` | Editor 上のアクターのトランスフォーム設定 |
 | `OpenLevel` | エディタビューポートでレベルを開く（File > Open Level）。ディスク上にパッケージがまだ無い（一度も保存していない）ワールドは `PreconditionFailed` で拒否する。先に `UAIP.Editor.Assets.SaveAsset` で保存する |
 | `NewLevel` | テンプレートから新規レベルを作成（EmptyLevel / EmptyOpenWorld / Basic / OpenWorld） |
-| `SelectActors` | 指定アクターを Editor レベルで選択（既存選択を置換または追加） |
+| `SelectActors` | 指定アクターを Editor レベルで選択（既存選択を置換または追加）。`EditorInspect` に加えて `EditorActorEdit`（DefaultDenied）が必要 |
 | 🆓 `ListSelectedActors` | 現在 Editor で選択中のアクター一覧を返す |
 | `ClearSelection` | Editor レベルの選択をクリア |
-| `FocusOnActors` | 指定アクターにビューポートカメラをフォーカス（アクター省略時は選択中のアクターを対象） |
+| `FocusOnActors` | 指定アクターにビューポートカメラをフォーカス（アクター省略時は選択中のアクターを対象）。`EditorViewportControl` が必要。UE 5.8 以前では `EditorInspect` も必要 |
 | 🆓 `GetCameraTransform` | アクティブなレベルエディタビューポートのカメラ位置・回転を取得 |
 | `SetCameraTransform` | アクティブなレベルエディタビューポートのカメラ位置・回転を設定 |
 | 🆓 `GetVisibleActors` | アクティブなエディタビューポートに現在表示されているアクターを返す（視錐体カリング） |
@@ -2416,7 +2502,7 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 | コマンド | 説明 |
 |---|---|
 | `GetStackIssues` 🧩 | システム全体のスタック Issue（エラー / 警告 / 情報、dismiss 済みを含む）と `IssueId`・`FixId`。UE 5.8+ 専用。UE 5.7 では `Available: false` |
-| `ApplyStackIssueFix` 🧩 | `IssueId` + `FixId` を指定して Fix 形式の自動修正を適用（Link 形式は拒否・`NiagaraStackAutoFix` 必要）。UE 5.8+ 専用。UE 5.7 では `Available: false`。PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る |
+| `ApplyStackIssueFix` 🧩 | `IssueId` + `FixId` を指定して Fix 形式の自動修正を適用（Link 形式は拒否・`NiagaraStackAutoFix` 必要）。UE 5.8+ 専用。UE 5.7 では `Available: false`。PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る。対象のアセットが無いか、NiagaraSystem ではないときは `NotFound` で失敗する（1.x では成功で `Applied: false` を返していた）。NiagaraSystem があって修正が当たらないときは、従来どおり成功で `Applied: false` |
 
 > **Note — `GetStackIssues` が返す各 issue の `Location` オブジェクトは、該当する方に応じて `InputNameStack` か `RendererIndex` のどちらかを持ち、issue がモジュールやシステム全体を指す場合はどちらも持ちません。** `Location` は常に `EmitterName`・`ScriptName`・`ModuleName` を持ちます。issue が特定のスタック入力を指す場合、`Location` はさらに `InputNameStack` を持ちます — これは `GetStackInputSchema`・`GetStackInputTopology`・`GetDynamicInputSchema`・`SetStackInputData` が自身の `InputNameStack` パラメータとして受け付けるのと同じ、モジュールレベルから末端の入力までの順序付き名前配列です。issue がレンダラーを指す場合は、代わりに `RendererIndex` を持ちます。この2フィールドは互いに排他的で、該当しない場合に空配列や `-1` で埋められることもありません — フィールドの**値**ではなく**存在そのもの**が「該当するかどうか」を表します。`GetStackIssues` が返した `InputNameStack` を、パスを組み立て直すことなくそのまま上記4コマンドのいずれかへ渡せば、issue が指す入力をそのまま調べたり修正したりできます。`GetStackIssues` 自体が UE 5.8+ 専用（前述）なので、`Location` とこの往復も UE 5.8+ でのみ成立します。
 >
@@ -2535,10 +2621,10 @@ Physics Asset 編集 — ボディ・シェイプ・コンストレイント。
 | `AddBody` | 指定ボーンにボディを追加 |
 | `RemoveBody` | ボディを削除（関連コンストレイントも連鎖削除） |
 | `GetBodyPhysicsMode` | ボディの PhysicsMode を取得（Default / Kinematic / Simulated） |
-| `SetBodyPhysicsMode` | ボディの PhysicsMode を設定 |
+| `SetBodyPhysicsMode` | ボディの PhysicsMode を設定（`PhysicsAssetEdit` と `PhysicsBodyEdit` の両方が必要） |
 | `SetAllBodiesPhysicsMode` | 名前パターンに一致する全ボディの PhysicsMode を一括設定 |
 | `GetBodyMassScale` | ボディの MassScale を取得 |
-| `SetBodyMassScale` | ボディの MassScale を設定 |
+| `SetBodyMassScale` | ボディの MassScale を設定（`PhysicsAssetEdit` と `PhysicsBodyEdit` の両方が必要） |
 | `GetBodyCollisionProfile` | ボディの Collision Profile 名を取得 |
 | `SetBodyCollisionProfile` | ボディの Collision Profile を設定 |
 | `SetBodyLinearDamping` | ボディの Linear Damping を設定 |
@@ -2696,7 +2782,7 @@ Skeleton と SkeletalMesh 編集。
 
 **無料素材の確認**　`InstallFreeListing` は、最初の 1 回だけエディタの前にいるユーザー自身の操作が必要です。Windows にサインインした本人のアカウントでエディタを起動してください。
 
-1. 隔離されたインポートプロセスがエンジンのフォルダを読めない場合、読み取り許可を求めるダイアログが表示されます（下記）。
+1. 隔離されたインポートプロセスがエンジンの起動に必要なものを読めない場合、読み取り許可を求めるダイアログが表示されます（下記）。
 2. 規約の改定日（最終更新日）を入力・選択するダイアログが表示されます。ダイアログ内のボタンから公式ページを開いて規約を読み、記載されている改定日を選んでください。UAIP はページを読み取らないため、日付が正しいかは検証できません。
 3. Windows Hello が 1 回表示され、依頼内容と規約への同意をまとめて確認します。承認するまでダウンロードは始まりません。
 
@@ -2724,11 +2810,22 @@ foreach ($dir in "Binaries","Build","Config","Content","Plugins","Shaders") { ic
 icacls $engine /remove:g $sid
 ```
 
+UE 5.7 と 5.8 では、同じダイアログでレジストリのキー `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Identifiers` の読み取りも求めます。このキーを読めないと、これらのバージョンのエディタが起動できないためです。キーには、Unreal がこの PC に割り当てた ID と、Epic アカウントの ID が入っています。許可は 2 つのバージョンで共通です。解除するには次を実行します。
+
+```powershell
+$key = "HKCU:\Software\Epic Games\Unreal Engine\Identifiers"
+$acl = Get-Acl $key
+$acl.PurgeAccessRules([System.Security.Principal.SecurityIdentifier]"S-1-15-3-1024-2294435541-3684333339-2375255435-4011835482-1755107986-4091254470-1564335899-3993610225")
+Set-Acl $key $acl
+```
+
 **制限**　ファイルは `epicgames.com` と `epicgamescdn.com` の配下、および運用者が [`[UAIP.Fab]`](config.md#uaipfab--fab-の無料素材の導入) で追加した配布先からのみ取得します。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。公式 Toolset 経由の Fab 操作は利用できません。
 
 `InstallFreeListing` が取り込むのは、バイナリ FBX、glTF、GLB です。zip で配布されていてもよく、テクスチャ、マテリアル、スケルタルメッシュ、アニメーションも含めて取り込みます。zip からはモデルとテクスチャのみを展開し、実行ファイル、スクリプト、入れ子の zip は展開しません。追加先は `/Game/Fab/Import_<ID>` 配下のみで、既存ファイルは上書きしません。Blueprint などコードを含みうる種別のアセットが生成された場合は何も追加しません。チャンクに個別の署名がない UE コンテンツパックは受け付けません。
 
-導入が失敗したときは、`GetInstallStatus` の `Reason` が失敗した段階を示します。成功したときは、元ファイルに含まれるメッシュ・マテリアル・テクスチャの数、生成されたアセットの数、zip から展開しなかったファイルの数、取り込み時の警告・エラー件数が `ImportReport` に出ます。件数の不一致は一部のみが取り込まれた可能性を示しますが、UAIP は失敗として扱いません。
+導入が失敗したときは、`GetInstallStatus` の `Reason` が失敗した段階を示します。`FabImportProcessCrashed` は、隔離された別エディタが異常終了したことを表します。成功したときは、元ファイルに含まれるメッシュ・マテリアル・テクスチャの数、生成されたアセットの数、zip から展開しなかったファイルの数、取り込み時の警告・エラー件数が `ImportReport` に出ます。件数の不一致は一部のみが取り込まれた可能性を示しますが、UAIP は失敗として扱いません。
+
+UE 5.7 では、FBX がテクスチャなしで取り込まれることがあります。エンジンが、FBX に記録された場所でしか画像を探さないためです。zip の中の画像が別の場所にあると、`Imported` の `TextureCount` が `Source` より少なくなり、警告は出ません。UE 5.8 以降は、FBX と同じフォルダもファイル名で探します。UE 5.7 では、素材に `glb` か `gltf` 形式があれば、そちらを導入してください。
 
 本人を確認できない場合は `NotAllowed`、公式の隔離先で同一アカウントを確認できない場合は `IsolatedOfficialSessionUnavailable` を確認してください。元の権限が失効したら、権限の回復後に同じエディタセッションで同じ照会条件を指定して `GetInstallStatus` を再実行してください。照会できるのは、導入を依頼したときと同じ Windows ユーザーだけです。本人と元の全権限を再確認できる保存先がない場合、照会結果が大きくても応答に全件を含め、`Result.ArtifactsNotSaved` に保存できなかった理由を示します。
 
@@ -2761,26 +2858,26 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | コマンド | 説明 |
 |---|---|
 | `GetBodyConstraints` | 体型制約を全件取得（現在の目標寸法・体型ソルブへの参加有無・許容範囲、JSON artifact）。名前はデータ駆動のため `SetBodyConstraints` の前に本コマンドで列挙する |
-| `SetBodyConstraints` | 名前を指定して体型制約を更新し体型を再評価（指定しなかった制約は現在値を保持、全エントリを検証してから適用） |
+| `SetBodyConstraints` | 名前を指定して体型制約を更新し体型を再評価（指定しなかった制約は現在値を保持、全エントリを検証してから適用）。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetBodyShape` | 簡易体型を取得 — 男性寄り / 女性寄り・体脂肪・筋肉量（0..1 正規化）と身長（cm） |
-| `SetBodyShape` | 簡易体型を設定し体型を再評価（省略値は変更なし、範囲外はクランプせず拒否） |
+| `SetBodyShape` | 簡易体型を設定し体型を再評価（省略値は変更なし、範囲外はクランプせず拒否）。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetSkinSettings` | 肌設定を全件取得 — 肌トーン（明度 / 赤み）、テクスチャバリアントインデックス、ラフネス、手のひらと爪、そばかす、部位別トーンアクセント |
-| `SetSkinTone` | 肌トーンの 2 軸（明度 / 赤み）のみを設定。その他の肌設定は変更しない |
+| `SetSkinTone` | 肌トーンの 2 軸（明度 / 赤み）のみを設定。その他の肌設定は変更しない。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetEyeSettings` | 両眼を全件取得 — Iris / Pupil / Cornea / Sclera の 4 グループ |
-| `SetEyeColor` | 指定した色温度・明度を両眼の虹彩プライマリ / セカンダリカラーへ書き込み |
+| `SetEyeColor` | 指定した色温度・明度を両眼の虹彩プライマリ / セカンダリカラーへ書き込み。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 
 #### 外見詳細（8）
 
 | コマンド | 説明 |
 |---|---|
-| `SetSkinSettings` | 肌設定を部分更新（省略フィールドは現在値を保持、範囲外はクランプせず拒否） |
+| `SetSkinSettings` | 肌設定を部分更新（省略フィールドは現在値を保持、範囲外はクランプせず拒否）。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetMakeupSettings` | メイク設定を取得 — ファンデーション・アイメイク・チーク・リップ |
-| `SetMakeupSettings` | メイク設定を部分更新（スタイル名はエンジン側の名前と完全一致が必要） |
+| `SetMakeupSettings` | メイク設定を部分更新（スタイル名はエンジン側の名前と完全一致が必要）。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetHeadModelSettings` | まつげのスタイル・色と、歯の形状・色の設定を全件取得 |
-| `SetHeadModelSettings` | ヘッドモデル設定を部分更新 |
-| `SetEyeSettings` | 眼を部分更新。左右を個別に指定し、Iris / Pupil / Cornea / Sclera の 4 グループを扱う |
+| `SetHeadModelSettings` | ヘッドモデル設定を部分更新。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
+| `SetEyeSettings` | 眼を部分更新。左右を個別に指定し、Iris / Pupil / Cornea / Sclera の 4 グループを扱う。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 | `GetFaceEvaluationSettings` | 顔の全体偏差・微細サーフェス偏差・頭部の均一スケールを取得 |
-| `SetFaceEvaluationSettings` | 顔評価設定を部分更新 |
+| `SetFaceEvaluationSettings` | 顔評価設定を部分更新。`DisableSave` が有効な間は `PolicyViolation` で拒否 |
 
 #### 顔の造形（9）
 
@@ -3044,7 +3141,7 @@ ViewModel Blueprint のプロパティ管理、View Binding / Event の作成、
 | コマンド | 説明 |
 |---|---|
 | `ListViewModelClasses` | AssetRegistry から `UMVVMViewModelBase` 派生 Blueprint クラスを列挙する（`SearchPath` フィルタ省略可；最大 1000 件） |
-| `AddViewModelProperty` | ViewModel Blueprint にプロパティを追加する（7 種類の PropertyType；`DefaultValue` 省略可；Getter / Setter 生成省略可）。名前が秘密を示すプロパティでは、応答の `DefaultValue` は `***` と `IsMasked: true` になる `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `AddViewModelProperty` | `ViewModelBindingEdit`・`BlueprintVariableEdit`・`BlueprintGraphEdit` が必要。ViewModel Blueprint にプロパティを追加する（7 種類の PropertyType；`DefaultValue` 省略可；Getter / Setter 生成省略可）。名前が秘密を示すプロパティでは、応答の `DefaultValue` は `***` と `IsMasked: true` になる `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `RemoveViewModelProperty` | ViewModel Blueprint からプロパティを名前指定で削除する |
 | `ListViewModelProperties` | ViewModel Blueprint の全プロパティを一覧返却する |
 
@@ -4234,8 +4331,8 @@ Enhanced Input アセット編集 — Input Action と Input Mapping Context。�
 | `GetCueInfo` | GameplayCue タグの詳細と登録済み Cue Notify アセットを取得 |
 | `FindCueNotifyAssets` | タグを扱う Cue Notify アセットを検索 |
 | `FindCueTagsWithoutNotifies` | Notify アセットが紐づいていない GameplayCue タグを検出 |
-| `CreateCueNotifyAsset` | GameplayCueNotify アセットを新規作成（Actor / Static / Burst） |
-| `ExecuteCueOnSelectedActor` | 選択中アクターで GameplayCue を実行（テスト用簡易コマンド） |
+| `CreateCueNotifyAsset` | GameplayCueNotify アセットを新規作成（Actor / Static / Burst）。Play / Simulate セッション中は、セッションが `ToolsetEditDuringPlaySession` を持たない限り `NotAllowed` で拒否 |
+| `ExecuteCueOnSelectedActor` | 選択中アクターで GameplayCue を実行（テスト用簡易コマンド）。Play / Simulate セッション中は、セッションが `ToolsetEditDuringPlaySession` を持たない限り `NotAllowed` で拒否 |
 
 ### Toolset ブリッジ（14）🧩
 
@@ -4910,8 +5007,8 @@ Simulate（`Simulate: true`）は、タブが別のタブの後ろにあって�
 | `SetTimeScale` | アクティブなゲームワールドのグローバル時間スケールを設定 |
 | `QuitGame` | 実行中のゲームプロセスの正常終了をリクエスト（`RuntimeActorManipulation` 必要）。PIE 実行中は PIE セッションを停止します。ゲームを実行していないエディタでは `ExecutionFailed` を返し、エディタは閉じません — `QuitGame` が終了させるのは実行中のゲームであってエディタではありません。エディタを閉じるには [`ShutdownEditor`](#uaipeditorworkspace)（`UAIP.Editor.Workspace.ShutdownEditor`）を使ってください。この場合、以前は何もせずに `Success: true` を返していました |
 | `ExecuteConsoleCommand` | アクティブなゲームワールドでコンソールコマンドを実行（`RuntimeExecCommand` 必要） |
-| `GetConsoleVariable` | ⚠️ **非推奨** — `UAIP.Runtime.Engine.CVar.GetConsoleVariable` を使用してください。コンソール変数の値・型・ヘルプテキストを取得。機微な名前は not found 扱い（`RuntimeCVarRead` 必要） |
-| `SearchConsoleVariables` | ⚠️ **非推奨** — `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` を使用してください。ワイルドカード（`*`）でコンソール変数を検索。`MaxResults` は既定 50・最大 200、機微な名前は除外 |
+| `GetConsoleVariable` | ⚠️ `UAIP.Runtime.Engine.CVar.GetConsoleVariable` の**旧い名前**。呼ぶとそのコマンドが実行されます（`RuntimeCVarRead` 必要）。新しい名前を使ってください |
+| `SearchConsoleVariables` | ⚠️ `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` の**旧い名前**。呼ぶとそのコマンドが実行されます（`RuntimeCVarRead` 必要）。新しい名前を使ってください |
 | `ListPlayWorlds` | エンジンがいま保持しているプレイワールドをすべて返します — `PIEInstance`、`NetMode`（`Standalone` / `DedicatedServer` / `ListenServer` / `Client`）、`MapName`、`bIsPrimaryPIEInstance`、および `Count`。プレイしていないときもエラーではなく空のリストを返すため、プレイ開始前に呼んでも安全です。パラメータは一切取りません。ここで返る値がそのまま `TargetNetRole` / `TargetPIEInstance` に渡せます。Capability 不要 |
 
 > ⚠️ **破壊的変更 — `SetTimeScale` / `TeleportActor` / `PossessActor` / `ExecuteConsoleCommand` はエディタで開いているレベルに作用しなくなりました。** この 4 つは対象ワールドを世界種別で絞らずに解決していたため、プレイしていない状態では最初に見つかったワールド — つまり**編集中のレベル** — を掴み、実際にそこへ変更を適用していました。今後は適用されません。プレイセッションの外では失敗し、何も変更しません。拒否の形も変わり、`ExecutionFailed` ＋ `No active game world found.` から **`NotAllowed` ＋ `PIE is not running.`** になりました。この 4 つは実行中のゲームを対象とするコマンドです。編集中のレベルを変更したい場合は、対応する `UAIP.Editor.*` コマンドを使ってください。旧エラーコードや旧メッセージ文字列でパターンマッチしている箇所は更新が必要です。
@@ -5516,7 +5613,7 @@ Mass シミュレーションの元になるデータの読み取りと組み立
 | ✏️ `SetConsoleVariable` | 指定した CVar の値を設定（機密名・`ECVF_ReadOnly` 付きは拒否。`ECVF_Cheat` 付きは `AllowCheatCVarWrite` が有効でない限り拒否） |
 | ✏️ `ResetConsoleVariable` | 指定した CVar をデフォルト値にリセット（機密名・`ECVF_ReadOnly` 付きは拒否。`ECVF_Cheat` 付きは `AllowCheatCVarWrite` が有効でない限り拒否） |
 
-> **注意**: `UAIP.Runtime.World` にある旧 `GetConsoleVariable` / `SearchConsoleVariables` コマンド（旧バージョンでは `UAIP.Runtime.PIE` 配下に登録されていました）は非推奨です。引き続き動作しますが、本コマンド群を使用してください。
+> **注意**: `UAIP.Runtime.World.GetConsoleVariable` と `UAIP.Runtime.World.SearchConsoleVariables`（旧バージョンでは `UAIP.Runtime.PIE` 配下に登録されていました）は、上の読み取りコマンド 2 つの旧い名前になりました。引き続き動作し、これらのコマンドが実行されるので、必要な Capability・パラメーター・結果は同じで、応答に `DeprecationWarning` が付きます。新しい名前を使ってください。[旧いコマンド名とパラメーターのキー](#旧いコマンド名とパラメーターのキー)を参照してください。受け付けない `Pattern` の拒否文の言い回しは、旧い名前の 1.x の文と変わります。
 
 ---
 

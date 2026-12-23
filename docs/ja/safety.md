@@ -228,6 +228,36 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 定義表にないツールの引数と結果は記録上すべてマスクされます。対応する読み取りで明示要求・専用権限・起動設定がすべて揃った場合に限り、平文を `SecretFieldValues` に分けて返します。書き込み時のエコーバック（返却値）はマスクされたままです。
 
+### 統合が使えない型が関わる書き込み
+
+一部の型は、その分野を受け持つ UAIP の統合が判定します。書き込みに要る Capability は、その統合が決めます。統合が使えない間は、汎用のプロパティ書き込みがそれを確かめられないため、書き込みを断り、何も変えません。対象は次の型と、その派生クラス（Blueprint で作ったものを含む）です。
+
+| 分野 | 型 |
+|---|---|
+| アニメーション | Anim Graph のノード |
+| Behavior Tree | ノード、Blackboard のキーの型 |
+| マテリアル | 式 |
+| Sequencer | トラック |
+| Sound Cue | ノード |
+| EQS | Generator、Test |
+| Control Rig | Control Rig のクラス |
+| Conversation | ノード |
+| Enhanced Input | Trigger、Modifier |
+| Mass | Trait、スポーンデータの Generator |
+| Pose Search | 特徴チャンネル |
+| StateTree | スキーマと、Blueprint で作るタスク・評価器・条件 |
+
+- **書けるようにする方法。** 拒否には `Result.Reason` が付きます。値ごとの対処は[コマンド — 使えない統合と専用コマンドによる拒否](commands.md#使えない統合と専用コマンドによる拒否)を参照してください。多くの場合は、`UAIP.Core.ListIntegrations` を呼び、示されたプラグインを有効にしてエディタを再起動します。その後は型の Capability が通常どおり求められるので、プロパティを読み直して確認してください。使えない統合の型を書けるようにする Capability や設定はありません。
+- **統合が無くても判定できる型があります**（EQS など）。その書き込みはこの理由では断らず、今までどおり Capability を問います。
+- **参照へオブジェクトを入れる**場合も、書き込み先の型に関わらず確かめます。プロパティの名前と値を受け取る、他の分野のコマンドも同じです。確かめるのはオブジェクトのクラスです。参照を空にする書き込みは、この理由では断りません。
+- **複製。** 既存のオブジェクトを複製する書き込みは、中に含まれるオブジェクトの型と、一緒に写る参照の先の型も確かめます。もう使われていない残り物の型も数えます。統合が使える場合も、その Capability を求めます。避けるには、クラスを指定して新しく作り、要る値だけを書いてください。
+- **デリゲート。** デリゲートに関数を束縛するときは、束縛先のオブジェクトの型を確かめます。統合が使える場合は、その Capability を求めます。
+- **参照を含むコンテナの書き直し**は、変えていない要素も「入れる」と数えます。変える要素だけを指定して書いてください。
+
+### 専用コマンドで書くプロパティ
+
+プロパティや構造体のメンバーは、検証を行う専用コマンドに限定できます。そこへの汎用の書き込みは `InvalidParams`（`Reason: PropertyHasDedicatedCommands`）で断り、`Result.SuggestedCommands` に使うコマンドを挙げます。専用コマンド自身の Capability が求められます。`WriteRequirements` は、該当するメンバーを `MembersWithDedicatedCommands` に並べます。現時点で登録されたプロパティは無いため、この拒否はまだ起こりません。
+
 ### DefaultAllow（デフォルトで有効）
 
 設定不要で全セッションに付与されます。読み取り専用の観測と、一般的な非破壊操作をカバーします。
@@ -302,9 +332,9 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 | Capability | 有効になる操作 |
 |---|---|
-| `EditorActorEdit` | Level Editor でのアクターの生成・削除・トランスフォーム変更 |
+| `EditorActorEdit` | Level Editor でのアクターの生成・削除・トランスフォーム変更、`UAIP.Editor.Level.SelectActors` によるアクター選択の変更（`EditorInspect` も必要） |
 | `EditorLevelLoad` | エディタビューポートでのレベルオープン・新規作成 |
-| `EditorViewportControl` | Level Editor ビューポートカメラの操作 — `FocusOnActors`、`GetCameraTransform`、`SetCameraTransform` |
+| `EditorViewportControl` | Level Editor ビューポートカメラの操作 — `FocusOnActors`、`GetCameraTransform`、`SetCameraTransform`。UE 5.8 以前の `FocusOnActors` は `EditorInspect` も必要 |
 | `ActorComponentEdit` | **レベルに配置済みのアクター**に対するコンポーネントの追加・削除・付け替えと、そのプロパティの書き込み — `AddActorComponent`、`DeleteActorComponent`、`ReparentActorComponent`、`SetActorComponentProperty`。`EditorActorEdit` と分けてあるのは、変えるものが違うため — あちらはアクターそのものを動かし・消すもので、こちらはアクターが何でできていて、どう設定されているかを変えるもの。コンポーネントのプロパティの読み取り（`GetActorComponentProperty`）と一覧取得（`ListActorComponents`）には `EditorInspect` だけで足りる。値が参照や複合型である書き込みには、加えて `PropertyReferenceEdit` / `PropertyStructuredEdit` が必要 — どちらが要るかは先に `GetActorComponentProperty` を呼べば分かる |
 | `ComponentCustomTypeEdit` | そのクラスのコンポーネントの**インスタンス数が増える**操作で、かつそのクラスが `/Script/Engine` と `/Script/LiveLinkComponents` のいずれでも宣言されていない場合に、コマンド自身の Capability に**加えて**必要になる（プロジェクトの C++ が定義したコンポーネント、他プラグイン（Niagara などエンジン同梱プラグインを含む）が定義したもの、Blueprint 由来のコンポーネントクラスが該当）。該当する 3 コマンドが共有する — `AddActorComponent`（インスタンス側。`ActorComponentEdit` と併用）と `AddBlueprintComponent` / `DuplicateBlueprintComponent`（Blueprint / SCS 側。`BlueprintComponentEdit` と併用）。1 つの名前に統一しているのは、片方の経路にだけ付与しても、もう一方から同じクラスへ到達できてしまわないようにするため。⚠️ **Blueprint 側の 2 コマンドにとっては挙動の変更です** — 下の Note を参照。コンポーネントの削除・リネーム・付け替え・プロパティ書き込みは対象**外**（いずれもインスタンス数を増やさないため） |
 | `PropertyEdit` | 詳細パネル経由でのアクター / アセットプロパティの読み書き（`GetActorProperty`、`SetActorProperty`、`GetAssetProperty`、`SetAssetProperty` など）。⚠️ `SetAssetProperty` は、専用のコマンドが扱う Blueprint の中のオブジェクト — ウィジェット、ウィジェットのスロットやアニメーション、Blueprint で追加したコンポーネント、コンポーネントの構成、グラフやノード、クラスの既定値 — を書かなくなった。このため `PropertyEdit` で `WidgetPropertyEdit`・`BlueprintComponentEdit`・`BlueprintGraphEdit` など、それらのコマンドの Capability を迂回することはできない。拒否のメッセージが使うべきコマンドを示す。[コマンド — UAIP.Editor.Property](commands.md#uaipeditorproperty) を参照 |
@@ -373,8 +403,8 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 | Capability | 有効になる操作 |
 |---|---|
-| `PhysicsAssetEdit` | Physics Asset のシェイプと制約の追加・削除・変更 |
-| `PhysicsBodyEdit` | Physics Asset ボディの追加・削除およびボディプロパティの変更（PhysicsMode、MassScale、CollisionProfile、Damping、Offset） |
+| `PhysicsAssetEdit` | Physics Asset のシェイプと制約の追加・削除・変更。`SetBodyPhysicsMode` と `SetBodyMassScale` にも `PhysicsBodyEdit` とあわせて必要 |
+| `PhysicsBodyEdit` | Physics Asset ボディの追加・削除およびボディプロパティの変更（PhysicsMode、MassScale、CollisionProfile、Damping、Offset）。`SetBodyPhysicsMode` と `SetBodyMassScale` は `PhysicsAssetEdit` も必要 |
 
 #### Skeleton / SkeletalMesh 編集
 
@@ -478,7 +508,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 有効になる操作 |
 |---|---|
-| `SequencerStructureEdit` | トラック・セクションの追加・削除、再生範囲の設定 |
+| `SequencerStructureEdit` | トラック・セクションの追加・削除、再生範囲の設定。`UAIP.Editor.Assets.CreateAsset` / `OpenAsset` / `CloseAsset` でレベルシーケンスを作成・開閉するときにも必要 |
 | `SequencerKeyframeEdit` | Sequencer チャンネルへのキーフレーム追加・削除・値編集 |
 | `SequencerBindingEdit` | Level Sequence へのアクター Possessable バインドの追加・削除 |
 | `SequencerPlaybackControl` | Sequencer 再生状態の制御（Play、Pause、SetPlayheadFrame、SetPlaybackSpeed、SetLoopMode）。ControlRig の選択・視点のコマンド `SelectControl`・`SelectMirroredControls`・`ClearControlSelection`・`FrameControlSelection`（`Toolset.Editor.ControlRig.*` ブリッジ）にも必要。⚠️ この 4 本は以前は `EditorInspect` だけで動いていました。今は ReadOnly モードで断られますが、Play / Simulate セッション中も動きます |
@@ -537,7 +567,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ViewModelBindingEdit` | WidgetBlueprint への View Binding / View Event の追加・削除・更新、ViewModel プロパティの追加・削除（`AddViewBinding`、`RemoveViewBinding`、`UpdateViewBinding`、`SetViewBindingEnabled`、`SetViewBindingConversionFunction`、`SetViewBindingExecutionMode`、`AddViewEvent`、`RemoveViewEvent`、`AddViewModelProperty`、`RemoveViewModelProperty`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューを書くときにも、`ViewModelSourceEdit` とあわせて要る |
+| `ViewModelBindingEdit` | WidgetBlueprint への View Binding / View Event の追加・削除・更新、ViewModel プロパティの追加・削除（`AddViewBinding`、`RemoveViewBinding`、`UpdateViewBinding`、`SetViewBindingEnabled`、`SetViewBindingConversionFunction`、`SetViewBindingExecutionMode`、`AddViewEvent`、`RemoveViewEvent`、`AddViewModelProperty`、`RemoveViewModelProperty`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューを書くときにも、`ViewModelSourceEdit` とあわせて要る。`AddViewModelProperty` には `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要 |
 | `ViewModelSourceEdit` | WidgetBlueprint への ViewModel 接続管理（`AddViewModelToWidget`、`RemoveViewModelFromWidget`、`RenameViewModelInWidget`、`ReparentViewModelInWidget`、`SetViewModelSource`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューを書くときにも、`ViewModelBindingEdit` とあわせて要る |
 
 #### Curve 編集
@@ -634,7 +664,7 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ToolsetEditDuringPlaySession` | Play / Simulate セッションの最中に、エディタを変更する Toolset ブリッジのコマンドを実行する。デモ版には含まれません（`NotInThisEdition`） |
+| `ToolsetEditDuringPlaySession` | Play / Simulate セッションの最中に、エディタを変更する Toolset ブリッジのコマンドを実行する。`CreateCueNotifyAsset`・`ExecuteCueOnSelectedActor` と、`CreateAsset` によるレベルシーケンス作成の同じ拒否も解禁する。デモ版には含まれません（`NotInThisEdition`） |
 
 書き込みを行う Toolset ブリッジのコマンドは、Play / Simulate セッションの最中は、引数の検査より前に `NotAllowed` で断られます。メッセージは理由を示し、この Capability の名前を挙げます。読み取りだけのブリッジと、セッション中に動くことを意図したもの（Play の開始と停止、Slate Inspector の UI 操作、アセットの選択と開く操作、ログ詳細度の設定、Animation Assistant の再生・表示のコマンド、Niagara の `SetSystem` / `SetVariable`、ControlRig のアニメーションモード設定と選択のコマンド）は対象外です。`ToolsetEditDuringPlaySession` は DefaultDenied です。`+AllowedCapabilities=ToolsetEditDuringPlaySession` で付与します（`ReloadCapabilities` で再起動なしに反映できます）。セッションを伴わない呼び出し（`SessionId` なしの直接の HTTP リクエスト）は、これでは解禁されません。`DeniedCapabilities` にこの名前を書いたセッションは、許可を求める案内なしで断られます。
 
@@ -666,7 +696,7 @@ UE 5.8 未満の、描画しないエディタ（`-RenderOffScreen` を付けて
 
 | Capability | 有効になる操作 |
 |---|---|
-| `RuntimeCVarRead` | エンジン全体の CVar 値の読み取り — `UAIP.Runtime.Engine.CVar.GetConsoleVariable`、`SearchConsoleVariables`（`UAIPRuntimeEngineManagement` 所有） |
+| `RuntimeCVarRead` | エンジン全体の CVar 値の読み取り — `UAIP.Runtime.Engine.CVar.GetConsoleVariable`、`SearchConsoleVariables`（`UAIPRuntimeEngineManagement` 所有）。旧い名前の `UAIP.Runtime.World.GetConsoleVariable` と `SearchConsoleVariables` もこれらのコマンドを実行するので、同じ Capability が要ります |
 | `RuntimeCVarWrite` | CVar 値の設定・リセット — `UAIP.Runtime.Engine.CVar.SetConsoleVariable`、`ResetConsoleVariable`（機密名・`ECVF_ReadOnly` は拒否、`ECVF_Cheat` 付きはさらに `AllowCheatCVarWrite` SafetyPolicy スイッチが必要、`UAIPRuntimeEngineManagement` 所有） |
 | `CVarInspect` | センシティブパターンフィルタリング付き CVar 検索 — `Toolset.Editor.Toolset.EngineManagement.SearchCVars` bridge と、その非推奨の別名 `Toolset.Editor.Toolset.World.SearchCVars`（どちらも同じ Capability で動作。`UAIPEditorEngineManagement` 所有） |
 | `RuntimeActorManipulation` | PIE 中のアクタースポーン・破棄・テレポート・Possess |
@@ -1146,7 +1176,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | `NiagaraEmitterEdit` 🧩 | Niagara System へのエミッター追加・削除・設定 |
 | `NiagaraStackEdit` 🧩 | Niagara エミッターへのモジュール追加・削除・スタック入力パラメータの設定、レンダラーデータの書き込み（`SetRendererData`。ネイティブ / ブリッジ共通） |
 | `NiagaraStackAutoFix` 🧩 | Niagara スタック診断 Issue の自動修正 |
-| `NiagaraReferenceEdit` 🧩 | `AddSetParameterEntry` / `AddSetParametersModule` が、型がデータインターフェースまたはオブジェクト参照であるパラメータへ `DefaultValue` を指定する場合に `NiagaraStackEdit` に加えて必要。値はオブジェクトパスで渡し、`FNiagaraVariant` のデータインターフェース / オブジェクト専用スロットへ保存されるため、参照は正しく保持されます — 他のパラメータ型が使うバイト列へ詰め込まれるわけではありません。書き込み実行時にパラメータの型から決まるため、どちらのコマンドの宣言する `RequiredCapabilities` にも現れません — [Level / アクター / プロパティ編集](#level--アクター--プロパティ編集) の Note を参照。`DefaultValue` を指定しない場合は追加の Capability は不要です。⚠️ 実運用で到達できるのは**データインターフェース**型だけです。`UTexture2D` のような通常のオブジェクト型は、この Capability が参照されるより前に、パラメータ型名の許可リストの段階で拒否されます |
+| `NiagaraReferenceEdit` 🧩 | [公式 Toolset を名前で実行する入口](commands.md#公式-toolset-を名前で実行する)の同名のツールでも、オブジェクトやデータインターフェースの値を書くときに必要。`AddSetParameterEntry` / `AddSetParametersModule` が、型がデータインターフェースまたはオブジェクト参照であるパラメータへ `DefaultValue` を指定する場合に `NiagaraStackEdit` に加えて必要。値はオブジェクトパスで渡し、`FNiagaraVariant` のデータインターフェース / オブジェクト専用スロットへ保存されるため、参照は正しく保持されます — 他のパラメータ型が使うバイト列へ詰め込まれるわけではありません。書き込み実行時にパラメータの型から決まるため、どちらのコマンドの宣言する `RequiredCapabilities` にも現れません — [Level / アクター / プロパティ編集](#level--アクター--プロパティ編集) の Note を参照。`DefaultValue` を指定しない場合は追加の Capability は不要です。⚠️ 実運用で到達できるのは**データインターフェース**型だけです。`UTexture2D` のような通常のオブジェクト型は、この Capability が参照されるより前に、パラメータ型名の許可リストの段階で拒否されます |
 
 #### World Partition 編集
 
@@ -1534,7 +1564,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowProjectNetDriverNetModeQuery` | `False` | 実行時コマンドが、プレイワールドの NetMode（と一時停止中かどうか）を通常の方法でエンジンに問い合わせることを許可する。この方法はネットドライバーの override できるサーバー判定に届きます。既定では、UAIP はエンジン自身の override できない状態から NetMode を求めるので、読み取り専用のコマンドの中でプロジェクトのネットドライバーのコードが実行されることはありません。プロジェクトのネットドライバーが「サーバーであること」の意味を変えていない限り、答えは同じです。そのようなドライバーのときだけオンにしてください。オンの間は、読み取り専用の実行時コマンドが、`ReadOnly` の下でもゲームループが止まっている間でもそのプロジェクトのコードを実行し、エディタまたはゲームは読み込み時に警告を 1 回出します。起動引数: `-uaip-policy-allow-project-net-driver-net-mode-query=True`。再起動後に効きます。`QueryCapabilities` の `OperationalConstraints` には出ません |
 | `AllowedCapabilities` | 空 | DefaultDenied の Capability を解除（`+` 付きで 1 行に 1 つ） |
 | `DeniedCapabilities` | 空 | DefaultAllow の Capability を全セッションから取り除く |
-| `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
+| `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。改名したコマンドは、旧い名前と新しい名前のどちらを書いても両方をブロックする（[詳細](#改名したコマンドの-deniedcommands-と-starvedtickallowlist)）。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
 | `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映） |
 
 **CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory`・`AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
@@ -1596,6 +1626,12 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 - **確認方法。** `QueryCapabilities` が `OperationalConstraints.IsSecretValueInFingerprintAllowed` として報告します（キーは単数形で、設定の名前は `AllowSecretValuesInFingerprints` です）。
 - **影響する場所。** `RemoveSubsonicParameter` が、秘密の値だけが変わったイベントを `AffectedEvents` に載せるかも、これで決まります（両方の鍵がそろえば載ります）。また、`Modifiers` の配列が秘密と宣言されたアクションで、古い Modifier の `Index` を検出する働きも戻ります。
 
+### 改名したコマンドの DeniedCommands と StarvedTickAllowList
+
+改名したコマンドは、旧い名前でも新しい名前でも呼べます（[旧いコマンド名とパラメーターのキー](commands.md#旧いコマンド名とパラメーターのキー)を参照）。`DeniedCommands` には、どちらの名前を書いても両方の呼び方が断られます。既存の行は書き直さなくても効き続けます。効いた行の名前が呼ばれた名前と違うときは、拒否文に ini に書いた名前も出ます。`StarvedTickAllowList` も同じで、どちらの名前で書いても両方が許可されます。
+
+確かめること: CVar の旧い名前（`UAIP.Runtime.World.GetConsoleVariable` または `SearchConsoleVariables`）だけを `DeniedCommands` に書いていた環境では、`UAIP.Runtime.Engine.CVar.GetConsoleVariable` や `SearchConsoleVariables` も断られるようになります。2 つの名前は同じコマンドなので、新しい名前だけを許可したいなら、その行を消してください。
+
 ### 判定の順序と、コマンドが宣言するフラグ
 
 各コマンドは自身が必要とする安全フラグを宣言し、UAIP はコマンド実行前にそれらを評価します。呼び出しは次の順序で判定され、最初に満たされなかった条件のエラーが返されます。
@@ -1628,7 +1664,7 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 - `DeleteDataLayerAsset`・`DeleteHLODs`
 - `DeleteGameFeaturePlugin`と、`CreateGameFeaturePlugin`（新しいプラグインをディスクに書き出すため）
 - `SetProjectSetting`（設定オブジェクトを ini ファイルへ保存するため。以前は `ExecutionFailed` と独自の文言で断っていましたが、下の共通の文言になりました）
-- ディスクに書く Toolset 版のコマンドは、Toolset を呼ぶ前に断られます。`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.SetPluginEnabled`・`UpdatePluginDescriptor`・`AddPluginDependency`・`RemovePluginDependency`、Toolset 版 `CreateGameFeaturePlugin` です。保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）も断られます。`DisableSave` を判定するコマンドは、どれも同じ判定と同じ文言なので、native のコマンドと対応する Toolset 版で食い違うことはありません。⚠️ 保存を伴う native の MetaHuman のコマンド 5 本は、以前は `Persisting operations ...` の文言で断っていましたが、下の文言に変わりました。
+- ディスクに書く Toolset 版のコマンドは、Toolset を呼ぶ前に断られます。`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.SetPluginEnabled`・`UpdatePluginDescriptor`・`AddPluginDependency`・`RemovePluginDependency`、Toolset 版 `CreateGameFeaturePlugin` です。保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）も断られます（native の MetaHuman `SetBodyShape`・`SetBodyConstraints`・`SetSkinTone`・`SetSkinSettings`・`SetEyeColor`・`SetEyeSettings`・`SetMakeupSettings`・`SetHeadModelSettings`・`SetFaceEvaluationSettings` を含みます）。`DisableSave` を判定するコマンドは、どれも同じ判定と同じ文言なので、native のコマンドと対応する Toolset 版で食い違うことはありません。⚠️ 保存を伴う native の MetaHuman のコマンド 5 本は、以前は `Persisting operations ...` の文言で断っていましたが、下の文言に変わりました。
 
 拒否の文言は "Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup." で、何も削除・移動・リネームされません。これらのコマンドでは、この判定を PIE 中かどうかの判定やエディタの状態の確認より先に行うので、PIE 中に依頼しても `NotAllowed` ではなく `PolicyViolation` が返ります。`RestartEditor` と `ShutdownEditor` は、`SaveAll: true` を明示したときだけ拒否されます。以前から `DisableSave` で拒否していたコマンドは、それぞれの文言のままです。それ以外の方法でディスクに書くコマンド（GameplayTag や PrimaryAssetType の設定ファイルへの書き込み、サンドボックスの変更の確定、Niagara の Blueprint ラッパーや Groom の作成など）は `DisableSave` を確認しません。
 
@@ -1658,12 +1694,12 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 | `EngineVersion` | 現在動作しているものとは異なるエンジンバージョンを必要とする（特定のリリースで導入された、または特定のリリースまでしか存在しない API など） | エンジンバージョンを上げる、または下げる |
 | `BuildConfiguration` | このプロセスがビルドされていないビルド構成を必要とする（Developer Tools・Editor ターゲットなど） | 必要な構成でリビルドする |
 | `ExecutionEnvironment` | この実行環境が提供していないインフラを必要とする（レンダーハードウェアインターフェース、対話セッション、オプションの Runtime プラグインが登録するモジュラー機能クライアントなど） | 別の実行環境で動かす |
-| `OptionalPluginDisabled` | このバイナリには、依存先のオプションプラグインへの対応が一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する | **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します。Shipping のゲームには `.uproject` で有効にした統合だけが入ります。テストには Development のパッケージを使うか、UAIP をプロジェクトの `Plugins` フォルダーに置いてそこでプラグインを有効にしてください。UAIP をエンジンにインストールしていて（Fab 配布版など）Shipping 以外のゲームでこの値が出るのは、UAIP をビルドしたエンジンにそのプラグインが無かったためです。UAIP をプロジェクトの `Plugins` フォルダーへ移し、プロジェクトと一緒にコンパイルしてください。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（ヒント付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。上記の [Capability リファレンス](#capability-リファレンス) と `UAIP.Core.ListIntegrations` を参照 |
+| `OptionalPluginDisabled` | 依存先のオプションプラグインを使えない。汎用コマンド以外では、そのプラグインへの対応が、このバイナリには一切コンパイルされていない — この UAIP バイナリがビルドされた時点のエンジンに、そのプラグインが存在しなかったことを意味する。汎用コマンド（[公式 Toolset を名前で実行する](commands.md#公式-toolset-を名前で実行する)）では、ツールが必要とするプラグインが無効か、導入されていない。`UnavailableDetailMessage` は `Required plugin is disabled: <プラグイン名>.` | 汎用コマンド以外: **「プラグインを有効化して再起動する」はここでは何も解決しません。** エディタビルドでは、そのプラグインを含むエンジンバージョン向けの UAIP ビルドが対処です（ソースビルドの場合は、そのエンジンにプラグインを追加してリビルドする）。パッケージ化ゲームでは、`.uproject` でプラグインを有効化し、再度パッケージ化します。Shipping のゲームには `.uproject` で有効にした統合だけが入ります。テストには Development のパッケージを使うか、UAIP をプロジェクトの `Plugins` フォルダーに置いてそこでプラグインを有効にしてください。UAIP をエンジンにインストールしていて（Fab 配布版など）Shipping 以外のゲームでこの値が出るのは、UAIP をビルドしたエンジンにそのプラグインが無かったためです。UAIP をプロジェクトの `Plugins` フォルダーへ移し、プロジェクトと一緒にコンパイルしてください。プラグインが単に無効なだけで存在はしている場合、この値にはなりません — その場合は代わりに（ヒント付きの）`CommandNotFound`、または Toolset ブリッジなら `ExecutionEnvironment` として現れます。上記の [Capability リファレンス](#capability-リファレンス) と `UAIP.Core.ListIntegrations` を参照。汎用コマンド: メッセージが示すプラグインを有効化して（導入されていなければ導入して）、エディタを再起動する |
 | `EngineApiNotExported` | サポート対象のどのエンジンバージョンでもプラグインへエクスポートされないエンジン側 API に依存している | エンジンバージョンの変更やプラグインの切り替えでは解決しない — 別の経路（例: エディタスクリプティング経由で同じ効果に到達する Toolset ブリッジコマンド）を探す |
-| `DelegationTargetMissing` | 委譲先の外部サーフェス（Toolset ブリッジのターゲット）に、サポート対象のどのエンジンバージョンも実際には宣言していない関数を呼び出しており、実装へ到達する手段がそもそも存在しない | これも解決しない — そのサーフェスを持つプラグイン自体はすでに有効になっている場合がある。同じ操作を行うネイティブコマンドがあれば、それを使う |
+| `DelegationTargetMissing` | コマンドの委譲先である Toolset の関数を呼び出せない。Toolset ブリッジコマンドでは、サポート対象のどのエンジンバージョンもその関数を宣言しておらず、実装へ到達する手段がそもそも存在しない。汎用コマンド（[公式 Toolset を名前で実行する](commands.md#公式-toolset-を名前で実行する)）では、ツールは定義表にあるが、実行中のエディタに登録されていない。原因は区別しない（例: エンジンの任意コンテンツを入れていない） | ブリッジコマンド: これも解決しない — そのサーフェスを持つプラグイン自体はすでに有効になっている場合がある。同じ操作を行うネイティブコマンドがあれば、それを使う。汎用コマンド: ツールが必要とする任意コンテンツとプラグインが導入・有効化されているかを確かめ、エディタを再起動する |
 | `SafetyPolicyDisabled` | 環境にもビルドにも欠けているものは無い — 既定で無効な SafetyPolicy フラグでゲートされており、そのフラグがこのプロセスでオフになっている | `Config/DefaultUAIP.ini` でそのフラグを設定して再起動する（`ErrorMessage` がフラグ名を名指しする）。`AllowCapabilityReload=True` の環境なら `UAIP.Core.ReloadCapabilities` で再起動なしに反映できる |
 
-`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は、いずれも人間が変更できるものを指します。`EngineApiNotExported` と `DelegationTargetMissing` はそうではありません — ini フラグ、Capability 付与、エンジンバージョン、プラグインの切り替えのいずれも解決しません。取れる手段は別の経路を探すことだけです。`SafetyPolicyDisabled` だけは性質が異なり、**唯一 ini の問題である値**です。`Config/DefaultUAIP.ini` への `AllowedCapabilities` / `DeniedCapabilities` と同種の編集で解決する値はこれだけです。**その 1 件を除き、`UnavailableDetail` のどの値も `AllowedCapabilities` / `DeniedCapabilities` の編集では解決しません** — 上記の `CapabilityNotAvailable` や `PolicyViolation` と異なり、`UnavailableDetail` はそれ以外では Capability の話ではありません。
+`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は、いずれも人間が変更できるものを指します。`EngineApiNotExported` と、Toolset ブリッジコマンドの `DelegationTargetMissing` はそうではありません — ini フラグ、Capability 付与、エンジンバージョン、プラグインの切り替えのいずれも解決しません。取れる手段は別の経路を探すことだけです。汎用コマンドの `DelegationTargetMissing` は、ツールが必要とするものを導入・有効化すれば解決する場合があります。`SafetyPolicyDisabled` だけは性質が異なり、**唯一 ini の問題である値**です。`Config/DefaultUAIP.ini` への `AllowedCapabilities` / `DeniedCapabilities` と同種の編集で解決する値はこれだけです。**その 1 件を除き、`UnavailableDetail` のどの値も `AllowedCapabilities` / `DeniedCapabilities` の編集では解決しません** — 上記の `CapabilityNotAvailable` や `PolicyViolation` と異なり、`UnavailableDetail` はそれ以外では Capability の話ではありません。
 
 `Available: false` のコマンドを名前で呼び出すと失敗しますが、**返る ErrorCode は detail によって変わります**。環境・ビルドに関する 6 値（`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` / `EngineApiNotExported` / `DelegationTargetMissing`）は `AbilityUnavailable`（HTTP 501「ここでは実行できない」）で失敗します。`SafetyPolicyDisabled` と `Unspecified` は `PolicyViolation`（HTTP 403）で失敗します — この 2 つだけが「設定を変えれば直る」に当てはまるためです。`ErrorMessage` にはいずれの場合も同じ情報が繰り返されます：`"Command '<name>' is not available (<UnavailableDetail>): <UnavailableDetailMessage>"` — `UnavailableDetail` が `Unspecified` の場合は、従来からの汎用的な文 `"... is not available in the current SafetyPolicy configuration."` になります。
 
@@ -1681,7 +1717,7 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 | `PolicyViolation: Capability '<name>' is denied by SafetyPolicy`（または `Capability is denied by SafetyPolicy: <name>`） | その Capability が `DeniedCapabilities` に書かれている（拒否はあらゆる付与とロールに優先する） | `[UAIP.SafetyPolicy]` の `DeniedCapabilities` から該当行を削除して再起動。ロールの変更や `AllowedCapabilities` の追記では解除されない |
 | `PolicyViolation: Scenario execution is not enabled` | シナリオルートのオプトイン不足 | `config.json` に `"enable_scenario": true` を追加 |
 | `PolicyViolation: Command is denied` | コマンドが `DeniedCommands` に入っている | ini から該当エントリを削除して再起動 |
-| `PolicyViolation: ... is not available (<UnavailableDetail>): ...` | `UnavailableDetail` で絞り込まれた `HandlerUnavailable` 拒否（上記参照） | 詳細による：`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は変更できるものを指す。`EngineApiNotExported` / `DelegationTargetMissing` はそうではなく、別の経路を探す |
+| `PolicyViolation: ... is not available (<UnavailableDetail>): ...` | `UnavailableDetail` で絞り込まれた `HandlerUnavailable` 拒否（上記参照） | 詳細による：`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` は変更できるものを指す。`EngineApiNotExported` と、ブリッジコマンドの `DelegationTargetMissing` はそうではなく、別の経路を探す。汎用コマンドの `DelegationTargetMissing` は、ツールが必要とする任意コンテンツとプラグインを確かめる |
 | 🧩 コマンドで `CommandNotFound` | オプションプラグインが無効、このエンジンバージョンに存在しない、または（状態が `CompiledOut` の場合）ビルド時に有効と判定されなかった・エンジンバージョンが古いためこのバイナリに組み込まれていない | `ErrorMessage` を読む — 統合名・状態・具体的な対処が書かれている。多くの場合はプラグインを有効化してエディタを再起動するだけでよい。このエンジンバージョンにそもそもプラグインが無い場合は、どの設定でも解決しない。`UAIP.Core.ListIntegrations` ですべての統合の状態を一度に確認できる |
 
 ---

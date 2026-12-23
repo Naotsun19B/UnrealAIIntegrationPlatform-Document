@@ -50,6 +50,8 @@ Check `ErrorCode` first. `Result.Toolset` and `Result.Tool` retain the registere
 
 The **Stable** contract covers name construction (`Toolset.<Toolset>.<Tool>`, with a qualifier after the prefix on collision), the input and output envelopes, refusal codes and `Reason`. Upstream names, arguments and return shapes may change with UE. See [Toolset permissions](safety.md#toolset).
 
+For the Niagara tools `AddSetParameterEntry` and `AddSetParametersModule`, writing an object or data interface value also requires `NiagaraReferenceEdit`. It is checked from the arguments when the tool is called, so `DescribeCommand` does not list it under conditional capabilities; the refusal message names it.
+
 ## UAIP commands vs Toolset bridge commands
 
 UAIP exposes two categories of commands:
@@ -125,12 +127,12 @@ It is visible from `uaip_describe_command` on any command, whether or not it is 
 | `EngineVersion` | The command needs an engine version other than the one currently running (an API only introduced in, or only surviving up to, a specific release) | Raising or lowering the engine version |
 | `BuildConfiguration` | The command needs a build configuration this process was not built with (e.g. Developer Tools, an Editor target) | Rebuilding with the required configuration |
 | `ExecutionEnvironment` | The command needs infrastructure this execution environment does not provide (e.g. a render hardware interface, an interactive session, a modular-feature client an optional runtime plugin registers) | Running under a different execution environment |
-| `OptionalPluginDisabled` | The command depends on an optional plugin this binary has no compiled-in support for at all — the plugin was absent from the engine this UAIP build was compiled against | **Enabling the plugin and restarting fixes nothing here.** On an editor build, the fix is a UAIP build for an engine version that includes the plugin (for a source build: add the plugin to that engine and rebuild). On a packaged game, enable the plugin in the `.uproject` and package again (a Shipping game includes only the integrations the `.uproject` enables; a Development package builds in every integration whose plugin exists). A plugin that is merely *disabled*, not absent, never produces this value — that shows up as `CommandNotFound` (with a remedy) or, for a Toolset bridge, `ExecutionEnvironment` instead — see [`UAIP.Core.ListIntegrations`](#uaipcore) |
+| `OptionalPluginDisabled` | An optional plugin the command depends on cannot be used. On any command other than a generic one, this binary has no compiled-in support for the plugin at all — it was absent from the engine this UAIP build was compiled against. On a generic command ([Official Toolsets by name](#official-toolsets-by-name)), the plugin the tool requires is disabled or not installed; `UnavailableDetailMessage` is `Required plugin is disabled: <PluginName>.` | Any other command: **enabling the plugin and restarting fixes nothing here.** On an editor build, the fix is a UAIP build for an engine version that includes the plugin (for a source build: add the plugin to that engine and rebuild). On a packaged game, enable the plugin in the `.uproject` and package again (a Shipping game includes only the integrations the `.uproject` enables; a Development package builds in every integration whose plugin exists). A plugin that is merely *disabled*, not absent, never produces this value — that shows up as `CommandNotFound` (with a remedy) or, for a Toolset bridge, `ExecutionEnvironment` instead — see [`UAIP.Core.ListIntegrations`](#uaipcore). Generic command: enable the plugin named in the message (install it first if it is not installed), then restart the editor |
 | `EngineApiNotExported` | The command depends on an engine-side API that is never exported to a plugin, on any supported engine version | Nothing an engine-version change or a plugin toggle fixes — look for a different code path (e.g. a Toolset bridge command reaching the same effect through editor scripting) |
-| `DelegationTargetMissing` | The command forwards to a function on an external surface (a Toolset bridge target) that no supported engine version actually declares, so the call could never reach an implementation | Nothing here either — the plugin owning that surface may already be enabled; use a native command covering the same operation, where one exists |
+| `DelegationTargetMissing` | The function the command forwards to on a Toolset is not there to call. On a Toolset bridge command, no supported engine version declares it, so the call could never reach an implementation. On a generic command ([Official Toolsets by name](#official-toolsets-by-name)), the tool is in the definition table but is not registered in the running editor; the cause is not distinguished (for example, optional engine content that is not installed) | Bridge command: nothing here either — the plugin owning that surface may already be enabled; use a native command covering the same operation, where one exists. Generic command: check that the optional content and plugins the tool needs are installed and enabled, then restart the editor |
 | `SafetyPolicyDisabled` | Nothing about the environment or the build is missing: the command is gated behind a deny-by-default SafetyPolicy flag that is off in this process | Setting that flag in `Config/DefaultUAIP.ini` and restarting — the `ErrorMessage` names the flag. Where `AllowCapabilityReload=True`, `UAIP.Core.ReloadCapabilities` applies the edit without a restart |
 
-`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` all name something a human can change. `EngineApiNotExported` and `DelegationTargetMissing` do not — no ini flag, capability grant, engine version, or plugin toggle changes either of them; the only way forward is a different code path. `SafetyPolicyDisabled` is the odd one out: it is the one value that *is* an ini question, and the only one an `AllowedCapabilities` / `DeniedCapabilities`-style edit to `Config/DefaultUAIP.ini` resolves.
+`EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` all name something a human can change. `EngineApiNotExported` does not, and neither does `DelegationTargetMissing` on a Toolset bridge command — no ini flag, capability grant, engine version, or plugin toggle changes either of them; the only way forward is a different code path. On a generic command, installing or enabling what the tool needs can resolve `DelegationTargetMissing`. `SafetyPolicyDisabled` is the odd one out: it is the one value that *is* an ini question, and the only one an `AllowedCapabilities` / `DeniedCapabilities`-style edit to `Config/DefaultUAIP.ini` resolves.
 
 Calling a command by name while it is `Available: false` fails, and **which error code comes back depends on the detail**. The six values that name something about the environment or the build — `EngineVersion` / `BuildConfiguration` / `ExecutionEnvironment` / `OptionalPluginDisabled` / `EngineApiNotExported` / `DelegationTargetMissing` — fail with `AbilityUnavailable` (HTTP 501, "this cannot be done here"). `SafetyPolicyDisabled` and `Unspecified` fail with `PolicyViolation` (HTTP 403), because those are the two cases where flipping a setting really is the answer. `ErrorMessage` restates the same information either way: `"Command '<name>' is not available (<UnavailableDetail>): <UnavailableDetailMessage>"` — or, when `UnavailableDetail` is `Unspecified`, the older generic sentence `"... is not available in the current SafetyPolicy configuration."`.
 
@@ -341,8 +343,11 @@ The matching `Get*` command attaches a `WriteRequirements` object to the value i
 |---|---|
 | `RequiredCapabilities` | the capability names that command's own write path looks up, so granting them actually unblocks the write |
 | `HeldCapabilities` / `MissingCapabilities` | the same names split by whether the session that issued the read holds them |
-| `IsWritable` / `RefusalReason` | whether the property's type and flags permit a write at all, whatever the session holds |
+| `IsWritable` / `RefusalReason` | whether a write is possible at all, whatever the session holds: the property's type and flags, a property reserved for dedicated commands, and an [unavailable integration](#refusals-for-unavailable-integrations-and-dedicated-commands) |
 | `WriteInputForm` | `TextOrJson`, `JsonOnly` or `None` — which input field the value has to be supplied in. `None` accompanies `IsWritable: false`: no input form is accepted and no capability changes that |
+| `SuggestedCommands` | present only when a command can help: the dedicated commands for this property, or `UAIP.Core.ListIntegrations` for some unavailable integrations |
+| `MembersWithDedicatedCommands` | members inside the value that only a dedicated command may write; writing a value that includes one is refused, even though `IsWritable` stays `true`. Each element has `OwningType`, `PropertyName` and `SuggestedCommands` (omitted if no command is usable). Empty when there are none; absent when the value was not searched (the Anim Notify, Behavior Tree, World Conditions and Pose Search reads, Niagara stack inputs, StateTree root parameters of an unwritable type, or an unresolved path). No property is registered this way at present, so the array is empty today |
+| `IsDegraded` / `Limitations` | present only when part of the report could not be determined. Each `Limitations` element has `Reason` and `Fields` (the keys affected): `Reason: OwningTypeDomainUnavailable` (the integration for the target's type is unavailable, so the capability lists omit what it would ask) or `Reason: PropertyPathNotResolved` (the path could not be resolved, so the value was not searched) |
 
 A few commands decide writability on their own terms and do not attach this report. For those, attempt the write: the refusal names the capability that is missing. The guidance is what is absent, not the way forward.
 
@@ -366,6 +371,27 @@ The value maps themselves (`Properties`, `Params`) did not change shape, so a ca
 
 > ⚠️ **Breaking change**: `GetAnimNotifyClassSchema` and `GetPoseSearchChannelClassSchema` used to report this per property directly on the property entry, under their own names — `bIsWritable`, `NotWritableReason`, `WriteInputForm` and `RequiredCapabilities` — with no `HeldCapabilities` / `MissingCapabilities` at all. Both now attach the identical nested `WriteRequirements` object shown above instead, so a caller still reading the old flat names finds nothing there. Read `WriteRequirements.IsWritable`, `.RefusalReason`, `.WriteInputForm` and `.RequiredCapabilities`; `.HeldCapabilities` / `.MissingCapabilities` are new information, not a renamed field. Nothing about which properties are writable, or what a write needs, changed — only where the answer is reported. With this, every UAIP read command that reports what a write would take now uses the same shape.
 
+#### Refusals for unavailable integrations and dedicated commands
+
+A write is refused when the [type it involves belongs to an integration that is not available](safety.md#writes-that-involve-a-type-whose-integration-is-not-available), or when the property is reserved for [dedicated commands](safety.md#properties-written-through-dedicated-commands). Nothing is changed.
+
+| `Reason` | `ErrorCode` | When | What to do | `Result.SuggestedCommands` |
+|---|---|---|---|---|
+| `IntegrationLoading` | `TooManyRequests` | the integration is still loading | wait and try again. An `IsWritable: false` read during this time is temporary | none |
+| `ExecutionEnvironment` | `AbilityUnavailable` | a required plugin is disabled or missing, a dependency is not loaded, the integration does not apply to how the editor was started, or it failed to load | check `UAIP.Core.ListIntegrations`; usually enable the plugin and restart | `UAIP.Core.ListIntegrations` |
+| `OptionalPluginDisabled` | `AbilityUnavailable` | this UAIP build does not contain the integration | use a build that does | `UAIP.Core.ListIntegrations` |
+| `EngineVersion` | `AbilityUnavailable` | the integration needs another engine version | use that engine version and its UAIP | `UAIP.Core.ListIntegrations` |
+| `TypeJudgeNotRegistered` | `InternalError` | the integration should answer but does not (a UAIP defect) | if the editor just started, try once more; otherwise report it | none |
+| `PropertyHasDedicatedCommands` | `InvalidParams` | the property is written through commands of its own | use the commands listed | the dedicated commands (none if the registration is defective; report it) |
+
+- **What comes first.** A property that does not exist, cannot be edited or has a type that cannot be written is refused as before. A refusal for a bad value, or for a value the construction script would revert, comes after the integration refusal, so a call that used to fail for its value may now report the integration instead.
+- **Missing capability as well.** If the target type's integration is unavailable and the session also lacks a capability, the answer is `CapabilityNotAvailable` (`PolicyViolation` if explicitly denied) and the message also names the integration reason; no `SuggestedCommands` are attached. For a type being put into a reference, the target's missing capabilities are reported first, and the type's reason appears once they are granted.
+- **Putting a type into a reference** cannot be predicted by a read: `WriteRequirements` describes the target, not the value you will write.
+- **Writing several values at once** (settings, widget properties): if one is refused for either reason, none is applied, and the response names the property.
+- **Structs with several reserved members** are refused with all the needed commands, without the command you used. Write the members separately. A string value, or a map key, counts as containing every member.
+- **Secret properties.** The message says nothing about the value or the type you tried to put in.
+- Besides the generic property commands, the same `Reason` and `SuggestedCommands` now appear on refusals from commands such as `SetSettingsValues`, `SetBehaviorTreeNodeProperty` and the World Conditions setters, where there was none before. On Blueprint refusals that previously named a command only in the message, `Result.SuggestedCommands` now lists it too.
+
 ### Things that catch people out
 
 - **A hard reference can only point at an asset that is already loaded.** A property write never loads an asset as a side effect, so an object path resolves only if something already has that asset open. "Does not exist" and "exists but is not loaded" come back as the same refusal, because resolving without loading cannot tell them apart — open the asset first, then write. Soft references (`TSoftObjectPtr` / `TSoftClassPtr` / `FSoftObjectPath` / `FSoftClassPath`) are exempt: those are validated against the asset registry and never need the target loaded. This rule now holds for **every** UAIP command that writes a reference, including the Subsonic ones, which used to load the target implicitly — a write that used to succeed may now need the asset opened first.
@@ -374,7 +400,7 @@ The value maps themselves (`Properties`, `Params`) did not change shape, so a ca
 - **On user-authored PCG nodes, a session without the capabilities sees a narrowed set of types.** `GetCustomPCGNodeSchema`, `GetCustomBlueprintPCGNodeSchema` and `GetPCGNativeNodeSchema` list only the curated types for such a session, and the matching setter's refusal deliberately does not name the type it refused. The response still says that something was left out: `HiddenCount`, `HiddenCapabilities` (which permissions would reveal them) and a `HiddenReasons` object whose `MissingCapability` and `Unwritable` keys are always present and always sum to `HiddenCount`. Grant the named capabilities and the hidden entries appear, with `HiddenCount` back to 0. Property *names* were never hidden — a misspelt name still comes back as "no such property", so a typo stays distinguishable from a missing permission.
 - **Intermediate path segments are checked, not just the last one.** `Struct.Inner` is refused when `Struct` itself is read-only, deprecated, or absent from the Details panel; naming an inner member no longer walks past a read-only level. The same check applies through a container index (`Array[0].Inner`), where it is the container that is inspected. A segment that is editable only on defaults needs `PropertyDefaultsOnlyEdit` on an instance (on a template, a segment editable only on instances does), at every segment of the path and not just the last, and the capability of a domain's own gate applies the same way. A path that lacks capabilities is refused with `CapabilityNotAvailable` (`PolicyViolation` if an operator explicitly denied one), and the message names every missing capability at once.
 - **Values that hold an asset path are written whole.** `FSoftObjectPath`, `FSoftClassPath` and `FTopLevelAssetPath` cannot be addressed member by member — writing their internals would be a way past the reference gate.
-- **The class being written into a reference can itself need a domain's own capability, on top of `PropertyReferenceEdit`.** Holding `PropertyEdit` + `PropertyReferenceEdit` used to be enough to write any already-loaded class into a hard reference or an instanced subobject property, through `SetAssetProperty` and the same-shaped commands, regardless of what that class was. Constructing an instanced subobject from a caller-named class goes through the identical check. A session with nothing beyond those two capabilities is unaffected either way — it could never reach a reference write at all. Today this is wired up for `UAIP.Editor.Material`: writing a `UMaterialExpression`-derived class into a reference or instanced-subobject property needs `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` in addition, the same as `AddMaterialNode` would ask for it — see [Capability-gated custom types](#capability-gated-custom-types). Other domains have not registered this check yet, so writing one of their own gated classes through the generic property commands is not yet caught by it.
+- **The class being written into a reference can itself need a domain's own capability, on top of `PropertyReferenceEdit`.** Holding `PropertyEdit` + `PropertyReferenceEdit` used to be enough to write any already-loaded class into a hard reference or an instanced subobject property, through `SetAssetProperty` and the same-shaped commands, regardless of what that class was. Constructing an instanced subobject from a caller-named class goes through the identical check. A session with nothing beyond those two capabilities is unaffected either way — it could never reach a reference write at all. For example, writing a `UMaterialExpression`-derived class into a reference or instanced-subobject property needs `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` in addition, the same as `AddMaterialNode` would ask for it — see [Capability-gated custom types](#capability-gated-custom-types). Other domains with such types ask in the same way while their integration is available; while it is not, the write is [refused](#refusals-for-unavailable-integrations-and-dedicated-commands).
 
 ---
 
@@ -611,7 +637,7 @@ Every command that has a deadline answers an expired deadline the same way: `Suc
 | `WaitForWidget` | `WaitTimeoutSeconds` [0.05, 30]; `PollIntervalSeconds` [0.05, 5] | `Stopped` | `UAIP.Editor.UIAutomation.SnapshotUI` |
 | `CompileNiagaraSystem` | `TimeoutSeconds` [5, 110] | `StillRunning` | `UAIP.Editor.Niagara.GetSystemCompileState` |
 | `WaitForShaderCompilation` | `TimeoutSeconds` [5, 300] | `Stopped` | — (`RemainingJobs` tells what is left) |
-| `RecompileGlobalShaders` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.WaitForShaderCompilation` |
+| `RecompileGlobalShaders` | none (`TimeoutSeconds` was removed; see the note below the Workspace command table) | `StillRunning` | — (read the end line in the log; `WaitForShaderCompilation` does not tell whether it succeeded) |
 | `CompileLiveCoding` | `TimeoutSeconds` [5, 300] | `StillRunning` | `UAIP.Editor.Workspace.GetLiveCodingStatus` |
 | `LoadPrimaryAsset` | `MaxWaitSeconds` [1, 20] | `Stopped` | — |
 | `AcquireItems` | `TimeoutSeconds` (0, 600] | `StillRunning` | `UAIP.Editor.DataRegistry.GetItems`, `UAIP.Editor.DataRegistry.GetAllCachedItems` |
@@ -626,7 +652,50 @@ Every command that has a deadline answers an expired deadline the same way: `Suc
 | `FindGameplayTagReferencers` | none | `Stopped` | — |
 | A command that expired in the queue before it ran | — | `NotStarted` | — |
 
-`WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding` and `FindGameplayTagReferencers` used to succeed when their wait ran out; they now answer `Timeout` with the values observed so far. `FillForm` answers `Timeout` when the total deadline passed while a field was still untouched; the per-field outcome stays in `FieldResults`. A scenario does not retry a `Timeout` step, whatever the value.
+`WaitForShaderCompilation`, `CompileLiveCoding` and `FindGameplayTagReferencers` used to succeed when their wait ran out; they now answer `Timeout` with the values observed so far. `FillForm` answers `Timeout` when the total deadline passed while a field was still untouched; the per-field outcome stays in `FieldResults`. A scenario does not retry a `Timeout` step, whatever the value.
+
+---
+
+## Old command names and parameter keys
+
+When a command or a parameter key is renamed, the old spelling keeps working. The call runs as if the new name had been used, with the same capabilities and the same result, and the response tells you what to change. The old names are only a way to call: `ListCommands` lists them as deprecated, and the same holds on every transport and in [scenarios](scenario.md). The extension commands (`Custom.*`) and the `Toolset.*` commands are not covered: their names and keys are not renamed this way, and `Toolset.*` follows the upstream engine.
+
+**Old command name.** Matching ignores letter case and surrounding spaces, as it does for the new name. A successful response carries a top-level `DeprecationWarning` object with `Message` and, when there is a replacement, `MigrationTarget` (the full name to use from now on, which is the last name when the replacement is itself deprecated). The `ListCommands` entry of an old name has `Deprecated`, `DeprecationMessage` and `MigrationTarget`, and counts as one command. `DescribeCommand` given an old name returns the schema of the new command with the deprecation and the new name added.
+
+```json
+"DeprecationWarning": {
+  "Message": "'UAIP.Runtime.World.GetConsoleVariable' was renamed to 'UAIP.Runtime.Engine.CVar.GetConsoleVariable'.",
+  "MigrationTarget": "UAIP.Runtime.Engine.CVar.GetConsoleVariable"
+}
+```
+
+**Old parameter key.** The key may sit at the top level, inside a nested object or inside an array element. A successful response carries a top-level `DeprecatedParams` array. Each element has `Param` (where the old key was, with `[]` in place of an array position; identical places are reported once), `Message` and, when a replacement exists, `MigrationTarget` (the new key's name only). A key that is accepted but no longer used has no `MigrationTarget`. A `null` old key counts as not sent and is not reported. The key below is made up to show the shape; it is not a real parameter.
+
+```json
+"DeprecatedParams": [
+  {
+    "Param": "Items[].OldKey",
+    "Message": "Parameter 'Items[].OldKey' is deprecated. Use 'Items[].NewKey' instead.",
+    "MigrationTarget": "NewKey"
+  }
+]
+```
+
+When a key was renamed together with its unit (for example milliseconds to seconds), the value is converted and `Message` ends with `The value is converted by dividing it by <n>.`. In a [scenario](scenario.md), each successful step carries its own `DeprecationWarning` and `DeprecatedParams`. A failed response carries neither.
+
+**In the schema.** `DescribeCommand` marks an old key in the parameter schema with `Deprecated: true`. `MigrationTarget` names the replacement key. `MigrationDivisor` appears when the unit changed: the new value is the old value divided by it (`1000` means the old value is in thousandths).
+
+**Refused calls.**
+
+- A new key and its old key both carry a value (`null` does not count): `InvalidParams`, even when the two values are equal. The same applies to two old keys that stand for one new key. The message names the keys and asks you to send only the new one. The command does not run. Refusals for a missing capability, `ReadOnly` or a play session come first.
+- An old key whose value does not satisfy the rules of the parameter, including a key whose unit changed (the value is checked first against the old unit): `InvalidParams`, with both key names in the message.
+- A command that fails for any other reason after an old name or key was used returns the same `ErrorCode` as the new name would; for `InvalidParams` the message also says which old key was received.
+
+**`-uaip-reject-deprecated-aliases`.** A launch switch for finding what is left to migrate (for example `UnrealEditor.exe <project> -uaip-reject-deprecated-aliases`). A person adds it to the editor's launch arguments; an agent cannot add it through MCP. There is deliberately no ini key, so it cannot stay on unnoticed. Remove the switch to return to normal.
+
+- Refused: an old command name is answered with `CommandNotFound`, `Result.Reason: DeprecatedAliasRejected`, and the new name in the message and in `Result.SuggestedCommands`. `ListCommands` does not list old names, and `DescribeCommand` of one is refused the same way. An old key with a value is answered with `InvalidParams` that names each old key and its replacement, and a scenario step fails with the same message.
+- Not refused: an old key whose value is `null`, an accepted argument that is no longer used, a command kept in its 1.x form that is only marked `DeprecationWarning` (for example `UAIP.Core.ListPlugins`), an old name written in `DeniedCommands` or `StarvedTickAllowList`, and reading an artifact saved under an old command name. These are checked by reading the response or the settings.
+- Because one refusal can hide the next (an old name and an old key in the same call), repeat until nothing fails.
 
 ---
 
@@ -732,10 +801,27 @@ Editor lifecycle, tab management, graph layout, shader compilation, Live Coding.
 | 🆓 `GetUndoHistory` | Read the undo history without executing anything. Returns how many steps can be undone or redone, and their names |
 | 🆓 `GetLastCrashReport` | Get the most recent crash report The crash's own part (exception text, call stack) is always returned. `CrashTime` is the time of the crash (UTC, same format as before; the record file's modification time when the crash record has none), not the time the command ran. `DiagnosticLogTail` is the last 50 lines of the newest `.log` in the crash folder, with file paths masked like the other fields; it is dropped while `AllowLogDump=False` (the default). When it is empty, `DiagnosticLogTailReason` is one of `LogDumpNotAllowed`, `LogFileNotFound`, `LogFileUnreadable`. `LogDumpNotAllowed` means the policy dropped it, `LogFileNotFound` that there is no log file, and `LogFileUnreadable` that the log file could not be read. ⚠️ The log tail used to be always empty (the wrong file was read), and `CrashTime` used to be the time the command ran. |
 | `WaitForShaderCompilation` | Wait until shader compilation completes |
-| `RecompileGlobalShaders` | Force-recompile all global shaders and wait for completion |
+| `RecompileGlobalShaders` | Recompile every global shader of the active feature levels and return when it is done; materials are not recompiled. Takes no parameters: `TimeoutSeconds` was removed, and it (like any unknown parameter) is refused with `InvalidParams`. The editor does not respond until the call returns. See the note below the table |
 | `CompileLiveCoding` | Trigger Live Coding recompilation |
 | `GetLiveCodingStatus` | Get the current Live Coding status |
 | `EnableLiveCodingForSession` | Enable Live Coding for the current session |
+
+> **`RecompileGlobalShaders` — blocking call, results and refusals.** The update runs on the editor's main thread, so the editor does not respond until it returns. Save your work first. If other shader compile jobs are still running, the command is refused instead of starting: call `WaitForShaderCompilation` first. In a scenario, put a `WaitForShaderCompilation` step before this one, because a scenario retries `ExecutionFailed` steps and a compile that keeps failing would freeze the editor again on every retry. The command is not available in a process that does not render or that was started with `-NoShaderCompile`.
+>
+> `Result.Status` is `Completed`, `AlreadyCompiling` (a call made while the update was already running; a success) or `NotAvailable` (`Reason: ModuleUnavailable`; a success), or `Failed` with a failed response. `Result` also carries `ElapsedSeconds`, and `SuggestedCommands` where a command to read the state exists. A JSON artifact with `Status`, `Reason` and `ElapsedSeconds` is attached. A failed compilation restores the original global shaders. The failures are told apart by `Reason`, which is a fixed string:
+>
+> | `Reason` | `ErrorCode` | Meaning |
+> |---|---|---|
+> | `ShaderCompilationFailed` | `ExecutionFailed` | The compilation failed; the original shaders were restored. Fix the shader source and send the command again. Material compilation can fail with the same error until then |
+> | `ShaderRestoreIncomplete` | `ExecutionFailed` | The compilation failed and the global shaders were already incomplete before it started, so the restore did not make them complete. Save your work, fix the source and send the command again |
+> | `ShaderSourceNotFound` | `PreconditionFailed` | A shader source file could not be found or read; the update did not start |
+> | `ShaderCompilationPaused` | `PreconditionFailed` | Shader compilation is paused; the update did not start. Send the command again once whatever paused it has finished |
+> | `SafeguardUnavailable` | `PreconditionFailed` | The means to restore the original shaders was not ready; the update did not start. Restart the editor |
+> | `OperationInProgress` | `TooManyRequests` | Other shader compile jobs are still running; the update did not start. `SuggestedCommands` names `WaitForShaderCompilation` |
+>
+> To read the cause of a failure, read the `LogShaders` category with `UAIP.Editor.Engine.Log.GetLogEntries`; that needs `AllowLogDump`, which is denied by default (without it, ask a person to read the editor log).
+>
+> **If the request times out, do not send it again** — that updates every shader a second time. The update does not stop at the deadline. Once the editor responds again, read the `LogUAIPEditorWorkspace` category with `GetLogEntries` and find the line `RecompileGlobalShaders #N (started at <UTC>) finished: <outcome> after <seconds> seconds.` of the run that started after you saved the source. A run that finished with `Completed` has applied your change. If there is no such line yet, the run has not started or is still running, so wait and read again. `WaitForShaderCompilation` only reports the remaining jobs; it does not tell whether the update succeeded.
 
 > **`SetEditorWindowState` — result and refusals.** `Result` carries `PreviousState`, `State` (each `Normal`, `Minimized` or `Maximized`; `NoWindow` if the window was destroyed while the command waited), `Changed` (bool) and `Size` (`Width` / `Height` in screen pixels); the same content is stored as a JSON artifact. A request for the state the window is already in returns at once with `Changed: false` and waits for nothing. Otherwise the command waits up to 2 seconds for the window to settle; if it does not settle, or the window is destroyed meanwhile, the answer is `ExecutionFailed` with the state that was observed. Because the command changes the window while it waits, it counts as a running command and holds the transport slot for up to those 2 seconds.
 >
@@ -1515,12 +1601,12 @@ Open, search, create, duplicate, rename, delete assets and folders.
 
 | Command | Description |
 |---|---|
-| `OpenAsset` | Open the specified asset in its editor. The editor-state artifact names the asset whose editor has focus as `ActiveAssetPath`. ⚠️ **Deprecated field:** the same artifact's `ActiveTabId` holds that asset path too — not the Slate layout identifier `DumpEditorState` reports under the same name — and switches to the layout identifier in 2.0.0. Read `ActiveAssetPath` instead; the artifact's `DeprecatedFields` array states this in machine-readable form. Start the editor with `-uaip-active-tab-id-as-layout-id` to try the new meaning now (provided for the 1.x releases only and removed in 2.0.0). In an editor older than UE 5.8 that does not draw, it opens the asset editor inside the main window and can answer `NotAllowed` with `Reason: Headless` or `InternalError`, or succeed with `Result.Skipped` after closing panels that the saved layout put in a floating window. See [Floating window refusals](#floating-window-refusals). |
-| `CloseAsset` | Close all editors for the specified asset. In an editor older than UE 5.8 that does not draw, it can answer `NotAllowed` with `Reason: Headless` or `InternalError`. See [Floating window refusals](#floating-window-refusals). ⚠️ When an asset editor refuses to close (usually because it holds changes it has not applied yet, such as a Material, or because a Blueprint is stopped at a breakpoint), the call is refused with `NotAllowed`, `Result.Reason: AssetEditorRefusedToClose` and `Result.AssetEditorsStillOpen`. It used to answer success although the editor stayed open. The editors that did close stay closed (see the `Result` below). Apply or discard the changes (or let the Blueprint run on), then call it again |
+| `OpenAsset` | Open the specified asset in its editor. Opening a Level Sequence also requires `SequencerStructureEdit`. The editor-state artifact names the asset whose editor has focus as `ActiveAssetPath`. ⚠️ **Deprecated field:** the same artifact's `ActiveTabId` holds that asset path too — not the Slate layout identifier `DumpEditorState` reports under the same name — and switches to the layout identifier in 2.0.0. Read `ActiveAssetPath` instead; the artifact's `DeprecatedFields` array states this in machine-readable form. Start the editor with `-uaip-active-tab-id-as-layout-id` to try the new meaning now (provided for the 1.x releases only and removed in 2.0.0). In an editor older than UE 5.8 that does not draw, it opens the asset editor inside the main window and can answer `NotAllowed` with `Reason: Headless` or `InternalError`, or succeed with `Result.Skipped` after closing panels that the saved layout put in a floating window. See [Floating window refusals](#floating-window-refusals). |
+| `CloseAsset` | Close all editors for the specified asset. Closing a Level Sequence also requires `SequencerStructureEdit` and `EditorInspect`. In an editor older than UE 5.8 that does not draw, it can answer `NotAllowed` with `Reason: Headless` or `InternalError`. See [Floating window refusals](#floating-window-refusals). ⚠️ When an asset editor refuses to close (usually because it holds changes it has not applied yet, such as a Material, or because a Blueprint is stopped at a breakpoint), the call is refused with `NotAllowed`, `Result.Reason: AssetEditorRefusedToClose` and `Result.AssetEditorsStillOpen`. It used to answer success although the editor stayed open. The editors that did close stay closed (see the `Result` below). Apply or discard the changes (or let the Blueprint run on), then call it again |
 | `SaveAsset` | Write only the named assets to disk (requires `AssetMutate`). Shows no dialog, so it completes unattended. For a World Partition map it also writes the map's unsaved external actor packages, and reports in `Result.Warnings` that they were unsaved. A package that reaches a looping Material asset is not saved: if any named package does, nothing is written and the call is refused with `NotAllowed` (see [Saved Material loops](#saved-material-loops)) |
 | 🆓 `ListDirtyPackages` | List the packages holding unsaved changes (pre-flight check before saving) |
 | 🆓 `SearchAssets` | Search assets by path / class / tag |
-| `CreateAsset` | Create a new asset of the specified class. Fails with `InvalidParams` when an asset already exists at `AssetPath` (saved or not, of any class): nothing is created, the existing asset is not touched, and no overwrite dialog appears — delete it first or pick another path. When the registry knows the existing asset, the response `Result` carries its class as `ExistingClassName`. If the factory produced an asset of a different class than `ClassName`, or the asset-type-specific post-processing fails, the asset just created is discarded before the error is returned; if it cannot be discarded, the error says so and `Result.RemainingAssetPath` names where it remains. The generic Blueprint factory, which ignores the requested kind and always makes a plain Blueprint, is not a candidate for specific Blueprint kinds (it is still used for `/Script/Engine.Blueprint` itself). Two requests that name `/Script/Engine.Blueprint` are refused with `InvalidParams` before anything is created, because that factory would otherwise produce a different kind of asset without the checks that kind has: a `FactoryParams.ParentClass` that the engine maps to a dedicated Blueprint kind (an Animation Instance subclass becomes an Animation Blueprint, a User Widget subclass a Widget Blueprint, and so on) is answered with the class to use instead, in the message and as `Result.RequiredClassName` (for example `/Script/Engine.AnimBlueprint`; `ListFactoriesForClass` lists the factories for that class and the `FactoryParams` they accept); and a `ParentClass` that derives from `UControlRig` is answered with a message naming the Control Rig class to use (no `Result.RequiredClassName`). A parent that needs no dedicated kind, such as an Actor, and an omitted `ParentClass` are created as before. For Control Rig see [Control Rig asset formats](#control-rig-asset-formats). A Material Instance Constant created with a parent whose chain loops (or while another loaded Material Instance has a looping chain) is refused with `InvalidParams`, without `Result.Reason`, and nothing is left behind — see [Writing the `Parent` of a Material Instance](#material-parent-refusals) |
+| `CreateAsset` | Create a new asset of the specified class. Creating a Level Sequence also requires `SequencerStructureEdit` and is refused during a Play or Simulate session (`ToolsetEditDuringPlaySession` lifts that); creating a ViewModel Blueprint is refused during a Play or Simulate session with no way to lift it. Fails with `InvalidParams` when an asset already exists at `AssetPath` (saved or not, of any class): nothing is created, the existing asset is not touched, and no overwrite dialog appears — delete it first or pick another path. When the registry knows the existing asset, the response `Result` carries its class as `ExistingClassName`. If the factory produced an asset of a different class than `ClassName`, or the asset-type-specific post-processing fails, the asset just created is discarded before the error is returned; if it cannot be discarded, the error says so and `Result.RemainingAssetPath` names where it remains. The generic Blueprint factory, which ignores the requested kind and always makes a plain Blueprint, is not a candidate for specific Blueprint kinds (it is still used for `/Script/Engine.Blueprint` itself). Two requests that name `/Script/Engine.Blueprint` are refused with `InvalidParams` before anything is created, because that factory would otherwise produce a different kind of asset without the checks that kind has: a `FactoryParams.ParentClass` that the engine maps to a dedicated Blueprint kind (an Animation Instance subclass becomes an Animation Blueprint, a User Widget subclass a Widget Blueprint, and so on) is answered with the class to use instead, in the message and as `Result.RequiredClassName` (for example `/Script/Engine.AnimBlueprint`; `ListFactoriesForClass` lists the factories for that class and the `FactoryParams` they accept); and a `ParentClass` that derives from `UControlRig` is answered with a message naming the Control Rig class to use (no `Result.RequiredClassName`). A parent that needs no dedicated kind, such as an Actor, and an omitted `ParentClass` are created as before. For Control Rig see [Control Rig asset formats](#control-rig-asset-formats). A Material Instance Constant created with a parent whose chain loops (or while another loaded Material Instance has a looping chain) is refused with `InvalidParams`, without `Result.Reason`, and nothing is left behind — see [Writing the `Parent` of a Material Instance](#material-parent-refusals) |
 | 🆓 `ListCreatableAssetClasses` | Return every UClass that `CreateAsset` can target, with factory count and default factory (heavy call) |
 | 🆓 `ListFactoriesForClass` | Return the factory candidates for a `ClassName`, each with its `FactoryParams` schema. The generic Blueprint factory is no longer listed for specific Blueprint kinds (see `CreateAsset`) |
 | `DuplicateAsset` | Duplicate an existing asset |
@@ -1635,10 +1721,10 @@ Editor-side actor placement, transforms, and level loading.
 | `SetActorTransform` | Set the transform of an editor actor |
 | `OpenLevel` | Open a level in the editor viewport (File > Open Level). A world that has no package on disk yet (never saved) is refused with `PreconditionFailed`; save it first with `UAIP.Editor.Assets.SaveAsset` |
 | `NewLevel` | Create a new level from a template (EmptyLevel / EmptyOpenWorld / Basic / OpenWorld) |
-| `SelectActors` | Select the specified actors in the editor level (replace or add to current selection) |
+| `SelectActors` | Select the specified actors in the editor level (replace or add to current selection). Requires `EditorActorEdit` (DefaultDenied) in addition to `EditorInspect` |
 | 🆓 `ListSelectedActors` | Return a list of actors currently selected in the editor |
 | `ClearSelection` | Clear the current selection in the editor level |
-| `FocusOnActors` | Focus the viewport camera on the specified actors (omit to use the current selection) |
+| `FocusOnActors` | Focus the viewport camera on the specified actors (omit to use the current selection). Requires `EditorViewportControl`, and on UE 5.8 and earlier also `EditorInspect` |
 | 🆓 `GetCameraTransform` | Get the camera location and rotation of the active level editor viewport |
 | `SetCameraTransform` | Set the camera location and rotation of the active level editor viewport |
 | 🆓 `GetVisibleActors` | Return actors currently visible in the active editor viewport (frustum culling) |
@@ -2417,7 +2503,7 @@ Niagara VFX system editing. Requires `Niagara` + `NiagaraEditor` plugins and **U
 | Command | Description |
 |---|---|
 | `GetStackIssues` 🧩 | All stack issues (errors / warnings / info, including dismissed) with the `IssueId` and `FixId` needed below. UE 5.8+ only; reports `Available: false` on UE 5.7 |
-| `ApplyStackIssueFix` 🧩 | Apply a Fix-style automated fix by `IssueId` + `FixId` (Link-style fixes are rejected; requires `NiagaraStackAutoFix`). UE 5.8+ only; reports `Available: false` on UE 5.7 Refused with `NotAllowed` while PIE or Simulate runs, after the arguments have been checked |
+| `ApplyStackIssueFix` 🧩 | Apply a Fix-style automated fix by `IssueId` + `FixId` (Link-style fixes are rejected; requires `NiagaraStackAutoFix`). UE 5.8+ only; reports `Available: false` on UE 5.7 Refused with `NotAllowed` while PIE or Simulate runs, after the arguments have been checked. Fails with `NotFound` when the target asset does not exist or is not a NiagaraSystem (1.x succeeded with `Applied: false`); when the NiagaraSystem exists and the fix does not apply, it still succeeds with `Applied: false` |
 
 > **Note — each `GetStackIssues` issue's `Location` object carries `InputNameStack` or `RendererIndex`, whichever applies, and neither when the issue targets a module or the system as a whole.** Every `Location` always carries `EmitterName`, `ScriptName` and `ModuleName`. When the issue names a specific stack input, `Location` also carries `InputNameStack` — the same ordered array of names, from module-level to leaf, that `GetStackInputSchema`, `GetStackInputTopology`, `GetDynamicInputSchema` and `SetStackInputData` accept as their own `InputNameStack` parameter. When it names a renderer instead, `Location` carries `RendererIndex` in its place. The two fields are mutually exclusive, and neither is padded in with an empty array or `-1` when it doesn't apply — the field's presence, not its value, is what says whether it applies. Pass a populated `InputNameStack` from `GetStackIssues` straight into any of the four input commands above to inspect or fix the exact input an issue names, without reconstructing the path by hand. Because `GetStackIssues` itself is UE 5.8+ only (see above), `Location` — and this round trip — only exists there.
 
@@ -2536,10 +2622,10 @@ Physics Asset editing — bodies, shapes, constraints.
 | `AddBody` | Add a body to the specified bone |
 | `RemoveBody` | Remove a body (cascades constraint deletion) |
 | `GetBodyPhysicsMode` | Get a body's PhysicsMode (Default / Kinematic / Simulated) |
-| `SetBodyPhysicsMode` | Set a body's PhysicsMode |
+| `SetBodyPhysicsMode` | Set a body's PhysicsMode (requires both `PhysicsAssetEdit` and `PhysicsBodyEdit`) |
 | `SetAllBodiesPhysicsMode` | Bulk-set PhysicsMode for bodies matching a name pattern |
 | `GetBodyMassScale` | Get a body's MassScale |
-| `SetBodyMassScale` | Set a body's MassScale |
+| `SetBodyMassScale` | Set a body's MassScale (requires both `PhysicsAssetEdit` and `PhysicsBodyEdit`) |
 | `GetBodyCollisionProfile` | Get a body's Collision Profile name |
 | `SetBodyCollisionProfile` | Set a body's Collision Profile |
 | `SetBodyLinearDamping` | Set a body's Linear Damping |
@@ -2697,7 +2783,7 @@ The public catalog works with the Fab plugin disabled. All [Fab capabilities](sa
 
 **Confirming a free asset.** `InstallFreeListing` requires a person at the editor the first time. Run the editor as the signed-in Windows user.
 
-1. If the isolated import cannot read the engine folder, a dialog asks for permission to read it. See below.
+1. If the isolated import cannot read what the engine needs to start, a dialog asks for permission to read it. See below.
 2. A dialog asks for the "last updated" date of the agreement. Open the official page with its button, read the agreement, and select the date shown there. UAIP does not read the page, so it cannot verify that the date is accurate.
 3. A single Windows Hello prompt confirms the request and the agreement. The download starts only after approval.
 
@@ -2725,11 +2811,22 @@ foreach ($dir in "Binaries","Build","Config","Content","Plugins","Shaders") { ic
 icacls $engine /remove:g $sid
 ```
 
+On UE 5.7 and 5.8 the same dialog also asks for read access to one registry key, `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Identifiers`, because the editor of these versions cannot start without it. The key holds the ID that Unreal gave this PC and the ID of your Epic account. One permission covers both versions. To remove it:
+
+```powershell
+$key = "HKCU:\Software\Epic Games\Unreal Engine\Identifiers"
+$acl = Get-Acl $key
+$acl.PurgeAccessRules([System.Security.Principal.SecurityIdentifier]"S-1-15-3-1024-2294435541-3684333339-2375255435-4011835482-1755107986-4091254470-1564335899-3993610225")
+Set-Acl $key $acl
+```
+
 **Limits.** Files are downloaded only from hosts below `epicgames.com` and `epicgamescdn.com`, plus those an operator adds in [`[UAIP.Fab]`](config.md#uaipfab--installing-free-fab-assets). For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. Fab operations through the official Toolset are unavailable.
 
 `InstallFreeListing` imports binary FBX, glTF and GLB, directly or inside a zip, including their textures, materials, skeletal meshes and animations. Only models and textures are taken out of a zip; executables, scripts and nested zips are left out. Assets are added under `/Game/Fab/Import_<ID>` only and never replace existing files. If the import creates an asset type that can contain code, such as a Blueprint, nothing is added. UE content packs whose chunks have no individual signature are refused.
 
-When an install fails, `Reason` in `GetInstallStatus` names the step that stopped it. When it succeeds, `ImportReport` shows how many meshes, materials and textures the source contained and how many assets were created, the files left out of the zip, and the number of import warnings and errors. A difference can mean that only part of the asset was imported; UAIP does not treat it as a failure.
+When an install fails, `Reason` in `GetInstallStatus` names the step that stopped it. `FabImportProcessCrashed` means that the isolated editor process ended abnormally. When it succeeds, `ImportReport` shows how many meshes, materials and textures the source contained and how many assets were created, the files left out of the zip, and the number of import warnings and errors. A difference can mean that only part of the asset was imported; UAIP does not treat it as a failure.
+
+On UE 5.7, an FBX can be imported without its textures, because the engine looks for an image only at the location recorded in the FBX. If the image is stored elsewhere in the zip, `Imported` shows a smaller `TextureCount` than `Source`, with no warning. UE 5.8 and later also look for the file name in the folder of the FBX. On UE 5.7, install the `glb` or `gltf` format instead when the listing offers it.
 
 Caller verification failures return `NotAllowed`. If the isolated process cannot verify the same account, look for `IsolatedOfficialSessionUnavailable`. If an original grant lapses, restore it and repeat `GetInstallStatus` with the same selector in the same editor session. Only the Windows user who started the install can read its status. Without a store that can recheck identity and all original grants, UAIP returns all matching results in the response, even for large queries, and explains the missing artifact in `Result.ArtifactsNotSaved`.
 
@@ -2762,26 +2859,26 @@ Editing commands open a MetaHuman edit session on demand and keep it open, so a 
 | Command | Description |
 |---|---|
 | `GetBodyConstraints` | List every body constraint with its target measurement, whether it takes part in the body solve, and its accepted range (JSON artifact). Names are data driven — call this before `SetBodyConstraints` |
-| `SetBodyConstraints` | Update named body constraints and re-evaluate the body (unnamed constraints keep their values; every entry is validated before any is applied) |
+| `SetBodyConstraints` | Update named body constraints and re-evaluate the body (unnamed constraints keep their values; every entry is validated before any is applied). Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetBodyShape` | Read the simplified body shape — masculine/feminine, body fat and muscularity as 0..1 values, plus height in cm |
-| `SetBodyShape` | Set the simplified body shape and re-evaluate the body (omitted values unchanged; out-of-range values are rejected, not clamped) |
+| `SetBodyShape` | Set the simplified body shape and re-evaluate the body (omitted values unchanged; out-of-range values are rejected, not clamped). Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetSkinSettings` | Read the complete skin settings — tone (lightness / redness), texture variant indices, roughness, palms and nails, freckles, per-region tone accents |
-| `SetSkinTone` | Set only the two skin tone axes (lightness / redness); every other skin setting is left unchanged |
+| `SetSkinTone` | Set only the two skin tone axes (lightness / redness); every other skin setting is left unchanged. Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetEyeSettings` | Read both eyes in full — Iris, Pupil, Cornea and Sclera groups |
-| `SetEyeColor` | Write one temperature / brightness pair into the primary and secondary iris colour of both eyes |
+| `SetEyeColor` | Write one temperature / brightness pair into the primary and secondary iris colour of both eyes. Refused with `PolicyViolation` while `DisableSave` is in force |
 
 #### Appearance detail (8)
 
 | Command | Description |
 |---|---|
-| `SetSkinSettings` | Partial update of the full skin settings (omitted fields keep their values; out-of-range values are rejected, not clamped) |
+| `SetSkinSettings` | Partial update of the full skin settings (omitted fields keep their values; out-of-range values are rejected, not clamped). Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetMakeupSettings` | Read the makeup settings — foundation layer, eye makeup, blush, lip makeup |
-| `SetMakeupSettings` | Partial update of the makeup settings (style names must match the engine's own names exactly) |
+| `SetMakeupSettings` | Partial update of the makeup settings (style names must match the engine's own names exactly). Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetHeadModelSettings` | Read eyelash style and colouring plus the full set of teeth shape and colour values |
-| `SetHeadModelSettings` | Partial update of the head model settings |
-| `SetEyeSettings` | Partial update of the eyes, each eye addressed separately across the Iris / Pupil / Cornea / Sclera groups |
+| `SetHeadModelSettings` | Partial update of the head model settings. Refused with `PolicyViolation` while `DisableSave` is in force |
+| `SetEyeSettings` | Partial update of the eyes, each eye addressed separately across the Iris / Pupil / Cornea / Sclera groups. Refused with `PolicyViolation` while `DisableSave` is in force |
 | `GetFaceEvaluationSettings` | Read overall face deviation, fine surface detail deviation and uniform head scale |
-| `SetFaceEvaluationSettings` | Partial update of the face evaluation settings |
+| `SetFaceEvaluationSettings` | Partial update of the face evaluation settings. Refused with `PolicyViolation` while `DisableSave` is in force |
 
 #### Face sculpting (9)
 
@@ -3045,7 +3142,7 @@ ViewModel Blueprint property management, View Binding / Event authoring, and Wid
 | Command | Description |
 |---|---|
 | `ListViewModelClasses` | Enumerate `UMVVMViewModelBase`-derived Blueprint classes via AssetRegistry (optional `SearchPath` filter; up to 1000) |
-| `AddViewModelProperty` | Add a property to a ViewModel Blueprint (7 property types; optional `DefaultValue`; optional getter / setter generation). The `DefaultValue` in the response is `***` with `IsMasked: true` when the property name marks it secret Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). |
+| `AddViewModelProperty` | Requires `ViewModelBindingEdit`, `BlueprintVariableEdit` and `BlueprintGraphEdit`. Add a property to a ViewModel Blueprint (7 property types; optional `DefaultValue`; optional getter / setter generation). The `DefaultValue` in the response is `***` with `IsMasked: true` when the property name marks it secret Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). |
 | `RemoveViewModelProperty` | Remove a property from a ViewModel Blueprint by name |
 | `ListViewModelProperties` | List all properties of a ViewModel Blueprint |
 
@@ -4234,8 +4331,8 @@ Editor-time GameplayAbilities asset editing — GameplayCue tags and Cue Notify 
 | `GetCueInfo` | Get a GameplayCue tag's details and registered Cue Notify assets |
 | `FindCueNotifyAssets` | Find Cue Notify assets that handle a tag |
 | `FindCueTagsWithoutNotifies` | Find GameplayCue tags that have no associated Notify asset |
-| `CreateCueNotifyAsset` | Create a new GameplayCueNotify asset (Actor / Static / Burst) |
-| `ExecuteCueOnSelectedActor` | Execute a GameplayCue on the currently selected actor (testing convenience) |
+| `CreateCueNotifyAsset` | Create a new GameplayCueNotify asset (Actor / Static / Burst). Refused with `NotAllowed` during a Play or Simulate session unless the session holds `ToolsetEditDuringPlaySession` |
+| `ExecuteCueOnSelectedActor` | Execute a GameplayCue on the currently selected actor (testing convenience). Refused with `NotAllowed` during a Play or Simulate session unless the session holds `ToolsetEditDuringPlaySession` |
 
 ### Toolset bridges (14) 🧩
 
@@ -4901,7 +4998,7 @@ Read and write engine-wide console variables (CVars). CVars are global engine st
 | ✏️ `SetConsoleVariable` | Set the value of a CVar (sensitive names and `ECVF_ReadOnly` CVars are rejected; `ECVF_Cheat` CVars are rejected unless `AllowCheatCVarWrite` is enabled) |
 | ✏️ `ResetConsoleVariable` | Reset a CVar to its default value (sensitive names and `ECVF_ReadOnly` CVars are rejected; `ECVF_Cheat` CVars are rejected unless `AllowCheatCVarWrite` is enabled) |
 
-> **Note**: The legacy `GetConsoleVariable` and `SearchConsoleVariables` commands under `UAIP.Runtime.World` (which were registered under `UAIP.Runtime.PIE` in earlier releases) are deprecated. They keep working; use these commands instead.
+> **Note**: `UAIP.Runtime.World.GetConsoleVariable` and `UAIP.Runtime.World.SearchConsoleVariables` (registered under `UAIP.Runtime.PIE` in earlier releases) are now old names of the two read commands above. They keep working and run these commands, so the same capability, parameters and result apply, and the response carries a `DeprecationWarning`. Use the new names; see [Old command names and parameter keys](#old-command-names-and-parameter-keys). The refusal text for a `Pattern` that is not accepted is worded differently from the 1.x text of the old names.
 
 ---
 
@@ -5005,8 +5102,8 @@ Every command in this domain except `QuitGame`, `ListPlayWorlds` and the two CVa
 | `SetTimeScale` | Set the global time dilation of the active game world |
 | `QuitGame` | Request a graceful quit of the running game process (requires `RuntimeActorManipulation`). During PIE it stops the PIE session. In an editor where no game is running it answers `ExecutionFailed` and the editor stays open — `QuitGame` quits the running game, not the editor; use [`ShutdownEditor`](#uaipeditorworkspace) (`UAIP.Editor.Workspace.ShutdownEditor`) to close the editor. It used to answer `Success: true` without doing anything in that case |
 | `ExecuteConsoleCommand` | Execute a console command in the active game world (requires `RuntimeExecCommand`) |
-| `GetConsoleVariable` | ⚠️ **Deprecated** — use `UAIP.Runtime.Engine.CVar.GetConsoleVariable`. Value, type and help text of a console variable; sensitive names report as not found (requires `RuntimeCVarRead`) |
-| `SearchConsoleVariables` | ⚠️ **Deprecated** — use `UAIP.Runtime.Engine.CVar.SearchConsoleVariables`. Wildcard (`*`) search over registered console variables — `MaxResults` default 50, max 200; sensitive names are excluded |
+| `GetConsoleVariable` | ⚠️ **Old name** of `UAIP.Runtime.Engine.CVar.GetConsoleVariable`; calling it runs that command (requires `RuntimeCVarRead`). Use the new name |
+| `SearchConsoleVariables` | ⚠️ **Old name** of `UAIP.Runtime.Engine.CVar.SearchConsoleVariables`; calling it runs that command (requires `RuntimeCVarRead`). Use the new name |
 | `ListPlayWorlds` | Every play world the engine currently holds — `PIEInstance`, `NetMode` (`Standalone` / `DedicatedServer` / `ListenServer` / `Client`), `MapName`, `bIsPrimaryPIEInstance` — plus `Count`. Returns an empty list rather than an error when nothing is playing, so it is safe to call before starting play, and it takes no parameters at all. What it reports is exactly what `TargetNetRole` / `TargetPIEInstance` accept. Requires no capability |
 
 > ⚠️ **Breaking change — `SetTimeScale`, `TeleportActor`, `PossessActor` and `ExecuteConsoleCommand` no longer act on the level open in the editor.** These four used to resolve their world without filtering by world type, so with no play session running they picked up the first world they found — **the level being edited** — and really did apply the change there. They no longer do: outside a play session they now fail and change nothing. The refusal also changed shape, from `ExecutionFailed` with `No active game world found.` to **`NotAllowed` with `PIE is not running.`** These four are addressed to a running game; to change the level being edited, use the matching `UAIP.Editor.*` commands. Update anything that pattern-matches the old error code or the old message text.
