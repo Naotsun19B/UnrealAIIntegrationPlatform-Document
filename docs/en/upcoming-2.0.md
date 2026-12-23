@@ -676,8 +676,136 @@ Everything here already works in 1.3.0.
 
 ### Capability names follow one pattern
 - **Now:** The names follow no single pattern. Some Runtime capabilities do not say `Runtime`, some names are only a noun, and the wording and the singular or plural vary.
-- **2.0.0:** The names follow `<Domain><Object><Verb>`, and the capabilities of the Runtime domain say `Runtime`. A capability that is renamed is still accepted under its old name, with a warning at startup, and responses, refusals and lists show only the new names. Which capabilities are renamed is decided one by one and listed in the 2.0.0 changelog.
-- **Migrate:** None needed to keep an ini file working. Do not compare the names you read from a response with names written into your code before you have read the 2.0.0 list.
+- **2.0.0:** The names follow one pattern: the feature, then the object (left out when the feature itself is the object), then the verb. The capabilities of the Runtime domain start with `Runtime`; `RuntimeInspect` and `RuntimeCapture` cover the runtime as a whole, so they carry no feature name. 102 capabilities are renamed (see the table below); each old name maps to exactly one new name, and no default policy changes.
+  - The old names keep being accepted in `AllowedCapabilities`, in `DeniedCapabilities` and in a role's `DeniedCapabilities`. No date has been set for removing them.
+  - If one line allows a capability and another denies it, the deny wins, whichever name each line uses. A grant written with an old name takes effect only when the name leads to exactly one new name, as every name in the table does.
+  - Responses, refusal messages and lists show only the new names.
+  - The editor warns about old names at startup, and `ReloadCapabilities` warns about an allow and a deny that resolve to the same capability. `QueryCapabilities` and `ReloadCapabilities` list the old names that your settings still use in `DeprecatedCapabilityNames`, with `Name`, `StatedIn`, `MigrationTarget` and `MigrationTargetAlsoStated`.
+  - `-uaip-reject-deprecated-aliases` does not apply to capability aliases.
+- **Migrate:** None needed to keep an ini file working. When you rename the lines, rename them in every ini layer at once: a `-` line cancels only a `+` line with the same spelling, and UAIP cannot detect the mismatch. If you may go back to 1.x, write both names, because 1.x does not know the new ones; for the nine DefaultAllow capabilities, a deny written only with the new name does nothing there. Do not compare the names you read from a response with old names written into your code.
+
+Old and new names:
+
+| Old name | New name | Default |
+|---|---|---|
+| `AIBehaviorProjectCodeExecution` | `RuntimeAIBehaviorProjectCodeExecute` | DefaultDenied |
+| `AIPerceptionConfigDump` | `RuntimeAIPerceptionConfigRead` | DefaultDenied |
+| `AnimInstanceVariableDump` | `RuntimeAnimInstanceVariableRead` | DefaultDenied |
+| `AssetFolderRefactor` | `AssetFolderEdit` | DefaultDenied |
+| `AssetMutate` | `AssetEdit` | DefaultAllow |
+| `AssetValidation` | `AssetValidationExecute` | DefaultDenied |
+| `AssetValidationFix` | `AssetValidationFixApply` | DefaultDenied |
+| `BlackboardValueRead` | `RuntimeBlackboardValueRead` | DefaultDenied |
+| `BlueprintReferencedGuidRegenerate` | `BlueprintReferencedGuidEdit` | DefaultDenied |
+| `BlueprintUnrestrictedNodePlace` | `BlueprintUnrestrictedNodeEdit` | DefaultDenied |
+| `BlueprintUnrestrictedVariableType` | `BlueprintUnrestrictedVariableTypeEdit` | DefaultDenied |
+| `ChaosDestructionForceNotify` | `RuntimeChaosDestructionForcedNotifyControl` | DefaultDenied |
+| `CommonUIProjectCodeExecution` | `RuntimeCommonUIProjectCodeExecute` | DefaultDenied |
+| `ConfigSettingsReset` | `ConfigSettingsRevert` | DefaultDenied |
+| `ContentBrowserNavigate` | `ContentBrowserControl` | DefaultDenied |
+| `ControlRigDeprecatedClassVariableType` | `ControlRigDeprecatedClassVariableTypeEdit` | DefaultDenied |
+| `ControlRigOffMenuVariableType` | `ControlRigOffMenuVariableTypeEdit` | DefaultDenied |
+| `EditorActorEdit` | `ActorEdit` | DefaultDenied |
+| `EditorDialogCrossSessionAnswer` | `EditorCrossSessionDialogControl` | DefaultDenied |
+| `EditorExecCommand` | `EditorNamedCommandExecute` | DefaultDenied |
+| `EditorExecution` | `EditorExecute` | DefaultAllow |
+| `EditorExecutionUtilityBlueprintExecute` | `EditorUtilityBlueprintExecute` | DefaultDenied |
+| `EditorForceCloseFloatingWindows` | `EditorForcedFloatingWindowControl` | DefaultDenied |
+| `EditorKeyboardInput` | `EditorKeyboardInputInject` | DefaultDenied |
+| `EditorLevelLoad` | `LevelLoad` | DefaultDenied |
+| `EditorLifecycle` | `EditorLifecycleControl` | DefaultAllow |
+| `EditorObservation` | `EditorWidgetInspect` | DefaultAllow |
+| `EditorTabSpawn` | `EditorArbitraryTabControl` | DefaultDenied |
+| `EditorUIAutomation` | `EditorUIAutomationControl` | DefaultAllow |
+| `EditorUndoRedo` | `EditorUndoHistoryControl` | DefaultDenied |
+| `FolderDelete` | `AssetFolderDelete` | DefaultDenied |
+| `FoliageBulkDelete` | `FoliageBulkInstanceDelete` | DefaultDenied |
+| `GameFeatureDeleteLinks` | `GameFeatureLinkedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteNestedPlugin` | `GameFeatureNestedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteOutsideGameFeatures` | `GameFeatureOutsidePluginDelete` | DefaultDenied |
+| `GameFeatureDeleteUnscanned` | `GameFeatureUnscannedPluginDelete` | DefaultDenied |
+| `GameplayCueMutation` | `GameplayCueEdit` | DefaultDenied |
+| `GauntletExecution` | `RuntimeGauntletExecute` | DefaultDenied |
+| `GauntletUnrestrictedArguments` | `RuntimeGauntletUnrestrictedArgumentExecute` | DefaultDenied |
+| `GauntletUnsafeProjectPath` | `RuntimeGauntletUnsafeProjectPathExecute` | DefaultDenied |
+| `GeometryCollectionFracture` | `GeometryCollectionTopologyEdit` | DefaultDenied |
+| `InputProjectCodeExecution` | `RuntimeInputProjectCodeExecute` | DefaultDenied |
+| `LiveCoding` | `LiveCodingExecute` | DefaultAllow |
+| `LiveLinkClientControl` | `RuntimeLiveLinkClientControl` | DefaultDenied |
+| `LiveLinkFrameInjection` | `RuntimeLiveLinkFrameInject` | DefaultDenied |
+| `LiveLinkNetworkDiscovery` | `LiveLinkNetworkDiscoveryExecute` | DefaultDenied |
+| `LiveLinkPresetAdd` | `LiveLinkPresetAdditiveApply` | DefaultDenied |
+| `LiveLinkRecording` | `LiveLinkRecordingControl` | DefaultDenied |
+| `LiveLinkSourceDelete` | `RuntimeLiveLinkSourceDelete` | DefaultDenied |
+| `LiveLinkSourceInspectSensitive` | `LiveLinkSensitiveSourceRead` | DefaultDenied |
+| `LiveLinkSyntheticSource` | `RuntimeLiveLinkSyntheticSourceEdit` | DefaultDenied |
+| `LogVerbosityEdit` | `RuntimeLogVerbosityEdit` | DefaultDenied |
+| `MassProjectCodeExecution` | `MassProjectCodeExecute` | DefaultDenied |
+| `MaterialUnappliedEditorChangesApply` | `MaterialUnappliedEditorChangeApply` | DefaultDenied |
+| `MetaHumanCloudRigging` | `MetaHumanCloudRigExecute` | DefaultDenied |
+| `MetaHumanTextureSynthesis` | `MetaHumanTextureSynthesisExecute` | DefaultDenied |
+| `NiagaraStackAutoFix` | `NiagaraStackFixApply` | DefaultDenied |
+| `PCGNodeInspect` | `PCGNodeDataRead` | DefaultDenied |
+| `PCGSplineDraw` | `PCGSplineCreate` | DefaultDenied |
+| `PCGToolsetUnsafeNodeAdd` | `PCGToolsetUnsafeNodeEdit` | DefaultDenied |
+| `PCGVolumeSpawn` | `PCGVolumeCreate` | DefaultDenied |
+| `PIEControl` | `RuntimePIEControl` | DefaultAllow |
+| `PhysicsBodyEdit` | `PhysicsAssetBodyEdit` | DefaultDenied |
+| `PluginEnableToggle` | `PluginEnablementEdit` | DefaultDenied |
+| `PoseSearchAssetEdit` | `MotionMatchingAssetEdit` | DefaultDenied |
+| `PrimaryAssetRulesOverride` | `PrimaryAssetRuleOverrideEdit` | DefaultDenied |
+| `PrimaryAssetTypeAdd` | `PrimaryAssetTypeRegistrationCreate` | DefaultDenied |
+| `PrimaryAssetTypeRemove` | `PrimaryAssetTypeRegistrationDelete` | DefaultDenied |
+| `ProjectConfigEdit` | `ConfigProjectFileEdit` | DefaultDenied |
+| `PythonCommandExecution` | `PythonCommandExecute` | DefaultDenied |
+| `PythonExtensionReload` | `PythonExtensionLoad` | DefaultDenied |
+| `RedirectorFixup` | `AssetRedirectorEdit` | DefaultDenied |
+| `RuntimeActorManipulation` | `RuntimeActorEdit` | DefaultDenied |
+| `RuntimeCVarWrite` | `RuntimeCVarEdit` | DefaultDenied |
+| `RuntimeExecCommand` | `RuntimeConsoleCommandExecute` | DefaultDenied |
+| `RuntimeExecution` | `RuntimeAutomationTestExecute` | DefaultAllow |
+| `RuntimeGASManipulation` | `RuntimeGASEdit` | DefaultDenied |
+| `RuntimeInputInjection` | `RuntimeInputInject` | DefaultDenied |
+| `RuntimeInsightsAnalyze` | `RuntimeInsightsTraceAnalysisRead` | DefaultDenied |
+| `RuntimeInsightsAttachTraceFile` | `RuntimeInsightsTraceFileRead` | DefaultDenied |
+| `RuntimeNavigationExtendedSearch` | `RuntimeNavigationExtendedSearchExecute` | DefaultDenied |
+| `RuntimeNavigationRebuild` | `RuntimeNavigationBuild` | DefaultDenied |
+| `RuntimeNetConnectionAddressRead` | `RuntimeNetworkConnectionAddressRead` | DefaultDenied |
+| `RuntimeNiagaraMutation` | `RuntimeNiagaraEdit` | DefaultDenied |
+| `RuntimeReplicatedPropertyValueRead` | `RuntimeNetworkReplicatedPropertyValueRead` | DefaultDenied |
+| `RuntimeSaveGameUnvalidatedWrite` | `RuntimeSaveGameUnvalidatedEdit` | DefaultDenied |
+| `RuntimeSaveGameWrite` | `RuntimeSaveGameEdit` | DefaultDenied |
+| `RuntimeUIEditorReservedKeyInput` | `RuntimeUIEditorReservedKeyInject` | DefaultDenied |
+| `RuntimeUIInputInjection` | `RuntimeUIInputInject` | DefaultDenied |
+| `SandboxObserve` | `SandboxInspect` | DefaultAllow |
+| `SandboxPersist` | `SandboxChangeSave` | DefaultDenied |
+| `SandboxRevert` | `SandboxChangeRevert` | DefaultDenied |
+| `ScenarioSensitiveValueToUndeclaredParam` | `ScenarioUndeclaredParamSensitiveValueInject` | DefaultDenied |
+| `ScriptExecution` | `PythonScriptExecute` | DefaultDenied |
+| `ShaderCompilation` | `ShaderBuild` | DefaultDenied |
+| `StateTreeInstanceDataDump` | `RuntimeStateTreeInstanceDataRead` | DefaultDenied |
+| `SubsonicEventAudition` | `SubsonicAuditionControl` | DefaultDenied |
+| `SubsystemStateDump` | `RuntimeSubsystemStateRead` | DefaultDenied |
+| `ViewportAnnotationCapture` | `EditorViewportAnnotationCapture` | DefaultDenied |
+| `WorldConditionNodeEdit` | `WorldConditionsNodeEdit` | DefaultDenied |
+| `WorldConditionPropertyReferenceEdit` | `WorldConditionsPropertyReferenceEdit` | DefaultDenied |
+| `WorldConditionStructureEdit` | `WorldConditionsStructureEdit` | DefaultDenied |
+
+### ⚠️ Breaking: the omission reason `BlackboardValueReadRequired` becomes `RuntimeBlackboardValueReadRequired`
+- **Now:** `DumpBehaviorTreeState`, among others, returns `BlackboardValueReadRequired` in `DescriptionOmittedReason` / `VerdictUnknownReason` as the reason a Behavior Tree node's description or verdict is left out because of a Blackboard value.
+- **2.0.0:** It returns `RuntimeBlackboardValueReadRequired` instead. The old value is no longer returned; values have no aliases.
+- **Migrate:** When you move to 2.0.0, change scripts and code that branch on this value to compare with the new one.
+
+### C++ extensions that declare or check capabilities
+- **Now:** The `CapabilityNames` constants and your code use the 1.x names.
+- **2.0.0:**
+  - The constants of the renamed capabilities have new identifiers as well as new values (for example `RuntimePIEControl`), so code that uses the old identifiers no longer builds.
+  - `LogVerbosityEdit` of `UAIPEditorEngineManagement` is removed (use `UAIP::Runtime::EngineManagement::CapabilityNames::RuntimeLogVerbosityEdit` and add a dependency on `UAIPRuntimeEngineManagement`). The `CVarInspect` constant of `UAIPRuntimeWorld`, `ConversationCrossGraphLink`, and `FCapabilityRegistry::RegisterDeprecated` and `IsDeprecated` are removed. `EditorWindowStateControl` moves from `UAIP::Editor::Workspace` to `UAIP::Editor::Shared` (add a dependency on `UAIPEditorShared`).
+  - `FSafetyPolicy::IsCapabilityAllowed` and `FRoleGate::IsDenied` can be called only on the game thread.
+  - `FCapabilityRegistry::RegisterWithAliases(Name, DefaultPolicy, Aliases[, OwnerId])` and `FRoleGate::GetDeniedCapabilities()` are added.
+  - An old name that an extension declares or requires as a string is treated as the new name, with a warning.
+  - A capability of your own whose name equals a new name becomes the same capability. If you register an old name with `Register` as a capability of its own, a grant applies only to the name written, a deny applies to both, and an error is logged.
+- **Migrate:** Rebuild against 2.0.0 and replace the old constants. Register your capabilities together with their default policy, check your own names against the table, and do not compare names in responses with old names.
 
 ### Some limits move between flags and capabilities
 - **Now:** Some limits are opened by a flag in `[UAIP.SafetyPolicy]`, and some by a capability.
@@ -892,4 +1020,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-21: Changed the `RecompileGlobalShaders` entry in the item on timeouts: it no longer has a deadline parameter, updates synchronously, restores the original shaders on failure, and is refused while other shader compile jobs are running.
 - 2026-12-22: Added the capabilities that some `UAIP.*` commands additionally require.
 - 2026-12-22: Added that `ApplyStackIssueFix` returns `NotFound` when the asset does not exist or is not a NiagaraSystem.
+- 2026-12-22: Added the 102 renamed capabilities and how their old names behave, corrected the name pattern, and added what C++ extensions need to change. Added the renamed omission reason `BlackboardValueReadRequired`.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
