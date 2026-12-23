@@ -400,7 +400,7 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 - **ユーザー製 PCG ノードでは、Capability を持たないセッションに見える型が絞られます。** `GetCustomPCGNodeSchema` / `GetCustomBlueprintPCGNodeSchema` / `GetPCGNativeNodeSchema` はそうしたセッションに対して curated な型だけを列挙し、対応する setter の拒否文も意図的に型名を明かしません。ただし応答は「何かが除かれたこと」自体は伝えます — `HiddenCount`、`HiddenCapabilities`（どの権限があれば見えるか）、そして `MissingCapability` / `Unwritable` の 2 キーを常に持ち合計が `HiddenCount` と一致する `HiddenReasons` オブジェクトが返ります。案内された Capability を付与すれば隠れていた項目が現れ、`HiddenCount` は 0 に戻ります。なお**プロパティ名**は元から隠していません — 綴りを間違えれば「そのプロパティは無い」と返るため、打ち間違いと権限不足は引き続き区別できます。
 - **パスの途中のセグメントも検査されます。** `Struct` 自体が読み取り専用・非推奨・Details パネルに現れない場合、`Struct.Inner` は拒否されます — 内側のメンバーを名指しして読み取り専用の階層を通り抜けることはできません。コンテナのインデックスを挟む場合（`Array[0].Inner`）にも同じ検査が働き、判定対象はコンテナ本体になります。既定値でだけ編集できる部分は、インスタンスでは `PropertyDefaultsOnlyEdit` が要ります（テンプレートでは、インスタンスでだけ編集できる部分に要ります）。これは末端だけでなくパスのすべての部分に当てはまり、ドメイン固有のゲートの Capability も同じように効きます。Capability が足りないパスは `CapabilityNotAvailable`（運用者が明示的に拒否した Capability があれば `PolicyViolation`）で断り、足りない Capability の名前を 1 回の拒否で全て挙げます。
 - **アセットパスを保持する値は 1 つのまとまりとして書き込みます。** `FSoftObjectPath` / `FSoftClassPath` / `FTopLevelAssetPath` はメンバー単位では指定できません — 内側を書き換えられると参照のゲートを素通りできてしまうためです。
-- **参照へ書き込むクラス自体が、`PropertyReferenceEdit` に加えてドメイン自身の Capability を要求することがあります。** 従来は `PropertyEdit` + `PropertyReferenceEdit` を持っていれば、`SetAssetProperty` など同型のコマンドで、既にロード済みのどのクラスでもハード参照や instanced subobject プロパティへ書き込めました — そのクラスが何であるかは一切問われませんでした。呼び出し側が名指ししたクラスから instanced subobject を構築する経路も同じ確認を通ります。この 2 つの Capability しか持たないセッションはどちらにしても影響を受けません — そもそも参照書き込みへ到達できたことが一度もないためです。たとえば `UMaterialExpression` 派生クラスを参照または instanced subobject プロパティへ書き込むには、`AddMaterialNode` が要求するのと同じく `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` が追加で必要になります — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。こうした型を持つ他のドメインも、統合が使える間は同じように要求します。統合が使えない間は、書き込みを[断ります](#使えない統合と専用コマンドによる拒否)。
+- **参照へ書き込むクラス自体が、`PropertyReferenceEdit` に加えてドメイン自身の Capability を要求することがあります。** 従来は `PropertyEdit` + `PropertyReferenceEdit` を持っていれば、`SetAssetProperty` など同型のコマンドで、既にロード済みのどのクラスでもハード参照や instanced subobject プロパティへ書き込めました — そのクラスが何であるかは一切問われませんでした。呼び出し側が名指ししたクラスから instanced subobject を構築する経路も同じ確認を通ります。この 2 つの Capability しか持たないセッションはどちらにしても影響を受けません — そもそも参照書き込みへ到達できたことが一度もないためです。たとえば `UAIP.Editor.Material` では、`UMaterialExpression` 派生クラスを参照または instanced subobject プロパティへ書き込むには、`AddMaterialNode` が要求するのと同じく `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit` が追加で必要になります — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。`UAIP.Editor.Sequencer` では、シーケンスの中の部品（セクション・トラック・条件・イージング関数・Decoration など）をこうしたプロパティに入れるには、その部品を書くときと同じ Capability が要ります — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照してください。`UAIP.Editor.AnimBlueprint`・`BehaviorTree`・`Chooser`・`ControlRig`・`Conversation`・`EnhancedInput`・`EQS`・`Mass`・`MotionMatching`・`SoundCue`・`StateTree`・`WorldConditions` も、それぞれが受け持つ型に同じ確認をします。型を判定する統合が使えない間は、書き込みを[断ります](#使えない統合と専用コマンドによる拒否)。
 
 ---
 
@@ -411,6 +411,7 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 コンポーネントクラスも同じ考え方でゲートされますが、規則は独自のものです（詳細は [UAIP.Editor.Blueprint — コンポーネント — SCS](#コンポーネント--scs8)）。Capability 名は `ComponentCustomTypeEdit` で、そのクラスのコンポーネントの**数が増える**操作すべて（`AddActorComponent` / `AddBlueprintComponent` / `DuplicateBlueprintComponent`）が共有します。上記ドメインと違い、コンポーネントの削除・リネーム・付け替えはこの Capability の対象では**ありません**。
 
 - **確認は `Add*` だけでなく、その型に触る操作すべてで行われます。** ゲートされた型のノードがグラフに存在するようになった後は、そのノードを編集・接続・切断・コンパイル・削除するとき、また実効型を変更する（Reparent）ときや参照を新規作成・差し替えるときにも、同じ Capability があらためて確認されます。追加時に Capability を持っていたことは以降の呼び出しには引き継がれません — セッションが後から Capability を失えば（role の変更、`AllowedCapabilities` の絞り込みなど）、それらの後続操作も `Add*` と同じように権限不足で断られます。
+- **`UAIP.Editor.Sequencer` では、プロパティの書き込みもそうした操作です。** シーケンスの中の部品をプロパティのコマンドで書くときや、参照に入れるときは、そのクラスの Capability を求めます — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。
 - **⚠️ 破壊的変更 — 削除と切断は従来ゲートされていませんでした。** この変更以前は、各ドメインの `Add*` コマンドだけが追加する型を検査しており、ノードの削除やピンの切断はノードの型に関わらず無条件で通っていました。現在はそうではありません。ゲートされた型のノードを削除・切断するには、それを最初に作成するときに `Add*` が要求したのと同じ Capability が必要です。
 - **もう追加できない型でも、片付けることはできます。** クラスの読み込みに失敗する型や、エンジンの更新でサポートが打ち切られた型は再追加できません — これは Capability を付与しても解消しない構造的な拒否です。しかしそのこと自体は、既存のノードを削除・切断できない理由にはなりません。セッションがその型に要る Capability を保有している限り、削除・切断は引き続き通ります。
 - **コンパイルで確認されるのは「危険な種類」だけで、「自作」であること自体は対象にしません。** 「プロジェクト・プラグイン定義」と「危険」を分けて扱うドメイン（Material はそうです。この区別が無いドメインについては該当ドメイン自身の Note を参照してください）では、アセットのコンパイルはそのアセットに含まれる危険な種類の型についてだけ Capability を要求します。危険な種類ではない、ただの自作型はコンパイルを妨げません。そうでなければ、カスタム型を 1 つでも含むプロジェクトは、どのセッションでも毎回 Capability の付与なしには一切コンパイルできなくなってしまいます。
@@ -1772,9 +1773,9 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 | 🆓 `GetWorldSetting` | WorldSettings のプロパティ値を取得 `IncludeSecretValues` を取る |
 | `SetWorldSetting` | WorldSettings のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 コンストラクションスクリプトがそのプロパティを戻す場合は、何も書く前に `NotAllowed` で断ります。今の値と同じ値は、書かずに成功します（`Changed: false`） — [コンストラクションスクリプトで戻る書き込みと子アクターの拒否](#writes-reverted-by-construction) を参照。`NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | 🆓 `GetAssetProperty` | アセット（DataAsset 等）のプロパティ値を取得 `IncludeSecretValues` を取る `PropertyPath` は `Instanced` プロパティが持つオブジェクトの中まで続けられます（例: `SensesConfig[0].SightRadius`）。[Instanced サブオブジェクトへのプロパティパス](#instanced-subobject-paths)を参照してください。 |
-| `SetAssetProperty` | アセットのプロパティを設定し `MarkPackageDirty` を呼ぶ `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。対象が Blueprint アセットのときの後処理と「コンパイルしていない」警告は、書く前に行った比較で決まるので、`Changed: false` でも出ることがあります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `PropertyPath` は `Instanced` プロパティが持つオブジェクトの中まで続けられます（例: `SensesConfig[0].SightRadius`）。[Instanced サブオブジェクトへのプロパティパス](#instanced-subobject-paths)を参照してください。  書き込み先が、専用のコマンドが書き込む Blueprint の中のオブジェクトのときは、`InvalidParams` と `Result.Reason: BlueprintSubobjectHasDedicatedCommands` で断ります。`Result.SuggestedCommand` に使う専用のコマンドが入り（複数あるときはカンマ区切り）、書き込みは起きません。 |
+| `SetAssetProperty` | アセットのプロパティを設定し `MarkPackageDirty` を呼ぶ `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。対象が Blueprint アセットのときの後処理と「コンパイルしていない」警告は、書く前に行った比較で決まるので、`Changed: false` でも出ることがあります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `PropertyPath` は `Instanced` プロパティが持つオブジェクトの中まで続けられます（例: `SensesConfig[0].SightRadius`）。[Instanced サブオブジェクトへのプロパティパス](#instanced-subobject-paths)を参照してください。  書き込み先が、専用のコマンドが書き込む Blueprint の中のオブジェクトのときは、`InvalidParams` と `Result.Reason: BlueprintSubobjectHasDedicatedCommands` で断ります。`Result.SuggestedCommand` に使う専用のコマンドが入り（複数あるときはカンマ区切り）、書き込みは起きません。 シーケンスの中の部品（セクション・トラックなど）には Sequencer の Capability も要り、一部のプロパティは専用コマンドだけで書きます — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。 |
 | 🆓 `GetBlueprintDefault` | Blueprint CDO のプロパティ値を取得 `IncludeSecretValues` を取る。PIE や Simulate の間も読める |
-| `SetBlueprintDefault` | Blueprint CDO のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る（以前は `ExecutionFailed`）。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetBlueprintDefault` | Blueprint CDO のプロパティを設定 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 PIE や Simulate の間は、引数を検査したあとに `NotAllowed` で断る（以前は `ExecutionFailed`）。 `NewValue` は書いた後に読み直した値です — [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 シーケンスの中の部品（セクション・トラックなど）には Sequencer の Capability も要り、一部のプロパティは専用コマンドだけで書きます — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。 |
 | 🆓 `GetProjectSetting` | `UDeveloperSettings` CDO のプロパティ値を取得 `IncludeSecretValues` を取る。`WriteRequirements` に `SetProjectSetting` の拒否と追加の Capability も示す — [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | `SetProjectSetting` | `UDeveloperSettings` CDO のプロパティを設定し `SaveConfig()` を呼ぶ。エンジンがその節をファイルに書かず、ファイルに同じキーも無いときは `ExecutionFailed` で失敗し、値はメモリ上で変わったままになる（`Result.MemoryValueKept: true`）。`DisableSave` が有効なときは `PolicyViolation` で拒否します（以前は `ExecutionFailed` と "Save operations are disabled by safety policy." でした）。`IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 書く前の値は常に伏せられます。印は `***` と `IsMasked: true` になりました（以前は `***REDACTED***`）。`IsMasked` が指すのは `PreviousValue` だけです。`NewValue` は書いた後に読み直した平文の値です（秘密の設定のときだけ `***`）— [書き込みの応答](#write-read-back) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | 🆓 `GetDataTableRow` | DataTable 行のプロパティ値を取得 `IncludeSecretValues` を取る |
@@ -3393,7 +3394,7 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | `SetPlaybackRange` | 再生範囲を設定 |
 | `FlushSequencerChanges` | 蓄積した変更通知を一括 Flush |
 | `GetAvailableSequencerTrackClasses` | このエディタが読み込み済みの `UMovieSceneTrack` サブクラスをすべて一覧表示（現在のセッションが追加できるかどうかに関わらず）。`SchemaVersion` は `2`。各エントリは `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持ち、応答には `TotalCount` / `ReturnedCount` / `Truncated` が付く。⚠️ **変更点** — 従来この一覧は `Deprecated`・`NewerVersionExists`・`HideDropDown` のクラスを黙って除外していたが、現在は `AddTrack` 自身が同じクラスに対して下す判定と一致する `Admission` を伴って一覧に含める |
-| `SetSectionRange` | セクションのフレーム範囲を変更 |
+| `SetSectionRange` | セクションのフレーム範囲を変更（表示フレーム）。`SequencerStructureEdit` が必要です。`EndFrame` は `StartFrame` 以上にします（同じ値は通ります）。逆転した範囲や、大きすぎてシーケンスの内部の単位（tick）に直せないフレームは `InvalidParams` です。ロック中のセクションと読み取り専用のシーケンスは `PreconditionFailed` で、文がどちらかを伝えます（セクションのロックは、`SetSectionProperty` で `bIsLocked` を書いて解除します） |
 | `DuplicateSection` | セクションを複製 |
 | `MoveSection` | セクションを指定フレーム数オフセットで移動 |
 | `AddCameraCut` | CameraCutTrack にカメラカットセクションを追加 |
@@ -3462,9 +3463,46 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | コマンド | 説明 |
 |---|---|
 | `GetSectionProperty` | UMovieSceneSection のプロパティ値を取得 `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。 秘密の配列への添字を含むプロパティのパス（`SecretList[5]`）は、書き込みと同じく 3 つの許可が要ります。定義がまだ解決できない値は伏せたままで、`UnverifiedMaskedFields` に載ります。 |
-| `SetSectionProperty` | UMovieSceneSection のプロパティを設定。値はエンジンテキストなら `PropertyValue`、JSON なら `ValueJson` で渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetSectionProperty` | UMovieSceneSection のプロパティを設定。値はエンジンテキストなら `PropertyValue`、JSON なら `ValueJson` で渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `SequencerPropertyEdit` と `SequencerStructureEdit` が必要です。独自のセクションのクラスや一部の設定にはさらに必要で、`SectionRange`・`Params` の中の `Weight`・`Decorations` はここでは書けません — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。 |
 | `GetSectionWeight` | セクションの重みを取得 |
 | `SetSectionWeight` | セクションの重みを設定 |
+
+#### シーケンスの中の部品を書く
+
+シーケンスを構成するオブジェクトは、プロパティのコマンドで書けます（`SetSectionProperty`、`SetAssetProperty`、`SetBlueprintDefault`、ほか[共有のプロパティ経路](#これらのパラメータを受け付けるコマンド)を通って書くコマンド）。この書き込みには次の Capability が要ります。同じオブジェクトを参照や instanced subobject プロパティに入れるときも同じです。コマンド自身が要求するもの（`SetAssetProperty` なら `PropertyEdit`、`SetBlueprintDefault` なら `BlueprintEdit`）に加えて要ります。`SetSectionProperty` は、どのセクションでも `SequencerPropertyEdit` と `SequencerStructureEdit` を要求し、`PropertyEdit` は要求しません。ここに挙げる Sequencer の Capability はすべて DefaultDenied です。
+
+| 書くオブジェクト（そのクラスと派生クラス） | Capability |
+|---|---|
+| セクション | `SequencerPropertyEdit` + `SequencerStructureEdit` |
+| トラック、フォルダー、ミキサーのレイヤー、MovieScene 本体（再生範囲・表示レートなど）とその時計 | `SequencerStructureEdit` |
+| 条件、イージング関数、Decoration（エンジンの Decoration 用インターフェースのどれかを実装するクラス） | `SequencerStructureEdit` |
+| タイムワープや再生速度のカーブを持つオブジェクト、チャンネルの上書き、セクションのチャンネルの上書きをまとめて持つ入れ物 | `SequencerStructureEdit` + `SequencerKeyframeEdit` |
+| キーの代理（エディターが、選んだキーを編集するために使う一時的なオブジェクト） | `SequencerKeyframeEdit` |
+| カスタムバインディング（スポーナブルや差し替え可能なバインディングの設定） | `SequencerBindingEdit` |
+
+- **要る Capability は、置き場所ではなくクラスで決まります。** テンプレートシーケンスや、ActorSequence コンポーネントのシーケンスの中のセクションにも、レベルシーケンスの中と同じものが要ります。複数の行に当たるクラスは、そのすべてが要ります。
+- **独自の型には `SequencerCustomTypeEdit` も要ります。** プロジェクトやプラグインのクラス（Blueprint の生成クラスを含む）が当たり、信頼する一覧に無いエンジンのプラグイン（Niagara・Control Rig・Live Link など）も含みます。信頼するモジュールは、トラックでは `/Script/MovieScene`・`/Script/MovieSceneTracks`・`/Script/LevelSequence`・`/Script/MovieSceneAnimMixer`、Decoration では `/Script/MovieScene`・`/Script/MovieSceneTracks`・`/Script/MovieSceneAnimMixer`・`/Script/MovieScenePoseSearchTracks`・`/Script/MovieSceneMixedControlRig`、それ以外の型ではどちらかの一覧にあるモジュールです。エンジンのキーの代理はこれらのモジュールの外にあるので、この Capability も要ります。
+- **関数を選ぶ設定には、さらに `SequencerFunctionBindingEdit` が要ります。** Director Blueprint の条件の `DirectorBlueprintConditionData`、Director Blueprint で決めるスポーナブルと差し替え可能なバインディングの `DynamicBinding`、イベントのリピーターのセクションの `Event` が当たります。これらのオブジェクトのほかのプロパティには要りません。
+- **あるオブジェクトを通って中のオブジェクトを書くときは、それぞれに要るものが合わせて要ります。** セクションを通って条件を書くにはセクションの Capability も要ります。条件を直接指すなら、条件の分だけです。
+- レベルシーケンスの資産そのものが持つ設定と、ほかのオブジェクトのプロパティにレベルシーケンスを割り当てることには、ここの Capability は要りません。
+
+**専用コマンドだけで書くプロパティ。** 次のプロパティは、どの Capability があってもプロパティのコマンドでは書けません。`InvalidParams` で断り、`Result.Reason` は `PropertyHasDedicatedCommands`、`Result.SuggestedCommands` に使うコマンドが入ります。コマンド自身が要求する Capability の確認は、これより先に行われます。
+
+| プロパティ | 使うコマンド |
+|---|---|
+| セクションの `SectionRange` | `SetSectionRange`。AnimMixer のトラックのセクションには `SetMixerSectionRange` も使えます |
+| スケルタルアニメーションのセクションの `Params` の中の `Weight` | 既定値は `SetSectionWeight`、キーは `AddKeyframe`・`SetKeyframeValue`・`RemoveKeyframe`・`SetKeyframeInterpolation`・`SetKeyframeTangents`・`OffsetKeyframes` |
+| トラックやセクションなど、Decoration を持つオブジェクトの `Decorations` | `AddDecoration`・`RemoveDecoration`（[AnimMixer のコマンド](#animmixer42オプショナル-moviesceneanimmixer)が使える環境） |
+
+`Params` のほかのメンバーは書けます。読んだ `Params` の値をそのまま書き戻すと `Weight` を含むので断られます。`Weight` を除いて書いてください。
+
+**拒否と報告。**
+
+- Capability が足りないときは `CapabilityNotAvailable`（運用者が拒否した Capability なら `PolicyViolation`）で、文に名前が出ます。いくつかのオブジェクトを通る書き込みでは、最初に断られたオブジェクトの分が出るので、付与した後に別の名前で断られることがあります。
+- ここの Capability が要る書き込みを、セッションなしで送った場合も `CapabilityNotAvailable` で、文がセッションの無いことを伝えます。セッションを始めて送り直してください。
+- そのままでは使えない Decoration のクラス（抽象、非推奨、新しい版に置き換わったもの、特定の Outer に限るもの）を参照に入れると、何を持っていても `InvalidParams` です。`AddDecoration` と同じ確認です。
+- Sequencer の統合が答えられない間（読み込みの途中など）は、これらの書き込みを断り、`Result.Reason` に理由（`IntegrationLoading` など）が入ります。
+- `GetSectionProperty` と `GetAssetProperty` は、書き込みに要るものを [`WriteRequirements`](#書き込みに何が必要かを知る) で返します。上の 3 つのプロパティでは `IsWritable` が `false` になり、`SuggestedCommands` に専用コマンドが出ます。**参照に入れるオブジェクト**に要る Capability は渡す値で決まるので、この報告には出ません。上の表で確かめてください。
 
 #### UI / 状態（10）
 
