@@ -93,6 +93,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** Each kind of target has one verb and the keys have shared names: `MaxResults`, `Offset` / `NextOffset`, `AssetPath`, and a boolean key without the `b` prefix. A call with an old command name gets a `DeprecationWarning`, and a call with an old parameter key gets `DeprecatedParams` in its successful response. When the old names stop being accepted is not decided yet; it is announced with the list of renames.
 - **Migrate:** You do not have to change anything to keep calls working. To find the calls to update, watch for `DeprecationWarning` and `DeprecatedParams`. In 1.3.0, `RequestBehaviorTreeAutoArrange` is already deprecated in favor of `ArrangeBehaviorTreeGraph`.
 
+### ⚠️ Breaking: a name in `DeniedCommands` blocks both the old and the new name of a renamed command
+- **Now:** `DeniedCommands` blocks the names written in it and no others. The Deprecated `UAIP.Runtime.World.GetConsoleVariable` and `UAIP.Runtime.World.SearchConsoleVariables` are separate commands from `UAIP.Runtime.Engine.CVar.GetConsoleVariable` and `UAIP.Runtime.Engine.CVar.SearchConsoleVariables`, so blocking one name leaves the other callable.
+- **2.0.0:** An old name that is kept as an alias is the same command as the new name. Blocking either name blocks both, and this includes the two CVar commands above: if only the old name was blocked, the new name is refused too, and if only the new name was blocked, the old name is refused too. The refusal text also shows the name written in the setting.
+- **Migrate:** If you meant to block the command, nothing to do. If you blocked one name and relied on the other staying callable, that is no longer possible; call the command through the name that is not blocked only after removing both from `DeniedCommands`. Writing both names in `DeniedCommands` works in 1.3.0 and in 2.0.0.
+
 ### The graph parameter is `GraphName`, `GraphGuid` or `GraphPath`
 - **Now:** The graph is given as `TargetGraph` (Animation Blueprint), `EntryName` (UAF), `SolveEventName` (Control Rig) or `GraphIndex` (Conversation).
 - **2.0.0:** Each is replaced by one of `GraphName`, `GraphGuid` and `GraphPath` (`GraphPath` is added in 2.0.0). The current names are kept as aliases.
@@ -848,6 +853,10 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - **1.3.0 said:** What was wrong with secret values, password fields and the report of artifacts that could not be saved was fixed in that release.
 - **Now:** Only what broke the safety rules and the response contract was fixed. The other differences are fixed in 2.0.0, together with those of the older commands. See "Commands added in 1.3.0" and "Secret values".
 
+### The Deprecated `UAIP.Core.ListPlugins` is not announced for removal
+- **1.3.0 said:** `UAIP.Core.ListPlugins` is deprecated and will be removed in a future release.
+- **Now:** The command stays in 2.0.0 in its 1.x form, and its `DeprecationWarning` only names `UAIP.Runtime.Engine.Plugin.ListPlugins` as the replacement. No removal is announced. See the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed).
+
 ## Update history
 
 - 2026-11-27: This page was created.
@@ -868,4 +877,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-20: Added how request text is checked in the same way on every entry.
 - 2026-12-20: Clarified which bridge names will retire, how to discover their replacements and how to grant access to unlisted tools.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
+- 2026-12-21: Added that blocking either name of a renamed command in `DeniedCommands` blocks both, including the two CVar commands of `UAIP.Runtime.World`, and that the removal of `UAIP.Core.ListPlugins` is no longer announced.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.

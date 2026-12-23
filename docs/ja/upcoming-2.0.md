@@ -91,6 +91,11 @@
 - **2.0.0:** 対象の種類ごとに動詞を 1 つにし、キーの名前をそろえます。`MaxResults`、`Offset` / `NextOffset`、`AssetPath`、`b` の接頭辞を付けない真偽値のキーです。旧いコマンド名で呼ぶと `DeprecationWarning` が付き、旧いパラメータのキーで呼ぶと成功の応答に `DeprecatedParams` が付きます。旧い名前を受け付けなくなる時期はまだ決まっていません。改名の一覧とともに告知します。
 - **移行:** 呼び出しを動かし続けるためにすることはありません。更新すべき呼び出しを見つけるには、`DeprecationWarning` と `DeprecatedParams` を見てください。1.3.0 では、`RequestBehaviorTreeAutoArrange` がすでに `ArrangeBehaviorTreeGraph` への移行を促す非推奨になっています。
 
+### ⚠️ 破壊的変更: `DeniedCommands` に書いた名前は、改名したコマンドの旧い名前と新しい名前の両方を禁止します
+- **現在:** `DeniedCommands` は、書いた名前だけを禁止します。非推奨の `UAIP.Runtime.World.GetConsoleVariable` と `UAIP.Runtime.World.SearchConsoleVariables` は、`UAIP.Runtime.Engine.CVar.GetConsoleVariable` と `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` とは別のコマンドなので、片方の名前を禁止してももう片方は呼べます。
+- **2.0.0:** 別名として残す旧い名前は、新しい名前と同じコマンドです。どちらの名前を禁止しても両方が禁止されます。上の CVar の 2 件も同じで、旧い名前だけを禁止していた環境では新しい名前も断られ、新しい名前だけを禁止していた環境では旧い名前も断られます。拒否の文には、設定に書いた名前も出ます。
+- **移行:** コマンドを禁止するつもりだった場合は、することはありません。片方の名前を禁止して、もう片方が呼べることに頼っていた場合は、それができなくなります。両方の名前を `DeniedCommands` に書いておけば、1.3.0 でも 2.0.0 でも同じように禁止されます。
+
 ### グラフのパラメータは `GraphName`・`GraphGuid`・`GraphPath` です
 - **現在:** グラフは `TargetGraph`（Animation Blueprint）、`EntryName`（UAF）、`SolveEventName`（Control Rig）、`GraphIndex`（Conversation）で渡します。
 - **2.0.0:** それぞれ `GraphName`・`GraphGuid`・`GraphPath` のいずれかに置き換わります（`GraphPath` は 2.0.0 で追加）。今の名前は別名として残します。
@@ -846,6 +851,10 @@
 - **1.3.0 の記述:** 秘密の値・パスワード欄・保存できなかった成果物の報告の誤りは、そのリリースで直しました。
 - **現在:** 直したのは、安全の規則と応答の契約に反していたものだけです。ほかの違いは、既存のコマンドの違いと一緒に 2.0.0 で直します。「1.3.0 で追加したコマンド」と「秘密の値」を参照してください。
 
+### 非推奨の `UAIP.Core.ListPlugins` は、削除を告知しません
+- **1.3.0 の告知:** `UAIP.Core.ListPlugins` は非推奨で、将来のリリースで削除される予定です。
+- **現在:** このコマンドは 2.0.0 でも 1.x の形のまま残ります。`DeprecationWarning` は、代わりに使う `UAIP.Runtime.Engine.Plugin.ListPlugins` を示すだけになります。削除の告知はしません。[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
+
 ## 更新履歴
 
 - 2026-11-27: このページを作成しました。
@@ -866,4 +875,5 @@
 - 2026-12-20: リクエストテキストの検査がどの入口でも同じになることを追加しました。
 - 2026-12-20: 廃止予定の旧ブリッジ名と新しい呼び出し方、表外ツールの解禁方法を明記しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
+- 2026-12-21: 改名したコマンドの旧い名前と新しい名前のどちらを `DeniedCommands` に書いても両方が禁止されること（`UAIP.Runtime.World` の CVar の 2 件を含む）と、`UAIP.Core.ListPlugins` の削除を告知しなくなったことを追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
