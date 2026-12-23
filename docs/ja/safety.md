@@ -464,6 +464,8 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 複数の権限を必要とする操作は、すべてを許可してください。権限を付与しても、[Fab の利用条件](commands.md#uaipeditorfab)を満たさない操作は実行できません。
 
+下の表までの説明は `UAIP.Editor.Fab` のコマンドのものです。公式ツールには[別の条件](#公式の-fab-ツールでの導入)があります。
+
 `IInstallIdentity` は標準で 1 件登録されます。未登録または複数登録の場合、導入も照会もできません。導入は、Windows で本人を確認できない場合と確認を取り消した場合にも拒否します。利用者・プロジェクト・アカウントが一致しない場合は、導入も照会も拒否します。本人確認としての Windows Hello の承認は、エディタを閉じるまで有効で、照会では確認を出しません。再開前に要求内容、利用者、プロジェクト、匿名の主体または Fab アカウント、セッション、権限を再照合します。一致しなければ承認は無効です。
 
 規約への同意は Capability とは別管理です。既定では、無料素材ごとにユーザーが確認します。ユーザー自身で規約の許可期間を延ばすことも、運用者が ini で事前に同意することもできます（[無料素材の確認](commands.md#uaipeditorfab)）。エージェントは、UAIP のコマンドで同意ダイアログを操作することも、これらの設定を変更することもできません。ただし、ファイルを直接編集できるエージェントが ini や保存済みの同意ファイルを書き換えることは、UAIP では止められません。
@@ -476,9 +478,24 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 |---|---|
 | `FabCatalogRead` | 商品・販売者の検索と商品情報の取得。認証版には `FabLibraryRead` も必要です。 |
 | `FabLibraryRead` 🧩 | 所持品の検索、認証版カタログ、認証付き導入へのアカウント利用。 |
-| `FabSessionControl` 🧩 | ブラウザーでのログイン開始。 |
+| `FabSessionControl` 🧩 | ブラウザーでのログイン開始。公式の Fab ツールによる保存済みサインインの復元も許可します。 |
 | `FabAssetCreate` | 各導入と状況照会。認証付き導入には `FabLibraryRead` も必要です。照会では本人と元の全権限を再確認します。 |
-| `FabPluginExecute` 🧩 | プラグイン導入に伴うコードの実行。`FabAssetCreate` と `FabLibraryRead` も必要です。 |
+| `FabPluginExecute` 🧩 | プラグイン導入に伴うコードの実行。`FabAssetCreate` と `FabLibraryRead` も必要です。公式ツールでの導入は、すべてこの権限が必要です。 |
+| `FabUnisolatedAssetCreate` 🧩 | 公式の Fab ツールでの**隔離されない**導入。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute` も必要です。 |
+
+#### 公式の Fab ツールでの導入
+
+[`InstallFabListing`](commands.md#公式の-fab-ツール) は、出品者のファイルを**開いているプロジェクトへ直接書き込みます**。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute`・`FabUnisolatedAssetCreate` と、設定 [`AllowToolsetSignedUrlLogging`](config.md#公式の-fab-ツールのログ設定) が必要です。次を受け入れられる場合だけ許可してください。
+
+- **プロジェクトのフォルダー全体に書き込まれることがあります。** `Config/`（UAIP の安全設定を含む）、`Source/`、`Plugins/`、AI エージェントや IDE の設定も含みます。UE 5.9 では、素材パックだけでもこれらすべてに届きます。
+- **素材パックだけでもコードが動くことがあります。** UE 5.8 でも同じです（`Content/Python/` の起動スクリプトなど）。
+- **既知の制限: 導入した商品は UAIP の権限を書き換えられ、UAIP はこれを防ぎません。** 書き換わった権限は、`AllowCapabilityReload=True` で `UAIP.Core.ReloadCapabilities` を呼んだとき、エディタを再起動したとき、または同じプロジェクトから起動した別プロセス（別プロセスのプレイなど）で効きます。
+- **導入の後は、この 3 つの操作と AI エージェントの再起動の前に、バージョン管理で差分を確認してください。**
+- `glb` や `fbx` などの商品は `/Game/Fab/<title>` に入ります（`<title>` は引数 `title`）。**同じ名前のフォルダーにあるアセットは上書きされることがあります。**
+- エディタが依頼を受け付けた後は、プレイを始めても `DisableSave` を有効にしても、取り込みは止まりません。
+- 導入の途中で別の人が Fab にサインインすると、その人の所有権で進むことがあります。
+
+UAIP は購入や代理同意を行いません。商品の題名と説明文は外部の文です。
 
 #### MetaHuman キャラクター編集
 
@@ -1697,7 +1714,7 @@ AllowProjectNetDriverNetModeQuery=False
 | キー | デフォルト | 効果 |
 |---|---|---|
 | `ReadOnly` | `False` | 書き込みコマンドを拒否。エディタライフサイクルの 2 コマンドのみ例外 — 下記参照 |
-| `DisableSave` | `False` | ディスク書き込みコマンド（ファイルの削除・移動・リネームを含む）を拒否 — 下記参照 ディスクに書く Toolset 版のコマンド（`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.*` の書き込み 4 本、Toolset 版 `CreateGameFeaturePlugin`）と、保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）にも効きます |
+| `DisableSave` | `False` | ディスク書き込みコマンド（ファイルの削除・移動・リネームを含む）を拒否 — 下記参照 ディスクに書く Toolset 版のコマンド（`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.*` の書き込み 4 本、Toolset 版 `CreateGameFeaturePlugin`）、公式の Fab ツールの `FabSignIn` と `InstallFabListing`、保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）にも効きます |
 | `AllowLogDump` | `False` | `DumpOutputLog` / `DumpMessageLog` と `GetLogEntries`（`UAIP.Editor.Engine.Log.GetLogEntries` と `Toolset.Editor.Toolset.Logs.GetLogEntries`）を許可。`QueryCapabilities` は `OperationalConstraints.IsLogDumpAllowed` として報告します WebSocket のログを購読してよいか（`SubscribeOutputLog`。断られた要求には `PolicyViolation` の応答が返り、ログは 1 行も届きません）と、`GetLastCrashReport` がログの末尾を返すかも決めます。`+DeniedCommands=...DumpOutputLog` では WebSocket のストリームは**止まりません**。止めるのはこのフラグだけです |
 | `AllowContextMenuMutation` | `False` | `InvokeContextMenuAction` を許可 |
 | `AllowKeyboardInput` | `False` | `PressKey` を許可（`EditorKeyboardInputInject` Capability も別途必要） |
@@ -1723,7 +1740,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowedCapabilities` | 空 | DefaultDenied の Capability を解除（`+` 付きで 1 行に 1 つ） |
 | `DeniedCapabilities` | 空 | DefaultAllow の Capability を全セッションから取り除く |
 | `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。改名したコマンドは、旧い名前と新しい名前のどちらを書いても両方をブロックする（[詳細](#改名したコマンドの-deniedcommands-と-starvedtickallowlist)）。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
-| `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映） |
+| `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映）。`FabUnisolatedAssetCreate` も許可する場合、導入した商品が権限の設定を書き換えると、次の再読み込みで反映されます。再読み込みの前に差分を確認してください（[公式の Fab ツールでの導入](#公式の-fab-ツールでの導入)） |
 
 **CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory`・`AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
 

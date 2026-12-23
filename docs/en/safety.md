@@ -464,6 +464,8 @@ See [Commands — UAIP.Editor.Chooser](commands.md#uaipeditorchooser-).
 
 Grant all capabilities required by an operation. The [Fab availability conditions](commands.md#uaipeditorfab) still apply.
 
+The paragraphs below, up to the table, describe the `UAIP.Editor.Fab` commands. The official tool has [its own rules](#installing-with-the-official-fab-tool).
+
 UAIP requires exactly one `IInstallIdentity` service and registers one by default. Adding a second service blocks installs and status queries. Installs also fail if Windows cannot verify the user or you cancel the prompt, and both fail if the user, project or account no longer matches. The Windows Hello approval of the caller lasts until the editor closes; status queries never prompt. Before resuming, UAIP rechecks the request, user, project, anonymous identity or Fab account, session and permissions. A mismatch invalidates the approval.
 
 Consent to a license agreement is separate from the capability. By default a person confirms every free asset. The person can allow an agreement for longer, and an operator can accept one in the ini; see [Confirming a free asset](commands.md#uaipeditorfab). Agents cannot operate the consent windows or change these settings through UAIP commands. UAIP cannot stop an agent that can edit files directly from editing the ini or the saved agreements.
@@ -476,9 +478,24 @@ If any original grant lapses, UAIP withholds the entire result. Once all grants 
 |---|---|
 | `FabCatalogRead` | Search listings and sellers and read listing details. Authenticated variants also require `FabLibraryRead`. |
 | `FabLibraryRead` 🧩 | Search owned items and use the account for authenticated catalog requests and installs. |
-| `FabSessionControl` 🧩 | Start browser sign-in. |
+| `FabSessionControl` 🧩 | Start browser sign-in. Also lets the official Fab tools restore a saved sign-in. |
 | `FabAssetCreate` | Request installations and query status. Authenticated installs also require `FabLibraryRead`. Status requests recheck identity and all original grants. |
-| `FabPluginExecute` 🧩 | Allow code execution associated with plugin installation. Also requires `FabAssetCreate` and `FabLibraryRead`. |
+| `FabPluginExecute` 🧩 | Allow code execution associated with plugin installation. Also requires `FabAssetCreate` and `FabLibraryRead`. Every official-tool install requires it. |
+| `FabUnisolatedAssetCreate` 🧩 | Install with the official Fab tool, **which is not isolated**. Also requires `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead` and `FabPluginExecute`. |
+
+#### Installing with the official Fab tool
+
+[`InstallFabListing`](commands.md#official-fab-tools) writes the seller's files **straight into the open project**. It needs `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead`, `FabPluginExecute` and `FabUnisolatedAssetCreate`, plus the [`AllowToolsetSignedUrlLogging`](config.md#log-settings-for-the-official-fab-tools) setting. Allow it only if you accept the following.
+
+- **The whole project folder can be written**, including `Config/` (with the UAIP safety settings), `Source/`, `Plugins/` and the settings of AI agents and IDEs. On UE 5.9 an asset pack alone can reach all of these.
+- **An asset pack alone can make code run**, also on UE 5.8, for example through startup scripts under `Content/Python/`.
+- **Known limitation: an installed item can rewrite UAIP permissions, and UAIP does not prevent it.** Rewritten capabilities take effect when you call `UAIP.Core.ReloadCapabilities` with `AllowCapabilityReload=True`, when the editor restarts, or in another process you launch from the project (such as a separate-process play session).
+- **After an install, check the version control diff** before any of those three and before you restart an AI agent.
+- A `glb`, `fbx` or similar item goes into `/Game/Fab/<title>`, where `<title>` is the `title` argument. **Assets already in a folder with that name can be overwritten.**
+- Once the editor has the request, starting a play session or turning on `DisableSave` does not stop the import.
+- If someone else signs in to Fab during the install, it can proceed with that person's ownership.
+
+UAIP does not purchase items or accept agreements on anyone's behalf, and product titles and descriptions are external text.
 
 #### MetaHuman character editing
 
@@ -1698,7 +1715,7 @@ AllowProjectNetDriverNetModeQuery=False
 | Key | Default | Effect |
 |---|---|---|
 | `ReadOnly` | `False` | Reject mutating commands. The two editor lifecycle commands are the one exception — see below |
-| `DisableSave` | `False` | Reject disk-writing commands, including those that delete, move or rename files — see below Applies to the Toolset commands that write to disk as well — `Toolset.ConfigSettings.SaveSection`, the four `Toolset.Plugin.*` writers and the Toolset `CreateGameFeaturePlugin` — and to the persisting ChaosCloth and MetaHuman commands, native and Toolset |
+| `DisableSave` | `False` | Reject disk-writing commands, including those that delete, move or rename files — see below Applies to the Toolset commands that write to disk as well — `Toolset.ConfigSettings.SaveSection`, the four `Toolset.Plugin.*` writers and the Toolset `CreateGameFeaturePlugin` — to the official Fab tools `FabSignIn` and `InstallFabListing`, and to the persisting ChaosCloth and MetaHuman commands, native and Toolset |
 | `AllowLogDump` | `False` | Allow `DumpOutputLog` / `DumpMessageLog` and `GetLogEntries` (`UAIP.Editor.Engine.Log.GetLogEntries` and `Toolset.Editor.Toolset.Logs.GetLogEntries`). `QueryCapabilities` reports it as `OperationalConstraints.IsLogDumpAllowed` Also decides whether the WebSocket log stream may be subscribed to (`SubscribeOutputLog`; a refused request gets a `PolicyViolation` response and no log line is ever sent) and whether `GetLastCrashReport` returns the log tail. `+DeniedCommands=...DumpOutputLog` does **not** stop the WebSocket stream; only this flag does |
 | `AllowContextMenuMutation` | `False` | Allow `InvokeContextMenuAction` |
 | `AllowKeyboardInput` | `False` | Allow `PressKey` (also requires `EditorKeyboardInputInject` capability) |
@@ -1724,7 +1741,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowedCapabilities` | empty | DefaultDenied capabilities to grant (one `+` entry per line) |
 | `DeniedCapabilities` | empty | Remove DefaultAllow capabilities from all sessions |
 | `DeniedCommands` | empty | Block commands by fully-qualified name. Either the old or the new name of a renamed command blocks both ([details](#renamed-commands-in-deniedcommands-and-starvedtickallowlist)). Blocked commands are hidden from the default `ListCommands` response and counted in `HiddenReasons.DeniedCommand`; pass `IncludeUnavailable=true` to list them explicitly (`Available: false`, `UnavailableReason: "DeniedCommand"`), or use `DescribeCommand`, which always shows them Naming `DumpOutputLog` here does not stop the WebSocket log stream; use `AllowLogDump` |
-| `AllowCapabilityReload` | `False` | Enable `UAIP.Core.ReloadCapabilities` for hot-reload of capability settings |
+| `AllowCapabilityReload` | `False` | Enable `UAIP.Core.ReloadCapabilities` for hot-reload of capability settings. If you also allow `FabUnisolatedAssetCreate`, an installed item can rewrite the capability settings and the next reload applies them: check the diff before reloading (see [Installing with the official Fab tool](#installing-with-the-official-fab-tool)) |
 
 **Keys without a CLI flag.** `AllowToolsetErrorText`, `AllowSecretValuesInFingerprints`, `AllowedCapabilities`, `DeniedCapabilities`, `DeniedCommands`, `AllowCapabilityReload`, `AllowedArtifactDirectory`, `ExternalTraceDirectory`, `AdditionalReadDirectories`, `AdditionalWriteDirectories` and `AdditionalPythonScriptDirectories` have no `-uaip-policy-*` flag, so nothing a client sends at run time can change them. Whoever starts the editor can still set any of them with the engine's own `-ini:` argument in a non-Shipping build, for example `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`. The MCP Bridge refuses `-ini:UAIP:` in the launch arguments an agent supplies (`EditorExtraArgs`), so an agent cannot use it to widen its own permissions, unless the bridge was started with `allow_reload_uaip_ini_override` set to `true` (see [MCP Bridge → Configuration](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/en/configuration.md#settings-read-only-when-the-bridge-starts)).
 

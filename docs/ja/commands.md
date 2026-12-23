@@ -2777,6 +2777,8 @@ Skeleton と SkeletalMesh 編集。
 | `InstallPlugin` | プロジェクト専用のプラグインを追加します。現在は公式経路を利用できません。 |
 | `GetInstallStatus` | 本人の操作ごとに状態、反映件数、対象別の保存・再読み込み結果と理由を返します。 |
 
+下の表のコマンドには、独自の条件があります。UE 5.8・5.9 では[公式の Fab ツール](#公式の-fab-ツール)も実行できます。条件と振る舞いは別です。
+
 **利用条件**　UE 5.7 標準版には認証用の公開 API がありません。5.8 と 5.9 のログインには互換性のある Fab が、認証付きカタログには確認可能な公式セッションが必要です。所持品検索は 5.8 では読み取り専用と確認できず、5.9 の標準構成では上流ログを抑止できません。親と隔離先で同じアカウントを確認できないため、認証付き導入、専用形式、コード導入は利用できません。匿名取得への自動切り替えはありません。
 
 **保存の無効化**　`DisableSave` が有効なとき、`StartSignIn`・`InstallFreeListing`・`InstallListing`・`InstallPlugin` は、引数・プレイ中・利用できない環境の判定より先に `PolicyViolation` で拒否され、何も始まりません。Capability 不足は引き続き先に拒否されます。検索・詳細・状態の取得は対象外です。
@@ -2820,7 +2822,7 @@ $acl.PurgeAccessRules([System.Security.Principal.SecurityIdentifier]"S-1-15-3-10
 Set-Acl $key $acl
 ```
 
-**制限**　ファイルは `epicgames.com` と `epicgamescdn.com` の配下、および運用者が [`[UAIP.Fab]`](config.md#uaipfab--fab-の無料素材の導入) で追加した配布先からのみ取得します。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。公式 Toolset 経由の Fab 操作は利用できません。
+**制限**　ファイルは `epicgames.com` と `epicgamescdn.com` の配下、および運用者が [`[UAIP.Fab]`](config.md#uaipfab--fab-の無料素材の導入) で追加した配布先からのみ取得します。認証時は Fab が同意と利用権を確認します。UAIP は購入や代理同意を行いません。この制限は[公式の Fab ツール](#公式の-fab-ツール)には当てはまりません。
 
 `InstallFreeListing` が取り込むのは、バイナリ FBX、glTF、GLB です。zip で配布されていてもよく、テクスチャ、マテリアル、スケルタルメッシュ、アニメーションも含めて取り込みます。zip からはモデルとテクスチャのみを展開し、実行ファイル、スクリプト、入れ子の zip は展開しません。追加先は `/Game/Fab/Import_<ID>` 配下のみで、既存ファイルは上書きしません。Blueprint などコードを含みうる種別のアセットが生成された場合は何も追加しません。チャンクに個別の署名がない UE コンテンツパックは受け付けません。
 
@@ -2835,6 +2837,93 @@ UE 5.7 では、FBX がテクスチャなしで取り込まれることがあり
 応答が途切れたら、再送前に `GetInstallStatus` に `OperationId`、`ClientRequestId`、または `ListingId`・`EngineVersion`・`AssetFormat` の組のいずれかを渡します。同じ ID・同じ内容の再送では既存の状態を返します。失敗が確定した後の再試行には新しい UUID を使います。途中で反映したファイルは残ります。`RestartRequired` は再起動待ちです。再起動後は台帳が空になるため、再導入前に実ファイルを確認してください。
 
 使った `ClientRequestId` は、利用者とプロジェクトごとにプロジェクトの `Saved/UAIPFab/` に期限なしで記録します。エディタの再起動前に使った ID や、同じプロジェクトを開いた別のエディタで使った ID を再送すると、導入を始めずに `NotAllowed` を返し、`ErrorMessage` に `ClientRequestIdAlreadyUsed` を示します。実ファイルを確認し、もう一度導入する場合は新しい UUID を使ってください。記録を作れない場合や確認できない場合も導入を始めず、`ClientRequestJournalUnavailable` を示します。再起動後の `GetInstallStatus` は `NotFound` を返し、記録済みの ID なら実ファイルの確認と新しい ID の案内を添えます。
+
+### 公式の Fab ツール
+
+UAIP 2.0.0 Pro では、UE 5.8・5.9 で Epic の `FabToolset` の 6 ツールを[公式 Toolset の名前](#公式-toolset-を名前で実行する)で実行できます。Fab にサインインし、権限を許可し、`FabSignIn` 以外では[ログの設定](config.md#公式の-fab-ツールのログ設定)も有効にしてください。UE 5.7 にはこれらのツールが無く、`CommandNotFound` を返します。
+
+| コマンド（先頭は `Toolset.FabToolset.FabToolset.`） | できること | 必要な権限（すべて） |
+|---|---|---|
+| `SearchFabListings` | 商品の検索 | `ToolsetRead`、`FabCatalogRead`、`FabLibraryRead` |
+| `SearchFabSellers` | 出品者の検索 | `ToolsetRead`、`FabCatalogRead`、`FabLibraryRead` |
+| `GetFabListingDetails` | 商品 1 件の詳細 | `ToolsetRead`、`FabCatalogRead`、`FabLibraryRead` |
+| `SearchFabMyLibrary` | 所持品の検索 | `ToolsetRead`、`FabLibraryRead` |
+| `FabSignIn` | ブラウザーで Fab のサインイン画面を開く | `ToolsetEdit`、`FabSessionControl` |
+| `InstallFabListing` | 所持している商品を、開いているプロジェクトへ導入する | `ToolsetExecute`、`FabAssetCreate`、`FabLibraryRead`、`FabPluginExecute`、`FabUnisolatedAssetCreate` |
+
+> ⚠️ **`InstallFabListing` は隔離されません。** 開いているプロジェクトへ直接書き込みます。許可する前に[公式の Fab ツールでの導入](safety.md#公式の-fab-ツールでの導入)を読んでください。
+
+**利用条件**
+
+- エンジンに付属の Fab プラグインを有効にします。
+- 検索と詳細の 4 ツールには `AllowToolsetRequestLogging`、`InstallFabListing` には `AllowToolsetSignedUrlLogging` が必要です。どちらも既定は無効です。
+- `FabSignIn` 以外は、検索も含めてサインインが必要です。サインインせずに検索するには [`UAIP.Editor.Fab.SearchListings`](#uaipeditorfab) を使います。
+- Fab の接続先が標準のサーバーで、独自の認証トークンが無いことが必要です。違う場合は 6 ツールとも `NotAllowed` を返します。
+- `FabSignIn` と `InstallFabListing` は、プレイ中は `NotAllowed`、`ReadOnly` か `DisableSave` が有効な間は `PolicyViolation` で拒否します。ほかの 4 ツールはどの場合も使えます。
+
+**エディタを起動した直後**　前回のサインインがまだ復元されていないことがあります。その場合、最初の呼び出しは `NotAllowed` を返し、メッセージが次の操作を示します。UAIP が保存済みサインインの復元を裏で始めるのは、`FabSessionControl` が許可され、`ReadOnly` と `DisableSave` が無効で、プレイ中でないときだけです。ブラウザーは開きません。数秒後に試し直してください。復元を始めなかった場合は、エディタで Fab のタブを開くか、プレイを終了してから試し直します。
+
+**引数**　スキーマは `UAIP.Core.DescribeCommand` で確認できます。次の条件を満たさない場合も `InvalidParams` を返します。
+
+| 引数 | 受け付ける値 |
+|---|---|
+| `count` | 1〜24 の整数 |
+| `minAverageRating` | 0〜5 の整数 |
+| `sortBy` | 空、`relevance`、`newest`、`oldest`、`rating`、`title`、`title-desc`、`last-updated`。`SearchFabMyLibrary` では `rating` は使えません |
+| `assetFormats` | Fab が扱う形式コードのカンマ区切り |
+| `keywords` / `sellerName` | 500 文字以内 / 3〜250 文字 |
+| `listingId`、`fileId`、`cursor` | 以前の呼び出しが返した形の値 |
+| `addedSince` / `engineVersion` | `YYYY-MM-DD` / `UE_5.6` の形 |
+| `assetFormat` | `unreal-engine`、`glb`、`gltf`、`fbx`、`converted-files`、`metahuman`（小文字） |
+| `assetFormat: "unreal-engine"` のとき | `engineVersion` と `distributionMethod`（`asset_pack` か `code_plugin`）が必須。`fileId` は指定できません |
+| `title` | `..` だけのパス要素を含まないこと |
+
+どの引数でも制御文字は拒否します。
+
+**待ち時間**　`InstallFabListing` では、要求の `TimeoutSeconds` を **330 以上**にしてください。要求が先に時間切れになると、導入が始まった可能性があるという案内を受け取れません。検索と詳細は既定の 120 で足ります。短くするなら 100 以上にします。呼び出し自体は、導入が 300 秒、検索と詳細が 90 秒、サインインが 60 秒で `Timeout` になります。その後も処理が続くことがあります。
+
+**`InstallFabListing` の結果**　3 つの状態は、どれも導入の完了を意味しません。
+
+| `status` | 意味 | 次にすること |
+|---|---|---|
+| `handed-to-editor` | エディタが依頼を受け付けた | エディタの通知を確認し、コンテンツと変更されたファイルを確かめます。ダウンロードと取り込みはエディタが進めます |
+| `already-in-progress` | 同じ商品が処理中。新しくは始めていない | 終わるのを待ちます |
+| `choose-file` | ファイルが複数ある。何も始めていない | 1 つの `fileId` を指定して呼び直します。どれかを導入すると、エディタを再起動するまで一覧を見直せないので、ほかの ID は控えておいてください |
+
+`FabSignIn` は `browser-opened` を返します。ブラウザーが開いたことを示すだけで、サインインの完了ではありません。資格情報はエージェントに渡りません。
+
+**同じ選択の再導入**　エディタからは導入の成否が分かりません。黙って二重に取り込まないように、UAIP は次の場合、同じ選択をエディタを再起動するまで `NotAllowed` で拒否します。
+
+- `handed-to-editor` を返した。
+- 時間切れや取り消しなどで結果を受け取れなかった、または読めなかった。
+- ツールが失敗し、何も始まっていないと確認できなかった。
+
+商品と形式が同じで、版・配布方式・ファイルのうち、両方の呼び出しが指定して値が違うものが無ければ、同じ選択とみなします。`fileId` を省いた場合は、その形式のどのファイルも拒否します。入れ直すには、エディタを再起動するか、Fab の画面で操作します。**再起動後に同じ内容で呼ぶと、新しい導入が始まります。** 商品そのものが処理中の間は、どの選択でも `TooManyRequests` を返します。
+
+**失敗したとき**
+
+| 状況 | 対処 |
+|---|---|
+| 理由の無い `ExecutionFailed` | ツールのエラー文は返しません。Fab の画面で、商品を所持していて規約に同意済みかを確認してください。エディタに合わない `engineVersion` の指定もこの結果になります。導入が始まった可能性があると書かれていれば、先にエディタの通知を確認します。書かれていなければ呼び直せます |
+| 検索や詳細の `ExecutionFailed` | 通信中にサインインの状態が変わったか、応答が想定外の形でした。試し直してください。続く場合は、エンジンの更新で形が変わった可能性があります |
+| `AbilityUnavailable` | エンジンの Fab プラグインを有効にして再起動してください。UE 5.8 では、エンジン付属でない Fab プラグインは受け付けません。導入が処理中かどうかを確認できない場合は、少し待って試し直します |
+| 確認の画面でエディタが止まる | `.rar` を含む商品では確認の画面が開きます。エディタの前にいる人が答えてください |
+
+UAIP は購入や代理同意を行いません。
+
+**応答で隠すもの**
+
+- URL はクエリとフラグメントを除きます。商品と出品者のページの URL は、Fab のものでなければ `***` になります。そのため、サムネイルの URL は開けないことがあります。
+- ID と `cursor` は、想定外の形なら `***` になります。
+- 資格情報に似た文字列は **題名や説明文の中でも** `***` になります。「Basic Third-Person-Template」のように `Basic` の後ろに長い語が続くと、隠れることがあります。
+
+大きな結果は添付ファイルで返し、1 MiB を超える結果は失敗します。
+
+**そのほかの注意**
+
+- 題名と説明文は出品者が書いた外部の文です。AI への指示が含まれることがあります。UAIP は内容を判断しません。
+- UE 5.8 の価格 0 は、価格を読み取れなかった可能性があります。無料とは限りません。
+- 公式ツールの導入と `UAIP.Editor.Fab` の導入は、互いの進行状況と結果を見ません。同じ商品を両方で導入すると、2 つ入ることがあります。
 
 ---
 

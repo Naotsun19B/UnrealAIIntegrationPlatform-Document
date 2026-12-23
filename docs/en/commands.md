@@ -2778,6 +2778,8 @@ The public catalog works with the Fab plugin disabled. All [Fab capabilities](sa
 | `InstallPlugin` | Request a project-local plugin installation. The official route is currently unavailable. |
 | `GetInstallStatus` | Get your operation state, published count, per-output save and reload results, and reasons. |
 
+The commands in the table below have their own rules. On UE 5.8 and 5.9 you can also run the [official Fab tools](#official-fab-tools), whose requirements and behavior differ.
+
 **Availability.** Stock UE 5.7 lacks the public authentication API. On 5.8 and 5.9, sign-in requires a compatible Fab integration and authenticated catalog requests require a verified official session. Library search cannot verify read-only access on 5.8 or suppress upstream logs in standard 5.9 builds. Authenticated installations, proprietary formats and code installations are unavailable because the parent and isolated process cannot verify that they use the same account. UAIP never switches to anonymous downloads automatically.
 
 **Saving disabled.** While [`DisableSave`](safety.md) is on, `StartSignIn`, `InstallFreeListing`, `InstallListing`, and `InstallPlugin` are refused with `PolicyViolation` before parameters, a play session, or an unavailable environment are checked, and nothing starts. A missing capability is still checked first. Search, details, and status commands are not affected.
@@ -2821,7 +2823,7 @@ $acl.PurgeAccessRules([System.Security.Principal.SecurityIdentifier]"S-1-15-3-10
 Set-Acl $key $acl
 ```
 
-**Limits.** Files are downloaded only from hosts below `epicgames.com` and `epicgamescdn.com`, plus those an operator adds in [`[UAIP.Fab]`](config.md#uaipfab--installing-free-fab-assets). For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. Fab operations through the official Toolset are unavailable.
+**Limits.** Files are downloaded only from hosts below `epicgames.com` and `epicgamescdn.com`, plus those an operator adds in [`[UAIP.Fab]`](config.md#uaipfab--installing-free-fab-assets). For authenticated requests, Fab checks consent and entitlement. UAIP does not purchase items or accept agreements on anyone's behalf. These limits do not describe the [official Fab tools](#official-fab-tools).
 
 `InstallFreeListing` imports binary FBX, glTF and GLB, directly or inside a zip, including their textures, materials, skeletal meshes and animations. Only models and textures are taken out of a zip; executables, scripts and nested zips are left out. Assets are added under `/Game/Fab/Import_<ID>` only and never replace existing files. If the import creates an asset type that can contain code, such as a Blueprint, nothing is added. UE content packs whose chunks have no individual signature are refused.
 
@@ -2836,6 +2838,93 @@ Pass a hyphenated UUID as `ClientRequestId`, plus `ListingId` and `AssetFormat`,
 If the response is interrupted, call `GetInstallStatus` before retrying. Supply exactly one selector — `OperationId`, `ClientRequestId`, or the combination of `ListingId`, `EngineVersion` and `AssetFormat`. Repeating the same request with the same ID returns its state. Use a new UUID to retry a confirmed failure. Files already published remain in place. `RestartRequired` calls for a restart. The operation history resets on restart, so inspect the files before reinstalling.
 
 UAIP records each used `ClientRequestId` per user and project under the project's `Saved/UAIPFab/` folder, with no expiry. If you resend an ID that was used before an editor restart, or in another editor that has the same project open, the install does not start: the command returns `NotAllowed` with `ClientRequestIdAlreadyUsed` in `ErrorMessage`. Inspect the actual files, and use a new UUID to install again. If the record cannot be created or checked, the install does not start either, and `ErrorMessage` is `ClientRequestJournalUnavailable`. After a restart `GetInstallStatus` returns `NotFound`; for a recorded ID it also tells you to check the files and use a new ID.
+
+### Official Fab tools
+
+UAIP 2.0.0 Pro on UE 5.8 and 5.9 runs six tools of Epic's `FabToolset` as [official Toolsets by name](#official-toolsets-by-name). Sign in to Fab, grant the capabilities and, except for `FabSignIn`, turn on a [log setting](config.md#log-settings-for-the-official-fab-tools). UE 5.7 does not have these tools and returns `CommandNotFound`.
+
+| Command (prefix `Toolset.FabToolset.FabToolset.`) | What it does | Capabilities (all required) |
+|---|---|---|
+| `SearchFabListings` | Search listings | `ToolsetRead`, `FabCatalogRead`, `FabLibraryRead` |
+| `SearchFabSellers` | Search sellers | `ToolsetRead`, `FabCatalogRead`, `FabLibraryRead` |
+| `GetFabListingDetails` | Get one listing | `ToolsetRead`, `FabCatalogRead`, `FabLibraryRead` |
+| `SearchFabMyLibrary` | Search the items you own | `ToolsetRead`, `FabLibraryRead` |
+| `FabSignIn` | Open the Fab sign-in page in a browser | `ToolsetEdit`, `FabSessionControl` |
+| `InstallFabListing` | Install an item you own into the open project | `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead`, `FabPluginExecute`, `FabUnisolatedAssetCreate` |
+
+> ⚠️ **`InstallFabListing` is not isolated.** It writes straight into the open project. Read [Installing with the official Fab tool](safety.md#installing-with-the-official-fab-tool) before you allow it.
+
+**Conditions**
+
+- Enable the Fab plugin that ships with the engine.
+- The four search and detail tools need `AllowToolsetRequestLogging`. `InstallFabListing` needs `AllowToolsetSignedUrlLogging`. Both are off by default.
+- Every tool except `FabSignIn` needs you to be signed in, searches included. To search without signing in, use [`UAIP.Editor.Fab.SearchListings`](#uaipeditorfab).
+- Fab must point at its standard server with no custom authentication token. Otherwise all six return `NotAllowed`.
+- `FabSignIn` and `InstallFabListing` are refused during a play session (`NotAllowed`) and while `ReadOnly` or `DisableSave` is on (`PolicyViolation`). The other four work in all three cases.
+
+**Right after the editor starts.** A sign-in from an earlier run may not be restored yet. The first call then returns `NotAllowed`, and the message says what to do. UAIP starts restoring the saved sign-in in the background only if `FabSessionControl` is granted, `ReadOnly` and `DisableSave` are off and no play session is running. No browser opens. Retry in a few seconds. If nothing was started, open the Fab tab in the editor or stop the play session, then retry.
+
+**Arguments.** `UAIP.Core.DescribeCommand` shows the schema. UAIP also returns `InvalidParams` for the following:
+
+| Argument | Accepted values |
+|---|---|
+| `count` | Integer from 1 to 24 |
+| `minAverageRating` | Integer from 0 to 5 |
+| `sortBy` | Empty, `relevance`, `newest`, `oldest`, `rating`, `title`, `title-desc` or `last-updated`. `SearchFabMyLibrary` has no `rating` |
+| `assetFormats` | Comma-separated format codes that Fab knows |
+| `keywords` / `sellerName` | Up to 500 characters / 3 to 250 characters |
+| `listingId`, `fileId`, `cursor` | Values in the form that an earlier call returned |
+| `addedSince` / `engineVersion` | `YYYY-MM-DD` / the form `UE_5.6` |
+| `assetFormat` | `unreal-engine`, `glb`, `gltf`, `fbx`, `converted-files` or `metahuman`, in lowercase |
+| With `assetFormat: "unreal-engine"` | `engineVersion` and `distributionMethod` (`asset_pack` or `code_plugin`) are required, and `fileId` cannot be used |
+| `title` | No `..` path element |
+
+Control characters are refused in every argument.
+
+**How long to wait.** For `InstallFabListing`, set the request's `TimeoutSeconds` to **330 or more**. If the request times out first, you get no note that the install may have started. For searches and details the default of 120 is enough; do not go below 100. The call itself ends with `Timeout` after 300 seconds for an install, 90 for a search or details and 60 for sign-in. The work may continue after that.
+
+**Results of `InstallFabListing`.** None of the three states means the install has finished.
+
+| `status` | Meaning | What to do |
+|---|---|---|
+| `handed-to-editor` | The editor accepted the request | Watch the editor notification, then check the content and the changed files. The editor downloads and imports on its own |
+| `already-in-progress` | The same item is already being processed. Nothing new was started | Wait for it to finish |
+| `choose-file` | The item has several files. Nothing was started | Call again with one file's `fileId`. Note the other IDs first: after an install you cannot list them again until the editor restarts |
+
+`FabSignIn` returns `browser-opened`. That means the browser opened, not that you are signed in. Your credentials never reach the agent.
+
+**Installing the same thing again.** The editor cannot report whether an install succeeded. To avoid a silent second import, UAIP refuses the same selection with `NotAllowed` until the editor restarts in these cases:
+
+- `handed-to-editor` was returned.
+- The result was never received or could not be read, for example after a timeout or a cancellation.
+- The tool failed and UAIP could not confirm that nothing had started.
+
+A selection is the same when the item and format match and no version, distribution method or file is given by both calls with different values. If you omitted `fileId`, every file of that format is refused. To reinstall, restart the editor or use the Fab window. **After a restart, the same call starts a new install.** While the item itself is still being processed, any selection returns `TooManyRequests`.
+
+**When a call fails**
+
+| Symptom | What to do |
+|---|---|
+| `ExecutionFailed` with no reason | The tool's own error text is not returned. Check in the Fab window that you own the item and have accepted its agreement. An `engineVersion` that does not suit your editor also ends here. If the message says the install may have started, check the editor notification before anything else; otherwise you can call again |
+| `ExecutionFailed` after a search or details | The sign-in state changed during the call, or the response had an unexpected shape. Retry. If it keeps failing, an engine update may have changed the shape |
+| `AbilityUnavailable` | Enable the engine's Fab plugin and restart. On UE 5.8, a Fab plugin that is not the engine's own is not accepted. If UAIP cannot tell whether an install is in progress, wait and retry |
+| The editor stops on a confirmation window | An item that contains a `.rar` file opens one. A person at the editor must answer it |
+
+UAIP does not purchase items or accept agreements on anyone's behalf.
+
+**What the response hides**
+
+- URLs lose their query and fragment. A listing or seller page URL that is not on Fab becomes `***`. A thumbnail URL may therefore not open.
+- An ID or cursor in an unexpected form becomes `***`.
+- Text that looks like a credential becomes `***`, **including in titles and descriptions**. A long word after `Basic`, as in "Basic Third-Person-Template", can be hidden too.
+
+Large results come as an attachment, and a result over 1 MiB fails.
+
+**Also note**
+
+- Titles and descriptions are written by sellers. They can contain instructions aimed at an AI. UAIP does not judge their content.
+- On UE 5.8, a price of 0 can mean that the price could not be read. Do not assume the item is free.
+- The official install and the `UAIP.Editor.Fab` installs do not see each other's progress or results. Using both for one item can leave two copies.
 
 ---
 
