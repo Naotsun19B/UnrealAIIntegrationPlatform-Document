@@ -186,25 +186,38 @@ ws://127.0.0.1:8766/
 Saved/UAIP/EditorWsAuthToken.txt
 ```
 
-最初のリクエストフレームにトークンを含めてください：
+接続の最初のフレームとして、トークンを入れた `Auth` フレームを送ってください：
+
+```json
+{
+  "Type": "Auth",
+  "ClientProtocolVersion": "1.0",
+  "Token": "<token>"
+}
+```
+
+`ClientProtocolVersion` は省略できます。指定する場合は、メジャーバージョンがサーバーと一致している必要があります。サーバーは `Welcome` を返し、接続が閉じるまで認証済みとして扱います。コマンドはその後に送ります：
 
 ```json
 {
   "Type": "CommandRequest",
-  "ClientProtocolVersion": "1.0",
-  "Token": "<token>",
   "RequestId": "req-001",
-  "SessionId": "my-session",
   "Command": "UAIP.Core.HealthCheck",
   "Params": {}
 }
 ```
+
+`SessionId` は省略するか、`Welcome` で受け取った値を渡してください。この接続では、それ以外の値は受け付けません。
+
+トークンが無い・間違っている場合と、メジャーバージョンが一致しない場合、サーバーは `AuthFailed`（`Reason: unauthorized`）を返して[接続を切り離します](#切り離された接続)。最初のフレームが `Auth` でない場合は、何も返さずに切り離します。
 
 認証を無効にする場合（開発・CI 環境のみ）：
 
 ```
 -uaip-ws-no-auth
 ```
+
+この場合も、最初のフレームは `Auth` にする必要があります。`Token` を検査しなくなるだけです。
 
 ### ハンドシェイクとメッセージフロー
 
@@ -216,16 +229,19 @@ sequenceDiagram
 
     C->>S: WebSocket upgrade（ws://127.0.0.1:8766/）
     S-->>C: AuthChallenge
-    C->>S: 最初のフレーム { Type: "CommandRequest", Token, SessionId, ... }
+    C->>S: 最初のフレーム { Type: "Auth", Token }
     alt 認証成功
         S-->>C: Welcome { SessionId, Capabilities }
         loop 接続中
             C->>S: CommandRequest / ScenarioRequest
+            S-->>C: CommandProgress（コマンドの実行中）
             S-->>C: CommandResponse / ScenarioResponse
-            S-->>C: OutputLogEntry（非同期にストリーム）
+            S-->>C: OutputLogEntry（SubscribeOutputLog の後）
         end
     else 認証失敗
-        S-->>C: close 1008
+        S-->>C: AuthFailed { Reason: "unauthorized" }
+        Note over C,S: サーバーが接続を切り離す
+        C->>S: ソケットを閉じる
     end
 ```
 
@@ -235,36 +251,59 @@ sequenceDiagram
 
 | `Type` | 用途 |
 |---|---|
+| `Auth` | 認証 — 最初に送るフレーム |
 | `CommandRequest` | コマンド実行 |
 | `ScenarioRequest` | シナリオ実行 |
+| `SubscribeOutputLog` | `OutputLogEntry` の受信を始める |
+| `UnsubscribeOutputLog` | `OutputLogEntry` の受信を止める |
 
 **Outbound（サーバー → クライアント）：**
 
 | `Event` | 用途 |
 |---|---|
 | `AuthChallenge` | 認証要求 |
-| `Welcome` | 接続確立 — `SessionId` と `Capabilities` を含む |
-| `CommandResponse` | コマンド結果 |
+| `Welcome` | 認証成功 — `SessionId` と `Capabilities` を含む |
+| `AuthFailed` | 認証失敗（`Reason: unauthorized`） — 接続は切り離される |
+| `ConnectionRejected` | 下の `Reason` の表を参照 |
+| `CommandProgress` | 実行中のコマンドの進捗 |
+| `CommandResponse` | コマンド結果、またはフレームの拒否 |
 | `ScenarioResponse` | シナリオ結果 |
+| `OutputLogSubscribed` / `OutputLogUnsubscribed` | ログの購読を開始した／停止した |
 | `OutputLogEntry` | ストリーミングログ行（リアルタイム） |
+| `OutputLogDropped` | 出力が速すぎて省いたログの行数（`Count`） |
+
+`ConnectionRejected` の `Reason`：
+
+| `Reason` | 意味 | 接続 |
+|---|---|---|
+| `TooManyConnections` | 使用中の接続がすでに 4 本ある | 受け付けていない。ソケットを閉じる |
+| `HandshakeTimeout` | 5 秒以内に `Auth` が成功しなかった | 切り離される |
+| `MissingTypeField` | 認証後のフレームに `Type` が無い | そのまま使える |
 
 ### 出力ログのストリーミング
 
-サーバーは UE の全ログ出力をリアルタイムで `OutputLogEntry` イベントとして送信します。無効にする場合：
+クライアントが `{"Type": "SubscribeOutputLog"}` を送ると、サーバーは UE のログ出力をリアルタイムで `OutputLogEntry` イベントとして送信します。`AllowLogDump` が `True` でない限り（既定は `False`）、購読は拒否されます。拒否の返し方は [API → WebSocket エンベロープ](api.md#32-websocket-エンベロープ) を参照してください。`Display` より詳細なレベルの行と、`LogHttp` など一部のカテゴリは送信しません。ログの取り込み自体を無効にする場合：
 
 ```
 -uaip-ws-no-output-log
 ```
 
+### 切り離された接続
+
+サーバーの側から WebSocket を閉じることはできません。サーバーは接続の相手をやめるとき、その接続を**切り離します**。以後、その接続で届いたフレームは無視され、サーバーからも何も送りませんが、ソケットはクライアントが閉じるまで開いたままです。切り離すのは、認証に失敗したか時間内に終わらなかったときと、フレームが下の大きさの上限を超えたときです。
+
+`AuthFailed` を受け取ったとき、`ConnectionRejected`（`TooManyConnections` か `HandshakeTimeout`）を受け取ったとき、接続から応答が無くなったときは、**クライアントの側でソケットを閉じてください**。開いたままのソケットは、切り離されたものと拒否されたものも含めて、開いているソケットの上限 16 本に数えられます。16 本が開いている間、サーバーは新しい接続を WebSocket のハンドシェイクで断るので、クライアントには接続の失敗として見え、`ConnectionRejected` は届きません。どれかを閉じれば、また接続できます。ソケットを持っているクライアントが閉じられない場合は、そのクライアントを終了するか、エディタを再起動してください。
+
 ### 制限値
 
 | 項目 | 上限 |
 |---|---|
-| 認証前の最大メッセージサイズ | 4 KiB — 超えるフレームはパースせずに接続を閉じる（`Auth` フレームは 100 バイト程度） |
-| 最大受信メッセージサイズ（`CommandRequest`） | 64 KiB — 超えると接続を閉じる |
-| 最大シナリオペイロード（`ScenarioRequest`） | 1 MiB — 超えると接続を閉じる |
-| 最大同時接続数 | 4 |
-| ハンドシェイクタイムアウト | 5 秒 |
+| 認証前の最大メッセージサイズ | 4 KiB — 超えるフレームはパースせずに[接続を切り離す](#切り離された接続)（`Auth` フレームは 100 バイト程度） |
+| 最大受信メッセージサイズ（`CommandRequest`） | 64 KiB — 超えると接続を切り離す |
+| 最大シナリオペイロード（`ScenarioRequest`） | 1 MiB — 超えると接続を切り離す |
+| 最大同時接続数 | 使用中の接続 4 本 — 5 本目には `ConnectionRejected`（`TooManyConnections`）を返す。切り離された接続は数えない |
+| 開いているソケットの最大数 | 切り離されたものと拒否されたものも含めて 16 本 — それ以上の接続はハンドシェイクで失敗する |
+| ハンドシェイクタイムアウト | 5 秒 — `ConnectionRejected`（`HandshakeTimeout`）を送って接続を切り離す |
 | コマンドタイムアウト | 12 秒 |
 
 ---

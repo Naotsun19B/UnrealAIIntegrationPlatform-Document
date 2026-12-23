@@ -31,7 +31,7 @@
 | Transport | 形式 | エディタポート | パッケージポート | bind 層 | 認証 |
 |---|---|---|---|---|---|
 | HTTP（製品版） | REST + JSON | 8765 | 8767 | FullHTTP・MCPOnly ともループバック（`127.0.0.1`）。MCPOnly はさらにアプリ層で localhost を強制 — [Security → ネットワーク面](security.md#ネットワーク面) を参照 | `Authorization: Bearer <token>` |
-| WebSocket（製品版） | JSON フレーム | 8766 | 8768 | `127.0.0.1` 固定 | 最初のフレームの `Token` フィールド |
+| WebSocket（製品版） | JSON フレーム | 8766 | 8768 | `127.0.0.1` 固定 | 最初に送る `Auth` フレームの `Token` |
 | CLI（製品版） | stdin/stdout + CLI フラグ | — | — | — | なし（プロセス内） |
 | MCP | AI クライアントの stdio 子プロセス | — | — | — | なし（子プロセス） |
 
@@ -72,18 +72,28 @@ bind 層と認証層の関係の詳細は [セキュリティ → ネットワ�
 
 ```json
 {
-  "Type":                  "CommandRequest",
-  "ClientProtocolVersion": "1.0",
-  "Token":                 "<32文字 Bearer>",
-  "RequestId":             "req-001",
-  "Command":               "UAIP.Core.HealthCheck",
-  "Params":                {}
+  "Type":      "CommandRequest",
+  "RequestId": "req-001",
+  "Command":   "UAIP.Core.HealthCheck",
+  "Params":    {}
 }
 ```
 
-- `Token` は最初のフレームのみ必須 — 接続が確立すれば寿命中は信頼される
+- 先に認証が必要 — 接続の最初のフレームは `Auth` フレームにし、コマンドは `Welcome` が届いてから送る。認証後は、接続の寿命中は信頼される。[接続方法 → WebSocket](connections.md#websocket製品版) を参照
 - `RequestId` は対応する `CommandResponse` にエコーバックされ、クライアント側で対応付け可能
-- `ClientProtocolVersion` でサーバが互換性ネゴシエート
+- `SessionId` は省略するか、`Welcome` で受け取った値を渡す
+
+`Auth` フレーム：
+
+```json
+{
+  "Type":                  "Auth",
+  "ClientProtocolVersion": "1.0",
+  "Token":                 "<32文字 Bearer>"
+}
+```
+
+`ClientProtocolVersion` は省略できます。指定する場合は、メジャーバージョンがサーバーと一致している必要があります。
 
 ### 2.3 `CommandRequest`（CLI インライン）
 
@@ -134,7 +144,7 @@ uaip_execute(
 - ステップの `Params` はオブジェクトでなければなりません。`null`・配列・その他の値は `InvalidParams` で拒否します。ステップの `CommandName` がコマンド名として不正な場合も同じです。
 - `SessionId` は §2.1 の形式の文字列でなければなりません。`null`・オブジェクト・配列は拒否します（WebSocket の `ScenarioRequest` の `SessionId` も同じ）。HTTP と CLI のシナリオエンドポイントは、本文の `SessionId` を読みません。
 
-**`RequestId`（WebSocket）。** 128 文字以下で、不可視文字（制御文字・幅ゼロ文字など）を含まない JSON 文字列。UUID である必要はなく、`"req-001"` も受け付けます。認証後にテキストを解釈できないフレーム（上の表）や `RequestId` 自体を拒否したフレームには、`RequestId` が**空**で `InvalidParams` の `CommandResponse` を返し、接続は閉じません。`RequestId` が通った後の拒否（たとえば `Command`・`SessionId`・`Params`）は、その `RequestId` をそのまま応答に含めて返します。認証前に解釈できなかったフレームには何も返さず、接続を閉じます。別のコマンドの実行中に届いた不正なリクエストは、`TooManyRequests` ではなく `InvalidParams` を返すようになりました。
+**`RequestId`（WebSocket）。** 128 文字以下で、不可視文字（制御文字・幅ゼロ文字など）を含まない JSON 文字列。UUID である必要はなく、`"req-001"` も受け付けます。認証後にテキストを解釈できないフレーム（上の表）や `RequestId` 自体を拒否したフレームには、`RequestId` が**空**で `InvalidParams` の `CommandResponse` を返し、接続は閉じません。`RequestId` が通った後の拒否（たとえば `Command`・`SessionId`・`Params`）は、その `RequestId` をそのまま応答に含めて返します。認証前に解釈できなかったフレームには何も返さず、接続を[切り離します](connections.md#切り離された接続)。別のコマンドの実行中に届いた不正なリクエストは、`TooManyRequests` ではなく `InvalidParams` を返すようになりました。
 
 **`id`（MCP）。** JSON-RPC の `id` は、128 文字以下で不可視文字を含まない文字列、または ±(2^53−1) 以内の整数。それ以外の `id`（小数・範囲外の数値・オブジェクト・`true`）は、`-32602` と `id: null` で拒否します。MCP ブリッジは、エディタへ送る前に `-32600` と `id: null` で拒否します。応答の `id` は常に正規化して返します（整数に小数点は付かず、`1.0` は `1` として返ります）。
 
@@ -170,11 +180,18 @@ uaip_execute(
 
 ```json
 {
-  "Event":     "CommandResponse",
-  "RequestId": "req-001",
-  "Response":  { /* CommandResponse */ }
+  "Event":        "CommandResponse",
+  "RequestId":    "req-001",
+  "Success":      true,
+  "Result":       { ... },
+  "Artifacts":    [],
+  "ErrorCode":    "Success",
+  "ErrorMessage": "",
+  "SessionId":    "<Welcome の SessionId>"
 }
 ```
+
+[`CommandResponse`](#31-commandresponse全-transport-統一) の各フィールドは、入れ子にならず、`Event`・`RequestId` と同じ階層に並びます。
 
 サーバが要求なしでイベントをプッシュすることもあります：
 
@@ -182,9 +199,14 @@ uaip_execute(
 |---|---|---|
 | `AuthChallenge` | サーバ → クライアント | 新規接続での認証要求 |
 | `Welcome` | サーバ → クライアント | 認証成功後送信、`SessionId` + `Capabilities` を含む |
-| `CommandResponse` | サーバ → クライアント | `CommandRequest` への返信 |
+| `AuthFailed` | サーバ → クライアント | 認証失敗（`Reason: unauthorized`）。接続は[切り離される](connections.md#切り離された接続) |
+| `ConnectionRejected` | サーバ → クライアント | 接続またはフレームの拒否。`Reason` ごとの意味は [接続方法 → WebSocket](connections.md#websocket製品版) を参照 |
+| `CommandProgress` | サーバ → クライアント | 実行中のコマンドの進捗 |
+| `CommandResponse` | サーバ → クライアント | `CommandRequest` への返信、またはフレームの拒否 |
 | `ScenarioResponse` | サーバ → クライアント | `ScenarioRequest` への返信 |
-| `OutputLogEntry` | サーバ → クライアント | UE ログストリーミング（`-uaip-ws-no-output-log` で抑止可能） |
+| `OutputLogSubscribed` / `OutputLogUnsubscribed` | サーバ → クライアント | ログの購読を開始した／停止した |
+| `OutputLogEntry` | サーバ → クライアント | 購読後の UE ログストリーミング（`-uaip-ws-no-output-log` で抑止可能） |
+| `OutputLogDropped` | サーバ → クライアント | 出力が速すぎて省いたログの行数（`Count`） |
 
 **ログのストリームの購読。** クライアントは `Type` が `SubscribeOutputLog` のフレームを送ります（止めるときは `UnsubscribeOutputLog`）。購読の成否は、次に届くフレームで見分けます。
 
@@ -841,33 +863,34 @@ let nextId = 1;
 
 ws.on("open", () => {
   ws.send(JSON.stringify({
-    Type: "CommandRequest",
+    Type: "Auth",
     ClientProtocolVersion: "1.0",
-    Token: token,
-    RequestId: "init",
-    SessionId: "ws-session",
-    Command: "UAIP.Core.HealthCheck",
-    Params: {}
+    Token: token
   }));
 });
 
 ws.on("message", (raw) => {
   const msg = JSON.parse(raw);
-  if (msg.Event === "CommandResponse") {
+  if (msg.Event === "Welcome") {
+    execute("UAIP.Core.HealthCheck", {}).then((response) => console.log(response));
+  } else if (msg.Event === "AuthFailed" ||
+             (msg.Event === "ConnectionRejected" && msg.Reason !== "MissingTypeField")) {
+    console.error(msg.Event, msg.Reason);
+    ws.close();  // サーバーの側からはソケットを閉じられない
+  } else if (msg.Event === "CommandResponse") {
     const cb = pending.get(msg.RequestId);
-    if (cb) { pending.delete(msg.RequestId); cb(msg.Response); }
-    else    { console.log("init:", msg.Response); }
+    if (cb) { pending.delete(msg.RequestId); cb(msg); }
+    else    { console.error(msg.ErrorCode, msg.ErrorMessage); }
   }
 });
 
-function execute(command, params, sessionId) {
+function execute(command, params) {
   return new Promise((resolve) => {
     const id = `req-${nextId++}`;
     pending.set(id, resolve);
     ws.send(JSON.stringify({
       Type: "CommandRequest",
       RequestId: id,
-      SessionId: sessionId,
       Command: command,
       Params: params
     }));

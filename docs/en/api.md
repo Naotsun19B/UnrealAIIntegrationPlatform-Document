@@ -31,7 +31,7 @@ Every transport eventually lands on the same `CommandDispatcher`, so capability,
 | Transport | Format | Editor port | Packaged port | Bind layer | Auth |
 |---|---|---|---|---|---|
 | HTTP (Pro) | REST + JSON | 8765 | 8767 | loopback (`127.0.0.1`) for both FullHTTP and MCPOnly; MCPOnly additionally enforces localhost at the app layer — see [Security → Network surface](security.md#network-surface) | `Authorization: Bearer <token>` |
-| WebSocket (Pro) | JSON frames | 8766 | 8768 | `127.0.0.1` (hard-coded) | First frame `Token` field |
+| WebSocket (Pro) | JSON frames | 8766 | 8768 | `127.0.0.1` (hard-coded) | `Token` in an `Auth` frame, sent first |
 | CLI (Pro) | stdin/stdout + CLI flags | n/a | n/a | — | none (in-process) |
 | MCP | stdio child of AI client | n/a | n/a | — | none (child process) |
 
@@ -72,18 +72,28 @@ See [Security → Network surface](security.md#network-surface) for the detailed
 
 ```json
 {
-  "Type":                  "CommandRequest",
-  "ClientProtocolVersion": "1.0",
-  "Token":                 "<32-char-bearer>",
-  "RequestId":             "req-001",
-  "Command":               "UAIP.Core.HealthCheck",
-  "Params":                {}
+  "Type":      "CommandRequest",
+  "RequestId": "req-001",
+  "Command":   "UAIP.Core.HealthCheck",
+  "Params":    {}
 }
 ```
 
-- `Token` is required only in the first frame; the connection is then trusted for its lifetime
+- Authenticate first: the first frame on the connection must be an `Auth` frame, and commands are accepted after `Welcome` arrives. The connection is then trusted for its lifetime. See [Connection Methods → WebSocket](connections.md#websocket-pro)
 - `RequestId` is echoed back in the corresponding `CommandResponse`, so the client can correlate
-- `ClientProtocolVersion` lets the server negotiate compatibility
+- Omit `SessionId`, or pass the one from `Welcome`
+
+The `Auth` frame:
+
+```json
+{
+  "Type":                  "Auth",
+  "ClientProtocolVersion": "1.0",
+  "Token":                 "<32-char-bearer>"
+}
+```
+
+`ClientProtocolVersion` is optional; when it is given, its major version must match the server's.
 
 ### 2.3 `CommandRequest` (CLI inline)
 
@@ -134,7 +144,7 @@ Before inspecting any field, every entry point (HTTP, WebSocket, CLI, MCP, and t
 - A step's `Params` must be an object. `null`, an array, or any other value is refused with `InvalidParams`, as is a step `CommandName` that is not a valid command name.
 - `SessionId` must be a string matching the format in §2.1. `null`, an object, or an array is refused, including the `SessionId` of a WebSocket `ScenarioRequest`. The HTTP and CLI scenario endpoints do not read `SessionId` from the body.
 
-**`RequestId` (WebSocket).** A JSON string of at most 128 characters without invisible characters (control characters, zero-width characters, and the like). It does not have to be a UUID, so `"req-001"` is accepted. After authentication, a frame whose text cannot be read (see the table above) or whose `RequestId` is itself refused receives a `CommandResponse` with an **empty** `RequestId` and `InvalidParams`, and the connection stays open. Once `RequestId` has passed, a later refusal (for `Command`, `SessionId`, or `Params`, for example) echoes that `RequestId` back as usual. Before authentication, an unreadable frame receives no response and the connection is closed. A refused request arriving while another command is running now returns `InvalidParams` instead of `TooManyRequests`.
+**`RequestId` (WebSocket).** A JSON string of at most 128 characters without invisible characters (control characters, zero-width characters, and the like). It does not have to be a UUID, so `"req-001"` is accepted. After authentication, a frame whose text cannot be read (see the table above) or whose `RequestId` is itself refused receives a `CommandResponse` with an **empty** `RequestId` and `InvalidParams`, and the connection stays open. Once `RequestId` has passed, a later refusal (for `Command`, `SessionId`, or `Params`, for example) echoes that `RequestId` back as usual. Before authentication, an unreadable frame receives no response and the connection is [detached](connections.md#detached-connections). A refused request arriving while another command is running now returns `InvalidParams` instead of `TooManyRequests`.
 
 **`id` (MCP).** The JSON-RPC `id` must be a string of at most 128 characters without invisible characters, or an integer within ±(2^53−1). Any other `id` (a fraction, a larger number, an object, or `true`) is refused with `-32602` and `id: null`; the MCP bridge refuses it with `-32600` and `id: null` before it reaches the editor. The `id` in a response is always normalized (integers have no decimal point, so `1.0` is returned as `1`).
 
@@ -170,11 +180,18 @@ Before inspecting any field, every entry point (HTTP, WebSocket, CLI, MCP, and t
 
 ```json
 {
-  "Event":     "CommandResponse",
-  "RequestId": "req-001",
-  "Response":  { /* CommandResponse */ }
+  "Event":        "CommandResponse",
+  "RequestId":    "req-001",
+  "Success":      true,
+  "Result":       { ... },
+  "Artifacts":    [],
+  "ErrorCode":    "Success",
+  "ErrorMessage": "",
+  "SessionId":    "<the SessionId from Welcome>"
 }
 ```
+
+The fields of [`CommandResponse`](#31-commandresponse-uniform-across-transports) are at the same level as `Event` and `RequestId`, not inside a nested object.
 
 The server may also push unprompted events:
 
@@ -182,9 +199,14 @@ The server may also push unprompted events:
 |---|---|---|
 | `AuthChallenge` | server → client | Request authentication on a fresh connection |
 | `Welcome` | server → client | Sent after successful auth; carries `SessionId` + `Capabilities` |
-| `CommandResponse` | server → client | Reply to a `CommandRequest` |
+| `AuthFailed` | server → client | Authentication failed (`Reason: unauthorized`); the connection is [detached](connections.md#detached-connections) |
+| `ConnectionRejected` | server → client | The connection or a frame was refused; for each `Reason`, see [Connection Methods → WebSocket](connections.md#websocket-pro) |
+| `CommandProgress` | server → client | Progress of a running command |
+| `CommandResponse` | server → client | Reply to a `CommandRequest`, or the refusal of a frame |
 | `ScenarioResponse` | server → client | Reply to a `ScenarioRequest` |
-| `OutputLogEntry` | server → client | UE log streaming (suppressible with `-uaip-ws-no-output-log`) |
+| `OutputLogSubscribed` / `OutputLogUnsubscribed` | server → client | The log subscription started / stopped |
+| `OutputLogEntry` | server → client | UE log streaming, after a subscription (suppressible with `-uaip-ws-no-output-log`) |
+| `OutputLogDropped` | server → client | The number of log lines left out because output was too fast (`Count`) |
 
 **Subscribing to the log stream.** The client sends a frame whose `Type` is `SubscribeOutputLog` (and `UnsubscribeOutputLog` to stop). How a subscription ends up is told by the next frame:
 
@@ -841,33 +863,34 @@ let nextId = 1;
 
 ws.on("open", () => {
   ws.send(JSON.stringify({
-    Type: "CommandRequest",
+    Type: "Auth",
     ClientProtocolVersion: "1.0",
-    Token: token,
-    RequestId: "init",
-    SessionId: "ws-session",
-    Command: "UAIP.Core.HealthCheck",
-    Params: {}
+    Token: token
   }));
 });
 
 ws.on("message", (raw) => {
   const msg = JSON.parse(raw);
-  if (msg.Event === "CommandResponse") {
+  if (msg.Event === "Welcome") {
+    execute("UAIP.Core.HealthCheck", {}).then((response) => console.log(response));
+  } else if (msg.Event === "AuthFailed" ||
+             (msg.Event === "ConnectionRejected" && msg.Reason !== "MissingTypeField")) {
+    console.error(msg.Event, msg.Reason);
+    ws.close();  // the server cannot close the socket
+  } else if (msg.Event === "CommandResponse") {
     const cb = pending.get(msg.RequestId);
-    if (cb) { pending.delete(msg.RequestId); cb(msg.Response); }
-    else    { console.log("init:", msg.Response); }
+    if (cb) { pending.delete(msg.RequestId); cb(msg); }
+    else    { console.error(msg.ErrorCode, msg.ErrorMessage); }
   }
 });
 
-function execute(command, params, sessionId) {
+function execute(command, params) {
   return new Promise((resolve) => {
     const id = `req-${nextId++}`;
     pending.set(id, resolve);
     ws.send(JSON.stringify({
       Type: "CommandRequest",
       RequestId: id,
-      SessionId: sessionId,
       Command: command,
       Params: params
     }));

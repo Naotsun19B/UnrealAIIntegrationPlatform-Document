@@ -186,25 +186,38 @@ On startup, UAIP writes a token to:
 Saved/UAIP/EditorWsAuthToken.txt
 ```
 
-Include it in the first request frame:
+Send it in an `Auth` frame, which must be the first frame on the connection:
+
+```json
+{
+  "Type": "Auth",
+  "ClientProtocolVersion": "1.0",
+  "Token": "<token>"
+}
+```
+
+`ClientProtocolVersion` is optional; when it is given, its major version must match the server's. The server answers with `Welcome`, and the connection stays authenticated until it closes. Commands are sent only after that:
 
 ```json
 {
   "Type": "CommandRequest",
-  "ClientProtocolVersion": "1.0",
-  "Token": "<token>",
   "RequestId": "req-001",
-  "SessionId": "my-session",
   "Command": "UAIP.Core.HealthCheck",
   "Params": {}
 }
 ```
+
+Omit `SessionId`, or pass the one from `Welcome`. No other value is accepted on the connection.
+
+If the token is missing or wrong, or the major version does not match, the server answers with `AuthFailed` (`Reason: unauthorized`) and [detaches the connection](#detached-connections). Any other first frame is not answered at all, and the connection is detached.
 
 To disable authentication (development / CI only):
 
 ```
 -uaip-ws-no-auth
 ```
+
+The `Auth` frame is still required as the first frame; only its `Token` is no longer checked.
 
 ### Handshake & message flow
 
@@ -216,16 +229,19 @@ sequenceDiagram
 
     C->>S: WebSocket upgrade (ws://127.0.0.1:8766/)
     S-->>C: AuthChallenge
-    C->>S: First frame { Type: "CommandRequest", Token, SessionId, ... }
+    C->>S: First frame { Type: "Auth", Token }
     alt auth ok
         S-->>C: Welcome { SessionId, Capabilities }
         loop while connected
             C->>S: CommandRequest / ScenarioRequest
+            S-->>C: CommandProgress (while a command runs)
             S-->>C: CommandResponse / ScenarioResponse
-            S-->>C: OutputLogEntry (streamed, async)
+            S-->>C: OutputLogEntry (after SubscribeOutputLog)
         end
     else auth failed
-        S-->>C: close 1008
+        S-->>C: AuthFailed { Reason: "unauthorized" }
+        Note over C,S: The server detaches the connection
+        C->>S: Close the socket
     end
 ```
 
@@ -233,36 +249,59 @@ sequenceDiagram
 
 | `Type` | Purpose |
 |---|---|
+| `Auth` | Authenticate — must be the first frame |
 | `CommandRequest` | Execute a command |
 | `ScenarioRequest` | Execute a scenario |
+| `SubscribeOutputLog` | Start receiving `OutputLogEntry` |
+| `UnsubscribeOutputLog` | Stop receiving `OutputLogEntry` |
 
 **Outbound (server → client):**
 
 | `Event` | Purpose |
 |---|---|
 | `AuthChallenge` | Authentication required |
-| `Welcome` | Connection established — includes `SessionId` and `Capabilities` |
-| `CommandResponse` | Command result |
+| `Welcome` | Authenticated — includes `SessionId` and `Capabilities` |
+| `AuthFailed` | Authentication failed (`Reason: unauthorized`) — the connection is detached |
+| `ConnectionRejected` | See the `Reason` values below |
+| `CommandProgress` | Progress of the running command |
+| `CommandResponse` | Command result, or the refusal of a frame |
 | `ScenarioResponse` | Scenario result |
+| `OutputLogSubscribed` / `OutputLogUnsubscribed` | The log subscription was started / stopped |
 | `OutputLogEntry` | Streamed log line (real-time) |
+| `OutputLogDropped` | Number of log lines skipped (`Count`) because they arrived too fast |
+
+`Reason` of `ConnectionRejected`:
+
+| `Reason` | Meaning | Connection |
+|---|---|---|
+| `TooManyConnections` | Four connections are already in use | Never accepted; close the socket |
+| `HandshakeTimeout` | No successful `Auth` within 5 seconds | Detached |
+| `MissingTypeField` | A frame sent after authentication has no `Type` | Stays usable |
 
 ### Output log streaming
 
-The server pushes `OutputLogEntry` events for all UE log output in real time. To disable:
+After a client sends `{"Type": "SubscribeOutputLog"}`, the server pushes UE log output to it as `OutputLogEntry` events in real time. The subscription is refused unless `AllowLogDump` is `True` (default: `False`); see [API → WebSocket envelope](api.md#32-websocket-envelope) for how a refusal is reported. Lines below `Display` and a few log categories such as `LogHttp` are not sent. To turn log capture off altogether:
 
 ```
 -uaip-ws-no-output-log
 ```
 
+### Detached connections
+
+The server cannot close a WebSocket by itself. Where it gives up on a connection, it **detaches** it: frames sent on the connection are ignored from then on, and nothing more is sent, but the socket stays open until the client closes it. A connection is detached when authentication fails or does not finish in time, and when a frame exceeds a size limit below.
+
+**Close the socket yourself** when you receive `AuthFailed`, or `ConnectionRejected` with `TooManyConnections` or `HandshakeTimeout`, or when a connection stops answering. Sockets left open, including detached and rejected ones, count towards the limit of 16 open sockets. While 16 are open, the server refuses new connections during the WebSocket handshake, so the client sees a failed connection and no `ConnectionRejected`. Closing any of them lets new connections in again. If the client that holds them cannot close them, end that client or restart the editor.
+
 ### Limits
 
 | Item | Limit |
 |---|---|
-| Max message before authentication | 4 KiB — a larger frame closes the connection without being parsed (an `Auth` frame is about a hundred bytes) |
-| Max receive message (`CommandRequest`) | 64 KiB — a larger frame closes the connection |
-| Max scenario payload (`ScenarioRequest`) | 1 MiB — a larger frame closes the connection |
-| Max concurrent connections | 4 |
-| Handshake timeout | 5 s |
+| Max message before authentication | 4 KiB — a larger frame [detaches the connection](#detached-connections) without being parsed (an `Auth` frame is about a hundred bytes) |
+| Max receive message (`CommandRequest`) | 64 KiB — a larger frame detaches the connection |
+| Max scenario payload (`ScenarioRequest`) | 1 MiB — a larger frame detaches the connection |
+| Max concurrent connections | 4 in use — a fifth receives `ConnectionRejected` (`TooManyConnections`). Detached connections are not counted |
+| Max open sockets | 16, including detached and rejected ones — further connections fail during the handshake |
+| Handshake timeout | 5 s — the client receives `ConnectionRejected` (`HandshakeTimeout`) and the connection is detached |
 | Command timeout | 12 s |
 
 ---
