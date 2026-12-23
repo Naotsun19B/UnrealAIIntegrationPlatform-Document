@@ -536,7 +536,7 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a type has one form for reading and writing
 - **Now:** A read and a write of the same type differ. A map is read as `{"A":1}` and written as `[{Key,Value}]`; a `TOptional` and a delegate are read as text; a Boolean is read as `"True"` and a float as `"9.5"`; an enum value that is not declared is read as `"(INVALID)"`, and bit flags as one string joined with `|`; an `FGuid`, an `FGameplayTag` and the 17 struct types of the catalog are text only; writing an `FText` back drops its key; and the path of an Instanced object that you read makes a copy when you write it back. `FDateTime` and `FInstancedStruct` can be read but not written.
-- **2.0.0:** One table of forms applies to reads and writes. A Boolean is a JSON Boolean, an integer or a float is a JSON number (a 64-bit integer beyond 2^53 is a decimal string), an enum is its short name, a struct is an object of its members (a write may give only some of them and the others keep their value), a container is an array and a write replaces the whole value, a map is `[{"Key": …, "Value": …}]`, a `TOptional` is `{"IsSet": …, "Value": …}`, a delegate is `{"ObjectPath": …, "FunctionName": …}`, an `FInstancedStruct` is `{"StructType": …, "Value": {…}}`, an `FText` is a string or `{"Namespace", "Key", "SourceString"}`, an `FGuid` is 32 digits, an `FGameplayTag` is its name, an `FDateTime` is an ISO 8601 string, and a reference is a plain object path (see "Identifiers and references"). A value you read can be written back to the same path and succeeds with `Changed: false`. `FDateTime` and `FInstancedStruct` become writable (added in 2.0.0).
+- **2.0.0:** One table of forms applies to reads and writes. A Boolean is a JSON Boolean, an integer or a float is a JSON number (a 64-bit integer beyond 2^53 is a decimal string), an enum is its short name, a struct is an object of its members (a write may give only some of them and the others keep their value), a container is an array and a write replaces the whole value, a map is `[{"Key": …, "Value": …}]`, a `TOptional` is `{"IsSet": …, "Value": …}`, a delegate is `{"ObjectPath": …, "FunctionName": …}`, an `FInstancedStruct` is `{"StructType": …, "Value": {…}}`, an `FText` is a string or `{"Namespace", "Key", "SourceString"}`, an `FGuid` is 32 digits, an `FGameplayTag` is its name, an `FDateTime` is an ISO 8601 string, and a reference is a plain object path (see "Identifiers and references"). A value you read can be written back to the same path and succeeds with `Changed: false`, with four exceptions that are refused: a masked secret value (`"***"`), a float that is not finite, an enum value that the enum does not declare, and a struct containing a member that has a dedicated command or that cannot be edited (leave that member out and the rest can be written). `FDateTime` and `FInstancedStruct` become writable (added in 2.0.0).
 - **Migrate:** Update code that builds or parses property values when you move to 2.0.0.
 
 ### ⚠️ Breaking: an empty reference is `null`
@@ -593,6 +593,26 @@ Everything here already works in 1.3.0.
 - **Now:** A Chooser cell that holds an `FInstancedStruct` is an object `{"_structType": "<struct path>", <fields>...}`.
 - **2.0.0:** It is `{"StructType": "<struct path>", "Value": {…}}`, the form of the table above.
 - **Migrate:** Update code that reads or writes these cells when you move. Whether the `_structType` form keeps being accepted is not decided; this item will say so when it is.
+
+### ⚠️ Breaking: a type put into a reference needs the capability of its domain
+- **Now:** Of the classes written into a reference with `SetAssetProperty` and the same-shaped commands, only those of `UAIP.Editor.Material` are checked for the domain's own capability (`MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`, on top of `PropertyReferenceEdit`).
+- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
+
+### ⚠️ Breaking: a write to an object is refused while the integration that judges its type is not available
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A generic property write, such as `SetAssetProperty`, to an object of a type that an integration judges (for example, material expressions and Control Rig) is refused before anything changes while that integration is not available, with `Result.Reason` saying why.
+- **Migrate:** When you move to 2.0.0, check the integration with `UAIP.Core.ListIntegrations` and follow what it reports.
+
+### ⚠️ Breaking: a write that copies an object needs the capabilities of the types it brings along
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A write that copies an existing object asks for the capabilities that the types inside the copy, and the types they refer to, require. It is refused without them, and also while the integration that judges one of those types is not available.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names, or create a new object from a class and write only the values you need.
+
+### ⚠️ Breaking: a write that binds a delegate needs the capability of the bound object's type
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A write that binds a delegate asks for the capability that the type of the bound object requires. It is refused without it, and also while the integration that judges that type is not available.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
 
 ## Waiting, jobs and scenarios
 
@@ -1021,4 +1041,7 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-22: Added the capabilities that some `UAIP.*` commands additionally require.
 - 2026-12-22: Added that `ApplyStackIssueFix` returns `NotFound` when the asset does not exist or is not a NiagaraSystem.
 - 2026-12-22: Added the 102 renamed capabilities and how their old names behave, corrected the name pattern, and added what C++ extensions need to change. Added the renamed omission reason `BlackboardValueReadRequired`.
+- 2026-12-22: Added the capability asked for a type that is put into a reference.
+- 2026-12-22: Added the refusal of writes to an object whose type cannot be judged because an integration is not available, and the capabilities asked for by writes that copy an object or bind a delegate.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
+- 2026-12-23: Added the values that cannot be written back as they were read.
