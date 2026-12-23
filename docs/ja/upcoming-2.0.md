@@ -352,6 +352,11 @@
 - **2.0.0:** どの入口も `InvalidParams`（MCP は `-32602`）で拒否します。入れ子は本文全体で 64 段までです。WebSocket の `RequestId` と MCP の `id` は、128 文字以下の可視の文字列（MCP の `id` は ±(2^53−1) 以内の整数も可）に限ります。MCP の `SessionId: null` も拒否します。CLI の要求ファイルは、CP932 なら拒否し、UTF-16 は BOM つきのときだけ受け付けます。
 - **移行:** UTF-8 で送り、`Params` と `arguments` はオブジェクトにし、リクエスト ID は短い可視の文字列にしてください。
 
+### ⚠️ 破壊的変更: `ApplyStackIssueFix` は、パスに NiagaraSystem が無いと失敗します
+- **現在:** `UAIP.Editor.Niagara.ApplyStackIssueFix` は、アセットが無いか、NiagaraSystem ではなくても、修正が当たらない場合と同じく成功で `Applied: false` を返します。
+- **2.0.0:** アセットが無いか、NiagaraSystem ではないときは `NotFound` を返します。NiagaraSystem があって修正が当たらないときは、従来どおり成功で `Applied: false` を返します。
+- **移行:** `NotFound` はアセットのパスか種類の誤りとして扱ってください。
+
 ## 識別子と参照
 
 ### ⚠️ 破壊的変更: 応答の識別子は、パラメータと同じ形・同じキー名になります
@@ -689,6 +694,11 @@
 - **2.0.0（反映の時期）:** 設定はエディタの起動時に読みます。変えたらエディタを再起動してください。`ReloadCapabilities` では反映されません。
 - **移行:** プロジェクトの外のファイルを渡すときや、`Saved` の外へ FBX を書き出すときは、対応する設定にそのフォルダを足してください。スクリプトは `AdditionalPythonScriptDirectories` と `ScriptPath` を使います。
 
+### ⚠️ 破壊的変更: 一部の `UAIP.*` コマンドは、必要な Capability が増えます
+- **現在:** `FocusOnActors` には `EditorViewportControl` が必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` には `PhysicsBodyEdit` が必要です。`AddViewModelProperty` には `ViewModelBindingEdit` が必要です。
+- **2.0.0:** `FocusOnActors` は、UE 5.8 以前で `EditorInspect` も必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` は `PhysicsAssetEdit` も必要です。`AddViewModelProperty` は `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要です。
+- **移行:** これらを呼ぶセッションに、増える Capability を付与してください。`EditorInspect` は既定で許可されているので、拒否している場合だけ影響します。
+
 ## アーティファクト
 
 ### ⚠️ 破壊的変更: `SessionId` の無い `GET /uaip/artifacts/:id` は拒否されます
@@ -878,4 +888,6 @@
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
 - 2026-12-21: 改名したコマンドの旧い名前と新しい名前のどちらを `DeniedCommands` に書いても両方が禁止されること（`UAIP.Runtime.World` の CVar の 2 件を含む）と、`UAIP.Core.ListPlugins` の削除を告知しなくなったことを追加しました。
 - 2026-12-21: 期限切れの項目の `RecompileGlobalShaders` を変更しました。期限の引数は無くなり、同期で更新し、失敗したときは元のシェーダーに戻し、ほかのシェーダーのコンパイルのジョブが動いている間は断ります。
+- 2026-12-22: 一部の `UAIP.*` コマンドで追加になる Capability を追加しました。
+- 2026-12-22: アセットが無いか NiagaraSystem ではないときに `ApplyStackIssueFix` が `NotFound` を返すことを追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。

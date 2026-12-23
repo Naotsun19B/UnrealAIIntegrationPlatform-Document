@@ -354,6 +354,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** Every entry refuses these with `InvalidParams` (MCP: `-32602`). Nesting is limited to 64 levels for the whole body. A WebSocket `RequestId` and an MCP `id` are limited to 128 visible characters (MCP `id`: or an integer within ±(2^53−1)). An MCP `SessionId: null` is refused too. A request file for the CLI is refused in CP932, and UTF-16 is accepted only with a BOM.
 - **Migrate:** Send UTF-8, keep `Params` and `arguments` as objects, and use short visible request IDs.
 
+### ⚠️ Breaking: `ApplyStackIssueFix` fails when there is no NiagaraSystem at the path
+- **Now:** `UAIP.Editor.Niagara.ApplyStackIssueFix` succeeds with `Applied: false` when the asset does not exist or is not a NiagaraSystem, the same way as for a fix that does not apply.
+- **2.0.0:** It returns `NotFound` when the asset does not exist or is not a NiagaraSystem. When the NiagaraSystem exists and the fix does not apply, it still succeeds with `Applied: false`.
+- **Migrate:** Treat `NotFound` as a wrong asset path or asset type.
+
 ## Identifiers and references
 
 ### ⚠️ Breaking: identifiers in a response take the same form and key name as in a parameter
@@ -691,6 +696,11 @@ Everything here already works in 1.3.0.
 - **2.0.0 (when it takes effect):** The settings are read when the editor starts. Restart the editor after you change them; `ReloadCapabilities` does not apply them.
 - **Migrate:** If you pass a file that lives outside the project, or write an FBX file outside `Saved`, add the folder to the matching setting. For a script, use `AdditionalPythonScriptDirectories` and `ScriptPath`.
 
+### ⚠️ Breaking: some `UAIP.*` commands ask for one more capability
+- **Now:** `FocusOnActors` requires `EditorViewportControl`. `SetBodyMassScale` and `SetBodyPhysicsMode` require `PhysicsBodyEdit`. `AddViewModelProperty` requires `ViewModelBindingEdit`.
+- **2.0.0:** `FocusOnActors` also requires `EditorInspect` on UE 5.8 and earlier. `SetBodyMassScale` and `SetBodyPhysicsMode` also require `PhysicsAssetEdit`. `AddViewModelProperty` also requires `BlueprintVariableEdit` and `BlueprintGraphEdit`.
+- **Migrate:** Grant the added capability to the sessions that call these commands. `EditorInspect` is allowed by default, so it matters only if you deny it.
+
 ## Artifacts
 
 ### ⚠️ Breaking: `GET /uaip/artifacts/:id` without `SessionId` is refused
@@ -880,4 +890,6 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
 - 2026-12-21: Added that blocking either name of a renamed command in `DeniedCommands` blocks both, including the two CVar commands of `UAIP.Runtime.World`, and that the removal of `UAIP.Core.ListPlugins` is no longer announced.
 - 2026-12-21: Changed the `RecompileGlobalShaders` entry in the item on timeouts: it no longer has a deadline parameter, updates synchronously, restores the original shaders on failure, and is refused while other shader compile jobs are running.
+- 2026-12-22: Added the capabilities that some `UAIP.*` commands additionally require.
+- 2026-12-22: Added that `ApplyStackIssueFix` returns `NotFound` when the asset does not exist or is not a NiagaraSystem.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
