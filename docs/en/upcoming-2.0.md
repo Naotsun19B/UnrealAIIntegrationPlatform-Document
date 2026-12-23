@@ -14,7 +14,7 @@ This page tells you, while you are on 1.x, what changes in 2.0.0 for the calls a
 - Changes already implemented for 2.0.0 also appear in the [`next` changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md). That one shows the form as implemented; this page shows the form as planned.
 - No 1.x minor release is planned. A new key, parameter, command or setting described here arrives in 2.0.0 unless the item says otherwise.
 - **⚠️ Breaking** marks a change to a call that works in 1.3.0 (including the commands added in 1.3.0): whether it succeeds, its `ErrorCode`, or the keys it returns. It is also used for removing a command and for retiring a capability you may have granted. The 1.3.0 changelog marked its notices against 1.2.0, so the same item can carry a different mark there. An item without the mark can still need a rewrite, such as a rename, a deprecation or a removed switch. Each item's Migrate line says whether the old form keeps being accepted.
-- The only commands removed in 2.0.0 are the `Experimental` `Toolset.*` commands. Before any other `Experimental` command is removed, it is listed here first (see the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed)).
+- The only commands removed in 2.0.0 are the legacy `Experimental` `Toolset.*` bridges. Before any other `Experimental` command is removed, it is listed here first (see the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed)).
 - When 2.0.0 is released, a separate migration guide is published and this page is kept as a record.
 
 ## Prepare now
@@ -30,17 +30,17 @@ Everything here already works in 1.3.0.
 
 ## Toolset entry point
 
-### ⚠️ Breaking: all `Toolset.*` commands are removed
+### ⚠️ Breaking: legacy `Toolset.*` bridge names are being retired
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** The 421 `Toolset.*` commands call the tools of the official Toolsets. They are `Experimental` and work as documented.
-- **2.0.0:** Every `Toolset.*` command is removed, with no alias. A call to one returns `CommandNotFound` with no hint. A table that maps each old command to its replacement is published in the documentation and the 2.0.0 changelog. Removing `Experimental` commands is an exception to the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed). The entry point below is not available on UE 5.7, which has no Toolset registry.
+- **2.0.0:** The removal applies to the 421 legacy bridges. The `Toolset.` prefix stays. During migration both naming schemes coexist. After removal the old names have no aliases and return `CommandNotFound` without a hint. The replacement requires UE 5.8 or 5.9 Pro. The documentation and 2.0.0 changelog will map each old command to its replacement. Removal of these Experimental commands follows the [deprecation policy](changelog.md#deprecation-policy-rarely-removed).
 - **Migrate:** Use the corresponding `UAIP.*` command where there is one. Otherwise move to the entry point below when you move to 2.0.0.
 
 ### A tool that is not in the definition table is refused by default
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** There is no generic entry point yet, so this applies only from 2.0.0.
-- **2.0.0:** A tool that UAIP's definition table does not list returns `PolicyViolation` with `Reason: ToolNotInDefinitionTable`. You allow it in `[UAIP.SafetyPolicy]`, either one tool at a time or every tool not in the table. A tool of an external MCP server can only be allowed one tool at a time. The ini keys and the line format are not decided yet.
-- **Migrate:** Decide which tools you call, and plan to list them in `[UAIP.SafetyPolicy]` once the keys are published.
+- **2.0.0:** Unlisted tools are refused with `PolicyViolation` and `Reason: ToolNotInDefinitionTable`. `AllowUnlistedToolsetTools=True` applies only to built-ins. External tools require an individual grant and host attestation of the connection. The stock MCP client alone cannot provide it. If the source changes or cannot be verified, access remains revoked until restart.
+- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute.
 
 ### Toolset access is granted in three capabilities (added in 2.0.0)
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -49,10 +49,10 @@ Everything here already works in 1.3.0.
 - **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0.
 
 
-### One generic entry point replaces them (added in 2.0.0)
+### Discover and call each official tool by name
 - **Now:** A tool of an official Toolset is called as its own `Toolset.*` command.
-- **2.0.0:** Three commands are added: `UAIP.Core.ListToolsetTools`, `UAIP.Core.DescribeToolsetTool` and `UAIP.Core.InvokeToolsetTool`. They take `Toolset`, `Tool` and `Arguments` (the upstream names, as they are), and the tool's result is in `Result.Result`. Because the call uses the upstream names, a tool that a later engine version renames changes in the call too.
-- **Migrate:** Nothing to do before 2.0.0.
+- **2.0.0:** Use `UAIP.Core.ListCommands` and `UAIP.Core.DescribeCommand` for `Toolset.<Toolset>.<Tool>`. Use the qualified name from `Candidates` on collision. The naming rule, `Params.Arguments`, UAIP options, `Result.Toolset`, `Result.Tool`, `Result.Result`, refusal codes and `Reason` are Stable. Upstream names, parameters and return types can vary by engine version.
+- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute`. On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
 
 ### You write `refPath` yourself
 - **Now:** The bridges for Niagara, PCG, Control Rig and the Sequencer Control Rig wrap an object argument for you.
@@ -866,5 +866,6 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
 - 2026-12-20: Added how request text is checked in the same way on every entry.
+- 2026-12-20: Clarified which bridge names will retire, how to discover their replacements and how to grant access to unlisted tools.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.

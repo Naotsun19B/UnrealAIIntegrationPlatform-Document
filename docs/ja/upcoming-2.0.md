@@ -14,7 +14,7 @@
 - 2.0.0 に向けて実装済みの変更は、[`next` の changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) にも載ります。そちらは実装した形、このページは予定の形です。
 - 1.x の MINOR リリースは予定していません。ここに書いた新しいキー・パラメータ・コマンド・設定は、項目に断りがない限り 2.0.0 で入ります。
 - **⚠️ 破壊的変更** は、1.3.0 で動いている呼び出し（1.3.0 で追加したコマンドを含む）の成否・`ErrorCode`・返すキーが変わることを表す印です。コマンドの削除や、付与していたかもしれない Capability の廃止にも使います。1.3.0 の changelog は 1.2.0 を基準に印を付けたので、同じ項目でも印が違うことがあります。印のない項目でも、改名・非推奨・スイッチの削除など、書き換えが要るものがあります。旧い形を受け付け続けるかどうかは、各項目の「移行」に書いています。
-- 2.0.0 で削除するコマンドは、`Experimental` の `Toolset.*` コマンドだけです。ほかの `Experimental` のコマンドを削除するときは、その前にここへ載せます（[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照）。
+- 2.0.0 で削除するコマンドは、`Experimental` の旧 `Toolset.*` ブリッジだけです。ほかの `Experimental` のコマンドを削除するときは、その前にここへ載せます（[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照）。
 - 2.0.0 の公開時に移行ガイドを別に公開し、このページは記録として残します。
 
 ## 今のうちにできる準備
@@ -30,17 +30,17 @@
 
 ## Toolset の入口
 
-### ⚠️ 破壊的変更: `Toolset.*` コマンドをすべて削除します
+### ⚠️ 破壊的変更: 旧 `Toolset.*` ブリッジの名前を廃止します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 421 件の `Toolset.*` コマンドが、公式 Toolset のツールを呼びます。`Experimental` で、ドキュメントどおりに動きます。
-- **2.0.0:** `Toolset.*` コマンドをすべて削除します。別名は残しません。呼ぶと、ヒントなしの `CommandNotFound` が返ります。旧いコマンドと移行先の対応表を、ドキュメントと 2.0.0 の changelog に公開します。`Experimental` のコマンドの削除は、[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)の例外です。下の入口は、Toolset のレジストリがない UE 5.7 では使えません。
+- **2.0.0:** 削除の対象は旧ブリッジ 421 件です。`Toolset.` 接頭辞は残ります。移行中は旧名と新名を併用できます。撤去後は旧名の別名を残さず、案内なしの `CommandNotFound` を返します。新しい入口は UE 5.8・5.9 の Pro で使えます。 旧名と移行先の対応表は公開文書と 2.0.0 の変更履歴に掲載する予定です。Experimental コマンドの削除については [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
 - **移行:** 対応する `UAIP.*` コマンドがあるものはそれを使ってください。ないものは、2.0.0 へ移るときに下の入口へ移してください。
 
 ### 定義表にないツールは、既定で拒否されます
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 汎用の入口はまだないので、これは 2.0.0 からの話です。
-- **2.0.0:** UAIP の定義表にないツールを呼ぶと、`Reason: ToolNotInDefinitionTable` を伴う `PolicyViolation` が返ります。`[UAIP.SafetyPolicy]` で、ツールを 1 つずつ、または定義表にないツールすべてを許可します。外部の MCP サーバーのツールは、1 つずつしか許可できません。ini のキーと行の書式は、まだ決まっていません。
-- **移行:** 呼ぶツールを決めておき、キーが公開されたら `[UAIP.SafetyPolicy]` に書く準備をしてください。
+- **2.0.0:** 表外のツールは `PolicyViolation` と `Reason: ToolNotInDefinitionTable` を返します。`AllowUnlistedToolsetTools=True` は組み込みだけが対象です。外部ツールには個別許可とホストによる接続元の証明が必要で、標準 MCP クライアント単体では証明できません。登録元が変わるか確認できなくなると再起動まで失効します。
+- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。
 
 ### Toolset へのアクセスは 3 つの Capability で付与します（2.0.0 で追加）
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
@@ -48,10 +48,10 @@
 - **2.0.0:** `ToolsetRead` と `ToolsetEdit` は既定で許可され、コードを実行するツール向けの `ToolsetExecute` は `DefaultDenied` なので、付与が必要です。`UAIP.*` コマンドと同じことをするツールには、そのコマンドと同じ Capability が要ります。
 - **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。
 
-### 1 つの汎用の入口が代わりになります（2.0.0 で追加）
+### 公式ツールを名前で検索して実行します
 - **現在:** 公式 Toolset のツールは、それぞれ専用の `Toolset.*` コマンドとして呼びます。
-- **2.0.0:** `UAIP.Core.ListToolsetTools`・`UAIP.Core.DescribeToolsetTool`・`UAIP.Core.InvokeToolsetTool` の 3 コマンドを追加します。`Toolset`・`Tool`・`Arguments`（上流の名前のまま）を取り、ツールの結果は `Result.Result` に入ります。呼び出しに上流の名前を使うので、後のエンジンのバージョンでツールが改名されると、呼び出しも変わります。
-- **移行:** 2.0.0 より前にすることはありません。
+- **2.0.0:** `UAIP.Core.ListCommands` と `UAIP.Core.DescribeCommand` で `Toolset.<Toolset>.<Tool>` を調べます。衝突時は `Candidates` の識別子付きの名前を使います。命名規則、`Params.Arguments`、UAIP の補助引数、`Result.Toolset`、`Result.Tool`、`Result.Result`、拒否コードと `Reason` は Stable です。上流の名前・引数・戻り値の型はエンジンの版で変わります。
+- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` も必要です。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
 
 ### `refPath` は自分で書きます
 - **現在:** Niagara・PCG・Control Rig・Sequencer Control Rig のブリッジが、オブジェクトの引数を代わりに包みます。
@@ -864,5 +864,6 @@
 - 2026-12-20: 閉じた安全フラグによる拒否をほかの拒否より先に返すことと、閉じた安全フラグで断られるコマンドが `ListCommands` に載らなくなることを追加しました。
 - 2026-12-20: 引数の条件の項目に、MVVM と Chooser のコマンドで `null` の代わりに渡す値を追加しました。
 - 2026-12-20: リクエストテキストの検査がどの入口でも同じになることを追加しました。
+- 2026-12-20: 廃止予定の旧ブリッジ名と新しい呼び出し方、表外ツールの解禁方法を明記しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
