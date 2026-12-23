@@ -1722,7 +1722,7 @@ Editor-side actor placement, transforms, and level loading.
 | `SetActorTransform` | Set the transform of an editor actor |
 | `OpenLevel` | Open a level in the editor viewport (File > Open Level). A world that has no package on disk yet (never saved) is refused with `PreconditionFailed`; save it first with `UAIP.Editor.Assets.SaveAsset` |
 | `NewLevel` | Create a new level from a template (EmptyLevel / EmptyOpenWorld / Basic / OpenWorld) |
-| `SelectActors` | Select the specified actors in the editor level (replace or add to current selection). Requires `EditorActorEdit` (DefaultDenied) in addition to `EditorInspect` |
+| `SelectActors` | Select the specified actors in the editor level (replace or add to current selection). Requires `ActorEdit` (DefaultDenied) in addition to `EditorInspect` |
 | 🆓 `ListSelectedActors` | Return a list of actors currently selected in the editor |
 | `ClearSelection` | Clear the current selection in the editor level |
 | `FocusOnActors` | Focus the viewport camera on the specified actors (omit to use the current selection). Requires `EditorViewportControl`, and on UE 5.8 and earlier also `EditorInspect` |
@@ -2623,10 +2623,10 @@ Physics Asset editing — bodies, shapes, constraints.
 | `AddBody` | Add a body to the specified bone |
 | `RemoveBody` | Remove a body (cascades constraint deletion) |
 | `GetBodyPhysicsMode` | Get a body's PhysicsMode (Default / Kinematic / Simulated) |
-| `SetBodyPhysicsMode` | Set a body's PhysicsMode (requires both `PhysicsAssetEdit` and `PhysicsBodyEdit`) |
+| `SetBodyPhysicsMode` | Set a body's PhysicsMode (requires both `PhysicsAssetEdit` and `PhysicsAssetBodyEdit`) |
 | `SetAllBodiesPhysicsMode` | Bulk-set PhysicsMode for bodies matching a name pattern |
 | `GetBodyMassScale` | Get a body's MassScale |
-| `SetBodyMassScale` | Set a body's MassScale (requires both `PhysicsAssetEdit` and `PhysicsBodyEdit`) |
+| `SetBodyMassScale` | Set a body's MassScale (requires both `PhysicsAssetEdit` and `PhysicsAssetBodyEdit`) |
 | `GetBodyCollisionProfile` | Get a body's Collision Profile name |
 | `SetBodyCollisionProfile` | Set a body's Collision Profile |
 | `SetBodyLinearDamping` | Set a body's Linear Damping |

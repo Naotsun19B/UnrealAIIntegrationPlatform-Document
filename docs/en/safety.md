@@ -403,7 +403,7 @@ These must be explicitly enabled by adding `+AllowedCapabilities=<name>` entries
 
 | Capability | What it unlocks |
 |---|---|
-| `PhysicsAssetEdit` | Add, delete, and modify shapes and constraints in Physics Assets. Also needed, together with `PhysicsBodyEdit`, by `SetBodyPhysicsMode` and `SetBodyMassScale` |
+| `PhysicsAssetEdit` | Add, delete, and modify shapes and constraints in Physics Assets. Also needed, together with `PhysicsAssetBodyEdit`, by `SetBodyPhysicsMode` and `SetBodyMassScale` |
 | `PhysicsAssetBodyEdit` | Add and delete Physics Asset bodies; edit per-body properties (PhysicsMode, MassScale, CollisionProfile, Damping, Offset). `SetBodyPhysicsMode` and `SetBodyMassScale` also need `PhysicsAssetEdit` |
 
 #### Skeleton / SkeletalMesh editing

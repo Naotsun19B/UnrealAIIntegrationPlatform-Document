@@ -1721,7 +1721,7 @@ Editor 上でのアクター配置・トランスフォーム・レベルロー�
 | `SetActorTransform` | Editor 上のアクターのトランスフォーム設定 |
 | `OpenLevel` | エディタビューポートでレベルを開く（File > Open Level）。ディスク上にパッケージがまだ無い（一度も保存していない）ワールドは `PreconditionFailed` で拒否する。先に `UAIP.Editor.Assets.SaveAsset` で保存する |
 | `NewLevel` | テンプレートから新規レベルを作成（EmptyLevel / EmptyOpenWorld / Basic / OpenWorld） |
-| `SelectActors` | 指定アクターを Editor レベルで選択（既存選択を置換または追加）。`EditorInspect` に加えて `EditorActorEdit`（DefaultDenied）が必要 |
+| `SelectActors` | 指定アクターを Editor レベルで選択（既存選択を置換または追加）。`EditorInspect` に加えて `ActorEdit`（DefaultDenied）が必要 |
 | 🆓 `ListSelectedActors` | 現在 Editor で選択中のアクター一覧を返す |
 | `ClearSelection` | Editor レベルの選択をクリア |
 | `FocusOnActors` | 指定アクターにビューポートカメラをフォーカス（アクター省略時は選択中のアクターを対象）。`EditorViewportControl` が必要。UE 5.8 以前では `EditorInspect` も必要 |
@@ -2622,10 +2622,10 @@ Physics Asset 編集 — ボディ・シェイプ・コンストレイント。
 | `AddBody` | 指定ボーンにボディを追加 |
 | `RemoveBody` | ボディを削除（関連コンストレイントも連鎖削除） |
 | `GetBodyPhysicsMode` | ボディの PhysicsMode を取得（Default / Kinematic / Simulated） |
-| `SetBodyPhysicsMode` | ボディの PhysicsMode を設定（`PhysicsAssetEdit` と `PhysicsBodyEdit` の両方が必要） |
+| `SetBodyPhysicsMode` | ボディの PhysicsMode を設定（`PhysicsAssetEdit` と `PhysicsAssetBodyEdit` の両方が必要） |
 | `SetAllBodiesPhysicsMode` | 名前パターンに一致する全ボディの PhysicsMode を一括設定 |
 | `GetBodyMassScale` | ボディの MassScale を取得 |
-| `SetBodyMassScale` | ボディの MassScale を設定（`PhysicsAssetEdit` と `PhysicsBodyEdit` の両方が必要） |
+| `SetBodyMassScale` | ボディの MassScale を設定（`PhysicsAssetEdit` と `PhysicsAssetBodyEdit` の両方が必要） |
 | `GetBodyCollisionProfile` | ボディの Collision Profile 名を取得 |
 | `SetBodyCollisionProfile` | ボディの Collision Profile を設定 |
 | `SetBodyLinearDamping` | ボディの Linear Damping を設定 |

@@ -403,7 +403,7 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 | Capability | 有効になる操作 |
 |---|---|
-| `PhysicsAssetEdit` | Physics Asset のシェイプと制約の追加・削除・変更。`SetBodyPhysicsMode` と `SetBodyMassScale` にも `PhysicsBodyEdit` とあわせて必要 |
+| `PhysicsAssetEdit` | Physics Asset のシェイプと制約の追加・削除・変更。`SetBodyPhysicsMode` と `SetBodyMassScale` にも `PhysicsAssetBodyEdit` とあわせて必要 |
 | `PhysicsAssetBodyEdit` | Physics Asset ボディの追加・削除およびボディプロパティの変更（PhysicsMode、MassScale、CollisionProfile、Damping、Offset）。`SetBodyPhysicsMode` と `SetBodyMassScale` は `PhysicsAssetEdit` も必要 |
 
 #### Skeleton / SkeletalMesh 編集
