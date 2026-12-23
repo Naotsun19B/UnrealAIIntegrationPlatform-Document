@@ -1049,7 +1049,7 @@ MINOR リリースです。以下の変更はすべてプラグインリポジ�
 **変更**
 
 - **`UAIP.Runtime.World.GetConsoleVariable` および `UAIP.Runtime.World.SearchConsoleVariables` 非推奨化**: 代わりに `UAIP.Runtime.Engine.CVar.GetConsoleVariable` および `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` を使用してください。両コマンドは引き続き動作し、`Success: true` とともにレスポンスの `Data` に `DeprecationWarning` を返します。
-- **`UAIP.Core.ListPlugins` 非推奨化**: 代わりに `UAIP.Runtime.Engine.Plugin.ListPlugins` を使用してください。元のコマンドは引き続き動作しますが、将来のリリースで削除される予定です。
+- **`UAIP.Core.ListPlugins` 非推奨化**: 代わりに `UAIP.Runtime.Engine.Plugin.ListPlugins` を使用してください。元のコマンドは引き続き動作します。（1.3.0 の後に更新: 以前は「将来のリリースで削除される予定です」と書いていました。[2.0.0 で変わること](upcoming-2.0.md#130-の告知からの変更)を参照してください。）
 - **Niagara モジュールが UE 5.7 に対応**: `UAIP.Editor.Niagara` および `UAIP.Runtime.Niagara` 配下の全コマンド（UAIP ネイティブ 36 本 + Toolset ブリッジ）が UE 5.7 で利用可能になりました。従来 UE 5.7 ではモジュール全体が未登録となり、全コマンドが `CommandNotFound` を返していました。
 - **Niagara `default_value` が適用されるように**: `AddSetParametersModule` および `AddSetParameterEntry` で `default_value` フィールドが一般的な型（float / int / bool / `UScriptStruct`）について解析・適用されます。従来は指定値にかかわらず型のデフォルト値でエントリが作成されていました。
 - **`AddSetParameterEntry` / `RemoveSetParameterEntry` に `script_name` が必須に** *(破壊的変更)*: 両コマンドに新しい `script_name` パラメータ（例：`Spawn` / `Update` / `Particle Spawn` / `Particle Update`）が必須追加されました。このパラメータは正しいスクリプトスタックへのルーティングと UE 5.8 External Edit API との互換性のために必要です。`script_name` なしの既存呼び出しは `InvalidParams` を返します。

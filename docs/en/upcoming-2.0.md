@@ -14,7 +14,7 @@ This page tells you, while you are on 1.x, what changes in 2.0.0 for the calls a
 - Changes already implemented for 2.0.0 also appear in the [`next` changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/en/changelog.md). That one shows the form as implemented; this page shows the form as planned.
 - No 1.x minor release is planned. A new key, parameter, command or setting described here arrives in 2.0.0 unless the item says otherwise.
 - **⚠️ Breaking** marks a change to a call that works in 1.3.0 (including the commands added in 1.3.0): whether it succeeds, its `ErrorCode`, or the keys it returns. It is also used for removing a command and for retiring a capability you may have granted. The 1.3.0 changelog marked its notices against 1.2.0, so the same item can carry a different mark there. An item without the mark can still need a rewrite, such as a rename, a deprecation or a removed switch. Each item's Migrate line says whether the old form keeps being accepted.
-- The only commands removed in 2.0.0 are the `Experimental` `Toolset.*` commands. Before any other `Experimental` command is removed, it is listed here first (see the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed)).
+- The only commands removed in 2.0.0 are the legacy `Experimental` `Toolset.*` bridges. Before any other `Experimental` command is removed, it is listed here first (see the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed)).
 - When 2.0.0 is released, a separate migration guide is published and this page is kept as a record.
 
 ## Prepare now
@@ -30,17 +30,17 @@ Everything here already works in 1.3.0.
 
 ## Toolset entry point
 
-### ⚠️ Breaking: all `Toolset.*` commands are removed
+### ⚠️ Breaking: legacy `Toolset.*` bridge names are being retired
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** The 421 `Toolset.*` commands call the tools of the official Toolsets. They are `Experimental` and work as documented.
-- **2.0.0:** Every `Toolset.*` command is removed, with no alias. A call to one returns `CommandNotFound` with no hint. A table that maps each old command to its replacement is published in the documentation and the 2.0.0 changelog. Removing `Experimental` commands is an exception to the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed). The entry point below is not available on UE 5.7, which has no Toolset registry.
+- **2.0.0:** The removal applies to the 421 legacy bridges. The `Toolset.` prefix stays. During migration both naming schemes coexist. After removal the old names have no aliases and return `CommandNotFound` without a hint. The replacement requires UE 5.8 or 5.9 Pro. The documentation and 2.0.0 changelog will map each old command to its replacement. Removal of these Experimental commands follows the [deprecation policy](changelog.md#deprecation-policy-rarely-removed).
 - **Migrate:** Use the corresponding `UAIP.*` command where there is one. Otherwise move to the entry point below when you move to 2.0.0.
 
 ### A tool that is not in the definition table is refused by default
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** There is no generic entry point yet, so this applies only from 2.0.0.
-- **2.0.0:** A tool that UAIP's definition table does not list returns `PolicyViolation` with `Reason: ToolNotInDefinitionTable`. You allow it in `[UAIP.SafetyPolicy]`, either one tool at a time or every tool not in the table. A tool of an external MCP server can only be allowed one tool at a time. The ini keys and the line format are not decided yet.
-- **Migrate:** Decide which tools you call, and plan to list them in `[UAIP.SafetyPolicy]` once the keys are published.
+- **2.0.0:** Unlisted tools are refused with `PolicyViolation` and `Reason: ToolNotInDefinitionTable`. `AllowUnlistedToolsetTools=True` applies only to built-ins. External tools require an individual grant and host attestation of the connection. The stock MCP client alone cannot provide it. If the source changes or cannot be verified, access remains revoked until restart.
+- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute.
 
 ### Toolset access is granted in three capabilities (added in 2.0.0)
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -49,10 +49,10 @@ Everything here already works in 1.3.0.
 - **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0.
 
 
-### One generic entry point replaces them (added in 2.0.0)
+### Discover and call each official tool by name
 - **Now:** A tool of an official Toolset is called as its own `Toolset.*` command.
-- **2.0.0:** Three commands are added: `UAIP.Core.ListToolsetTools`, `UAIP.Core.DescribeToolsetTool` and `UAIP.Core.InvokeToolsetTool`. They take `Toolset`, `Tool` and `Arguments` (the upstream names, as they are), and the tool's result is in `Result.Result`. Because the call uses the upstream names, a tool that a later engine version renames changes in the call too.
-- **Migrate:** Nothing to do before 2.0.0.
+- **2.0.0:** Use `UAIP.Core.ListCommands` and `UAIP.Core.DescribeCommand` for `Toolset.<Toolset>.<Tool>`. Use the qualified name from `Candidates` on collision. The naming rule, `Params.Arguments`, UAIP options, `Result.Toolset`, `Result.Tool`, `Result.Result`, refusal codes and `Reason` are Stable. Upstream names, parameters and return types can vary by engine version.
+- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute`. On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
 
 ### You write `refPath` yourself
 - **Now:** The bridges for Niagara, PCG, Control Rig and the Sequencer Control Rig wrap an object argument for you.
@@ -92,6 +92,11 @@ Everything here already works in 1.3.0.
 - **Now:** Names differ between domains. For example, a limit on the number of results is `MaxEntries`, `Limit` or `MaxCount`, a paging start is `StartIndex`, and a main asset is given as `<Type>Path`.
 - **2.0.0:** Each kind of target has one verb and the keys have shared names: `MaxResults`, `Offset` / `NextOffset`, `AssetPath`, and a boolean key without the `b` prefix. A call with an old command name gets a `DeprecationWarning`, and a call with an old parameter key gets `DeprecatedParams` in its successful response. When the old names stop being accepted is not decided yet; it is announced with the list of renames.
 - **Migrate:** You do not have to change anything to keep calls working. To find the calls to update, watch for `DeprecationWarning` and `DeprecatedParams`. In 1.3.0, `RequestBehaviorTreeAutoArrange` is already deprecated in favor of `ArrangeBehaviorTreeGraph`.
+
+### ⚠️ Breaking: a name in `DeniedCommands` blocks both the old and the new name of a renamed command
+- **Now:** `DeniedCommands` blocks the names written in it and no others. The Deprecated `UAIP.Runtime.World.GetConsoleVariable` and `UAIP.Runtime.World.SearchConsoleVariables` are separate commands from `UAIP.Runtime.Engine.CVar.GetConsoleVariable` and `UAIP.Runtime.Engine.CVar.SearchConsoleVariables`, so blocking one name leaves the other callable.
+- **2.0.0:** An old name that is kept as an alias is the same command as the new name. Blocking either name blocks both, and this includes the two CVar commands above: if only the old name was blocked, the new name is refused too, and if only the new name was blocked, the old name is refused too. The refusal text also shows the name written in the setting.
+- **Migrate:** If you meant to block the command, nothing to do. If you blocked one name and relied on the other staying callable, that is no longer possible; call the command through the name that is not blocked only after removing both from `DeniedCommands`. Writing both names in `DeniedCommands` works in 1.3.0 and in 2.0.0.
 
 ### The graph parameter is `GraphName`, `GraphGuid` or `GraphPath`
 - **Now:** The graph is given as `TargetGraph` (Animation Blueprint), `EntryName` (UAF), `SolveEventName` (Control Rig) or `GraphIndex` (Conversation).
@@ -137,6 +142,11 @@ Everything here already works in 1.3.0.
 - **Now:** Some commands accept required nulls or strings outside the listed choices. Python commands check arguments separately. The schema for `ActorLabels` in `SelectActors` and `FocusOnActors` uses `items`.
 - **2.0.0:** Required nulls, invalid choices, fractional integers and out-of-range array elements can now return `InvalidParams` before execution. Declared optional nulls are omitted. The element key becomes `Items`. Invalid constraints, explicit null types and schemas deeper than 16 steps prevent registration. Changed validation conditions after registration cause `InternalError`.
 - **Migrate:** Inspect `UAIP.Core.DescribeCommand`, supply required values and omit unused optional keys. The validator matches choices without regard to case and passes your original spelling to the command. Use the listed spelling if the command distinguishes case. Two groups of commands give a required `null` a meaning today. For `SourceContext` and `DestinationContext` of `Toolset.MVVM.CreateViewBinding`, send `{"refPath": ""}` instead; 1.3.0 accepts it with the same meaning. For `InputValue` of `SetChooserColumnInput` and `ResultValue` of `SetChooserTableResult` and `SetChooserFallbackResult`, send `{}` from 2.0.0 to write the defaults of the named type. Update schema readers to accept both `items` and `Items` during migration. Extension authors should remove explicit null types and register again after changing constraints.
+
+### ⚠️ Breaking: the `Script` of `RunEditorPythonScript` is always the text of a script
+- **Now:** `RunEditorPythonScript` runs the text in `Script`. When that text holds `.py`, it can be read as the path of a file and run as a file, and a Python command defined in your project that is given a value such as `a.py b` can fail for the same reason.
+- **2.0.0:** `Script` is always run as the text of a script and is never read as a file. A file is given in `ScriptPath`. A path in `ScriptPath` may hold `.py` only once, as a lowercase ending. Where `ScriptPath` may point, and how a relative `ScriptPath` is read, are in "ErrorCode and refusals" and "Capabilities and ini settings".
+- **Migrate:** If you pass the path of a `.py` file in `Script`, pass it in `ScriptPath` instead. A project Python command is not affected by the value you give it.
 
 ## Response shape and keys
 
@@ -240,8 +250,9 @@ Everything here already works in 1.3.0.
 ### ⚠️ Breaking: a command that stops at its own deadline returns `Timeout`
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding` and `FindGameplayTagReferencers` succeed when they run out of time: the first three with `Status: "Timeout"` (or `CompileState: "Timeout"`) in their artifact, and `FindGameplayTagReferencers` with `TimedOut: true` in its artifact. `FillForm` succeeds as well when the overall deadline is reached with fields it has not touched. `WaitForCondition` and `RunFunctionalTest` return `ExecutionFailed` with `Data.TimedOut: true`. For example, `StartPIE`, `LoadMap`, `WaitForWidget`, `CompileNiagaraSystem` and `FillForm` also differ.
-- **2.0.0:** They return `Timeout`, with `Success: false`. The five commands that succeeded now fail: `WaitForShaderCompilation`, `RecompileGlobalShaders`, `CompileLiveCoding`, `FindGameplayTagReferencers` and `FillForm` (the last only when fields remain untouched at the overall deadline; it returns `Timeout` even if some of the fields it did process failed, and the result of each field stays in `FieldResults`). The artifact keeps `Status: "Timeout"` and `CompileState: "Timeout"`. `FindGameplayTagReferencers` returns the referencers it found so far in `Result`, so a call that missed some is not read as a success. `RecompileGlobalShaders` no longer keeps waiting for the compile after the deadline: it returns at the deadline and the compile goes on in the editor (read it with `WaitForShaderCompilation`). The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
-- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move. A script that treated a successful response of the five commands as "finished" has to check `ErrorCode: Timeout` as well.
+- **2.0.0:** They return `Timeout`, with `Success: false`. The four commands that succeeded now fail: `WaitForShaderCompilation`, `CompileLiveCoding`, `FindGameplayTagReferencers` and `FillForm` (the last only when fields remain untouched at the overall deadline; it returns `Timeout` even if some of the fields it did process failed, and the result of each field stays in `FieldResults`). The artifact keeps `Status: "Timeout"` and `CompileState: "Timeout"`. `FindGameplayTagReferencers` returns the referencers it found so far in `Result`, so a call that missed some is not read as a success. The keys `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout` (see "Waiting, jobs and scenarios").
+- **2.0.0, `RecompileGlobalShaders`:** It no longer has a deadline of its own, and its `TimeoutSeconds` parameter is removed (passing it, or any unknown parameter, returns `InvalidParams`). It updates every global shader of the active feature levels before it returns, and the editor does not respond until then, so save your work first. A compile that fails after it started returns `ExecutionFailed` with `Reason: ShaderCompilationFailed` (the original global shaders are restored) or `ShaderRestoreIncomplete` (the shaders were already incomplete before the command started, so restoring them does not make them complete). Three refusals happen before it starts and change nothing: `PreconditionFailed` with `Reason: ShaderSourceNotFound`, `ShaderCompilationPaused` or `SafeguardUnavailable`. If other shader compile jobs are still running, it is refused with `TooManyRequests` and `Reason: OperationInProgress`. If the deadline of the request itself passes, the update keeps running. Do not send the command again; once the editor responds again, confirm the result from the `finished` line the command writes to the editor log.
+- **Migrate:** Branch on `ErrorCode`, not on these keys, when you move. A script that treated a successful response of the four commands as "finished" has to check `ErrorCode: Timeout` as well. Remove `TimeoutSeconds` from calls to `RecompileGlobalShaders`, call `WaitForShaderCompilation` before it (in a scenario, put a `WaitForShaderCompilation` step before the step), and check `ErrorCode` and `Result.Reason` for a failure: a scenario retries `ExecutionFailed` steps, so a compile that keeps failing freezes the editor on each retry.
 
 ### ⚠️ Breaking: the HTTP status of `Timeout` is 504
 - **Now:** `Timeout` is HTTP 408, as `api.md` documents.
@@ -321,6 +332,32 @@ Everything here already works in 1.3.0.
 - **Now:** An operation that the environment makes impossible returns another code. For example, `SetTransformGizmoSize` returns `InvalidParams` for `AxisSizeMultiplier`, the Niagara `DuplicateEmitter` returns `NotAllowed`, and `GetTransformGizmoSize` reports a reason in `AxisSizeMultiplierUnavailableReason`.
 - **2.0.0:** These return `AbilityUnavailable`.
 - **Migrate:** Branch on `AbilityUnavailable`.
+
+### ⚠️ Breaking: file commands refuse a bad path with `InvalidParams`, a place that is not allowed with `NotAllowed`, and a missing file with `NotFound`
+- **Now:** The commands that take the path of a file or a folder answer in their own ways. For example, `ImportFaceFromDna` and `FitFaceFromBodyWithEyesTeethDna` answer `NotAllowed` for a path that is badly written, a file with the wrong extension or size, and a file that does not exist. `CreateGameFeaturePlugin` and `RunEditorPythonScript` answer `InvalidParams` for a place that is not allowed. `ExportFBXFromRig` writes to any path you name.
+- **2.0.0:** The answer follows one rule. A path that is badly written (empty, too long, a character Windows does not allow, a reserved device name, a network path, and so on), or a file with the wrong extension or size, is `InvalidParams`. A place that is not allowed is `NotAllowed`. A file that does not exist in an allowed place is `NotFound`. The message names the argument and the places that are allowed, shown with markers such as `<ProjectDir>/`, and it does not carry the value you passed or an absolute path. `ExportFBXFromRig` is `NotAllowed` outside the places it may write to (see "Capabilities and ini settings").
+- **Migrate:** If your code branches on `ErrorCode` for these commands, read the new codes. Which commands change is listed with 2.0.0.
+
+### ⚠️ Breaking: a relative file path is read from a fixed place
+- **Now:** A relative path given to the DNA commands of MetaHuman (`ImportFaceFromDna`, `FitFaceFromBodyWithEyesTeethDna`), to `ReimportGroom` or to `RunEditorPythonScript` (`ScriptPath`) is read from the working directory of the editor process, which depends on how the editor was started.
+- **2.0.0:** A relative path is read from a fixed place: the project root for `DnaFilePath`, for `SourceFilePath` of the Groom commands and for `ImportFilePath` of `ImportFBXToRig`; the `Saved` folder for `ExportFilePath` of `ExportFBXFromRig`; the `Content` folder for `ScriptPath`. A call that relied on the working directory of the process is answered with `NotFound` or `NotAllowed`. The groom reimport that leaves `SourceFilePath` out and uses the source recorded in the asset is checked in the same way, and a recorded source on a network path (`\\server\...`) is `InvalidParams`.
+- **2.0.0 (added):** A path that a response shows with a marker, such as `<ProjectSavedDir>/Imports/hair.abc`, can be passed unchanged to a parameter that takes a file path. The markers are `<ProjectDir>`, `<ProjectContentDir>`, `<ProjectSavedDir>`, `<ProjectIntermediateDir>`, `<ProjectPluginsDir>`, `<EngineDir>`, `<EnginePluginsDir>`, `<UserDir>` and `<HomeDir>` (case and the direction of the slash do not matter); a marker that points outside the allowed places is refused after it is replaced.
+- **Migrate:** Pass an absolute path or a path with a marker, or a relative path that is correct from the place above. `ExportFBXFromRig` with a relative path is not refused: it now writes under `Saved`, so check where the file goes.
+
+### ⚠️ Breaking: `AddCueTag` and `RemoveCueTag` answer with specific codes, and `RemoveCueTag` removes only from the source you name
+- **Now:** `RemoveCueTag` removes the tag from every tag file that holds it, even when you pass `SourceName`. When the same name is registered only as a redirect (a rename from an old name), it removes the redirect and succeeds. A tag that does not exist is `NotFound` or `ExecutionFailed`. `AddCueTag` answers `ExecutionFailed` (or succeeds) for a tag that already exists, and `ExecutionFailed` for a tag that is badly written or whose source cannot take it.
+- **2.0.0:** `RemoveCueTag` with `SourceName` removes the tag only from the tag file of that source, and the change leaves every file unchanged when it is refused. A tag that is not in that source is `NotFound` (also when you name a source in C++ or in a data table). A tag that is also in another tag file is `NotAllowed`, and the response names the other source, so decide which file keeps it and tidy the `.ini` files first. A name that is registered only as a redirect is `NotFound` with the reason that it is a redirect; remove a redirect in the Gameplay Tags page of the project settings. A tag that is also registered in C++ or in a data table is removed from the tag file only, and `TagStillRegistered: true` says that the tag remains. The `Toolset.` versions of the two commands carry no `SourceName`, so `RemoveCueTag` there still removes the tag from every tag file that holds it. `AddCueTag` answers `Conflict` for a tag that already exists, `InvalidParams` for a tag that is badly written or for a source that cannot take it (C++, a data table or a Restricted source), and `NotAllowed` when the nearest Restricted tag above does not allow ordinary children. `RemoveCueTag` answers `AbilityUnavailable` when the GameplayAbilities plugin is disabled. `SourceName` can be written without `.ini`, and the response says the name of the source that was written.
+- **Migrate:** If you pass `SourceName` to `RemoveCueTag` and relied on the tag disappearing from other files too, remove it from each file or tidy the files first. Read the new codes if your code branches on them.
+
+### ⚠️ Breaking: request text is checked the same way on every entry
+- **Now:** Some entries convert or ignore text that is not valid UTF-8, a string with `\u0000`, very deep nesting and an MCP `arguments` that is not an object; some accept a step `Params` that is not an object.
+- **2.0.0:** Every entry refuses these with `InvalidParams` (MCP: `-32602`). Nesting is limited to 64 levels for the whole body. A WebSocket `RequestId` and an MCP `id` are limited to 128 visible characters (MCP `id`: or an integer within ±(2^53−1)). An MCP `SessionId: null` is refused too. A request file for the CLI is refused in CP932, and UTF-16 is accepted only with a BOM.
+- **Migrate:** Send UTF-8, keep `Params` and `arguments` as objects, and use short visible request IDs.
+
+### ⚠️ Breaking: `ApplyStackIssueFix` fails when there is no NiagaraSystem at the path
+- **Now:** `UAIP.Editor.Niagara.ApplyStackIssueFix` succeeds with `Applied: false` when the asset does not exist or is not a NiagaraSystem, the same way as for a fix that does not apply.
+- **2.0.0:** It returns `NotFound` when the asset does not exist or is not a NiagaraSystem. When the NiagaraSystem exists and the fix does not apply, it still succeeds with `Applied: false`.
+- **Migrate:** Treat `NotFound` as a wrong asset path or asset type.
 
 ## Identifiers and references
 
@@ -499,7 +536,7 @@ Everything here already works in 1.3.0.
 
 ### ⚠️ Breaking: a type has one form for reading and writing
 - **Now:** A read and a write of the same type differ. A map is read as `{"A":1}` and written as `[{Key,Value}]`; a `TOptional` and a delegate are read as text; a Boolean is read as `"True"` and a float as `"9.5"`; an enum value that is not declared is read as `"(INVALID)"`, and bit flags as one string joined with `|`; an `FGuid`, an `FGameplayTag` and the 17 struct types of the catalog are text only; writing an `FText` back drops its key; and the path of an Instanced object that you read makes a copy when you write it back. `FDateTime` and `FInstancedStruct` can be read but not written.
-- **2.0.0:** One table of forms applies to reads and writes. A Boolean is a JSON Boolean, an integer or a float is a JSON number (a 64-bit integer beyond 2^53 is a decimal string), an enum is its short name, a struct is an object of its members (a write may give only some of them and the others keep their value), a container is an array and a write replaces the whole value, a map is `[{"Key": …, "Value": …}]`, a `TOptional` is `{"IsSet": …, "Value": …}`, a delegate is `{"ObjectPath": …, "FunctionName": …}`, an `FInstancedStruct` is `{"StructType": …, "Value": {…}}`, an `FText` is a string or `{"Namespace", "Key", "SourceString"}`, an `FGuid` is 32 digits, an `FGameplayTag` is its name, an `FDateTime` is an ISO 8601 string, and a reference is a plain object path (see "Identifiers and references"). A value you read can be written back to the same path and succeeds with `Changed: false`. `FDateTime` and `FInstancedStruct` become writable (added in 2.0.0).
+- **2.0.0:** One table of forms applies to reads and writes. A Boolean is a JSON Boolean, an integer or a float is a JSON number (a 64-bit integer beyond 2^53 is a decimal string), an enum is its short name, a struct is an object of its members (a write may give only some of them and the others keep their value), a container is an array and a write replaces the whole value, a map is `[{"Key": …, "Value": …}]`, a `TOptional` is `{"IsSet": …, "Value": …}`, a delegate is `{"ObjectPath": …, "FunctionName": …}`, an `FInstancedStruct` is `{"StructType": …, "Value": {…}}`, an `FText` is a string or `{"Namespace", "Key", "SourceString"}`, an `FGuid` is 32 digits, an `FGameplayTag` is its name, an `FDateTime` is an ISO 8601 string, and a reference is a plain object path (see "Identifiers and references"). A value you read can be written back to the same path and succeeds with `Changed: false`, with four exceptions that are refused: a masked secret value (`"***"`), a float that is not finite, an enum value that the enum does not declare, and a struct containing a member that has a dedicated command or that cannot be edited (leave that member out and the rest can be written). `FDateTime` and `FInstancedStruct` become writable (added in 2.0.0).
 - **Migrate:** Update code that builds or parses property values when you move to 2.0.0.
 
 ### ⚠️ Breaking: an empty reference is `null`
@@ -556,6 +593,26 @@ Everything here already works in 1.3.0.
 - **Now:** A Chooser cell that holds an `FInstancedStruct` is an object `{"_structType": "<struct path>", <fields>...}`.
 - **2.0.0:** It is `{"StructType": "<struct path>", "Value": {…}}`, the form of the table above.
 - **Migrate:** Update code that reads or writes these cells when you move. Whether the `_structType` form keeps being accepted is not decided; this item will say so when it is.
+
+### ⚠️ Breaking: a type put into a reference needs the capability of its domain
+- **Now:** Of the classes written into a reference with `SetAssetProperty` and the same-shaped commands, only those of `UAIP.Editor.Material` are checked for the domain's own capability (`MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`, on top of `PropertyReferenceEdit`).
+- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
+
+### ⚠️ Breaking: a write to an object is refused while the integration that judges its type is not available
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A generic property write, such as `SetAssetProperty`, to an object of a type that an integration judges (for example, material expressions and Control Rig) is refused before anything changes while that integration is not available, with `Result.Reason` saying why.
+- **Migrate:** When you move to 2.0.0, check the integration with `UAIP.Core.ListIntegrations` and follow what it reports.
+
+### ⚠️ Breaking: a write that copies an object needs the capabilities of the types it brings along
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A write that copies an existing object asks for the capabilities that the types inside the copy, and the types they refer to, require. It is refused without them, and also while the integration that judges one of those types is not available.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names, or create a new object from a class and write only the values you need.
+
+### ⚠️ Breaking: a write that binds a delegate needs the capability of the bound object's type
+- **Now:** This refusal is new in 2.0.0.
+- **2.0.0:** A write that binds a delegate asks for the capability that the type of the bound object requires. It is refused without it, and also while the integration that judges that type is not available.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
 
 ## Waiting, jobs and scenarios
 
@@ -639,8 +696,136 @@ Everything here already works in 1.3.0.
 
 ### Capability names follow one pattern
 - **Now:** The names follow no single pattern. Some Runtime capabilities do not say `Runtime`, some names are only a noun, and the wording and the singular or plural vary.
-- **2.0.0:** The names follow `<Domain><Object><Verb>`, and the capabilities of the Runtime domain say `Runtime`. A capability that is renamed is still accepted under its old name, with a warning at startup, and responses, refusals and lists show only the new names. Which capabilities are renamed is decided one by one and listed in the 2.0.0 changelog.
-- **Migrate:** None needed to keep an ini file working. Do not compare the names you read from a response with names written into your code before you have read the 2.0.0 list.
+- **2.0.0:** The names follow one pattern: the feature, then the object (left out when the feature itself is the object), then the verb. The capabilities of the Runtime domain start with `Runtime`; `RuntimeInspect` and `RuntimeCapture` cover the runtime as a whole, so they carry no feature name. 102 capabilities are renamed (see the table below); each old name maps to exactly one new name, and no default policy changes.
+  - The old names keep being accepted in `AllowedCapabilities`, in `DeniedCapabilities` and in a role's `DeniedCapabilities`. No date has been set for removing them.
+  - If one line allows a capability and another denies it, the deny wins, whichever name each line uses. A grant written with an old name takes effect only when the name leads to exactly one new name, as every name in the table does.
+  - Responses, refusal messages and lists show only the new names.
+  - The editor warns about old names at startup, and `ReloadCapabilities` warns about an allow and a deny that resolve to the same capability. `QueryCapabilities` and `ReloadCapabilities` list the old names that your settings still use in `DeprecatedCapabilityNames`, with `Name`, `StatedIn`, `MigrationTarget` and `MigrationTargetAlsoStated`.
+  - `-uaip-reject-deprecated-aliases` does not apply to capability aliases.
+- **Migrate:** None needed to keep an ini file working. When you rename the lines, rename them in every ini layer at once: a `-` line cancels only a `+` line with the same spelling, and UAIP cannot detect the mismatch. If you may go back to 1.x, write both names, because 1.x does not know the new ones; for the nine DefaultAllow capabilities, a deny written only with the new name does nothing there. Do not compare the names you read from a response with old names written into your code.
+
+Old and new names:
+
+| Old name | New name | Default |
+|---|---|---|
+| `AIBehaviorProjectCodeExecution` | `RuntimeAIBehaviorProjectCodeExecute` | DefaultDenied |
+| `AIPerceptionConfigDump` | `RuntimeAIPerceptionConfigRead` | DefaultDenied |
+| `AnimInstanceVariableDump` | `RuntimeAnimInstanceVariableRead` | DefaultDenied |
+| `AssetFolderRefactor` | `AssetFolderEdit` | DefaultDenied |
+| `AssetMutate` | `AssetEdit` | DefaultAllow |
+| `AssetValidation` | `AssetValidationExecute` | DefaultDenied |
+| `AssetValidationFix` | `AssetValidationFixApply` | DefaultDenied |
+| `BlackboardValueRead` | `RuntimeBlackboardValueRead` | DefaultDenied |
+| `BlueprintReferencedGuidRegenerate` | `BlueprintReferencedGuidEdit` | DefaultDenied |
+| `BlueprintUnrestrictedNodePlace` | `BlueprintUnrestrictedNodeEdit` | DefaultDenied |
+| `BlueprintUnrestrictedVariableType` | `BlueprintUnrestrictedVariableTypeEdit` | DefaultDenied |
+| `ChaosDestructionForceNotify` | `RuntimeChaosDestructionForcedNotifyControl` | DefaultDenied |
+| `CommonUIProjectCodeExecution` | `RuntimeCommonUIProjectCodeExecute` | DefaultDenied |
+| `ConfigSettingsReset` | `ConfigSettingsRevert` | DefaultDenied |
+| `ContentBrowserNavigate` | `ContentBrowserControl` | DefaultDenied |
+| `ControlRigDeprecatedClassVariableType` | `ControlRigDeprecatedClassVariableTypeEdit` | DefaultDenied |
+| `ControlRigOffMenuVariableType` | `ControlRigOffMenuVariableTypeEdit` | DefaultDenied |
+| `EditorActorEdit` | `ActorEdit` | DefaultDenied |
+| `EditorDialogCrossSessionAnswer` | `EditorCrossSessionDialogControl` | DefaultDenied |
+| `EditorExecCommand` | `EditorNamedCommandExecute` | DefaultDenied |
+| `EditorExecution` | `EditorExecute` | DefaultAllow |
+| `EditorExecutionUtilityBlueprintExecute` | `EditorUtilityBlueprintExecute` | DefaultDenied |
+| `EditorForceCloseFloatingWindows` | `EditorForcedFloatingWindowControl` | DefaultDenied |
+| `EditorKeyboardInput` | `EditorKeyboardInputInject` | DefaultDenied |
+| `EditorLevelLoad` | `LevelLoad` | DefaultDenied |
+| `EditorLifecycle` | `EditorLifecycleControl` | DefaultAllow |
+| `EditorObservation` | `EditorWidgetInspect` | DefaultAllow |
+| `EditorTabSpawn` | `EditorArbitraryTabControl` | DefaultDenied |
+| `EditorUIAutomation` | `EditorUIAutomationControl` | DefaultAllow |
+| `EditorUndoRedo` | `EditorUndoHistoryControl` | DefaultDenied |
+| `FolderDelete` | `AssetFolderDelete` | DefaultDenied |
+| `FoliageBulkDelete` | `FoliageBulkInstanceDelete` | DefaultDenied |
+| `GameFeatureDeleteLinks` | `GameFeatureLinkedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteNestedPlugin` | `GameFeatureNestedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteOutsideGameFeatures` | `GameFeatureOutsidePluginDelete` | DefaultDenied |
+| `GameFeatureDeleteUnscanned` | `GameFeatureUnscannedPluginDelete` | DefaultDenied |
+| `GameplayCueMutation` | `GameplayCueEdit` | DefaultDenied |
+| `GauntletExecution` | `RuntimeGauntletExecute` | DefaultDenied |
+| `GauntletUnrestrictedArguments` | `RuntimeGauntletUnrestrictedArgumentExecute` | DefaultDenied |
+| `GauntletUnsafeProjectPath` | `RuntimeGauntletUnsafeProjectPathExecute` | DefaultDenied |
+| `GeometryCollectionFracture` | `GeometryCollectionTopologyEdit` | DefaultDenied |
+| `InputProjectCodeExecution` | `RuntimeInputProjectCodeExecute` | DefaultDenied |
+| `LiveCoding` | `LiveCodingExecute` | DefaultAllow |
+| `LiveLinkClientControl` | `RuntimeLiveLinkClientControl` | DefaultDenied |
+| `LiveLinkFrameInjection` | `RuntimeLiveLinkFrameInject` | DefaultDenied |
+| `LiveLinkNetworkDiscovery` | `LiveLinkNetworkDiscoveryExecute` | DefaultDenied |
+| `LiveLinkPresetAdd` | `LiveLinkPresetAdditiveApply` | DefaultDenied |
+| `LiveLinkRecording` | `LiveLinkRecordingControl` | DefaultDenied |
+| `LiveLinkSourceDelete` | `RuntimeLiveLinkSourceDelete` | DefaultDenied |
+| `LiveLinkSourceInspectSensitive` | `LiveLinkSensitiveSourceRead` | DefaultDenied |
+| `LiveLinkSyntheticSource` | `RuntimeLiveLinkSyntheticSourceEdit` | DefaultDenied |
+| `LogVerbosityEdit` | `RuntimeLogVerbosityEdit` | DefaultDenied |
+| `MassProjectCodeExecution` | `MassProjectCodeExecute` | DefaultDenied |
+| `MaterialUnappliedEditorChangesApply` | `MaterialUnappliedEditorChangeApply` | DefaultDenied |
+| `MetaHumanCloudRigging` | `MetaHumanCloudRigExecute` | DefaultDenied |
+| `MetaHumanTextureSynthesis` | `MetaHumanTextureSynthesisExecute` | DefaultDenied |
+| `NiagaraStackAutoFix` | `NiagaraStackFixApply` | DefaultDenied |
+| `PCGNodeInspect` | `PCGNodeDataRead` | DefaultDenied |
+| `PCGSplineDraw` | `PCGSplineCreate` | DefaultDenied |
+| `PCGToolsetUnsafeNodeAdd` | `PCGToolsetUnsafeNodeEdit` | DefaultDenied |
+| `PCGVolumeSpawn` | `PCGVolumeCreate` | DefaultDenied |
+| `PIEControl` | `RuntimePIEControl` | DefaultAllow |
+| `PhysicsBodyEdit` | `PhysicsAssetBodyEdit` | DefaultDenied |
+| `PluginEnableToggle` | `PluginEnablementEdit` | DefaultDenied |
+| `PoseSearchAssetEdit` | `MotionMatchingAssetEdit` | DefaultDenied |
+| `PrimaryAssetRulesOverride` | `PrimaryAssetRuleOverrideEdit` | DefaultDenied |
+| `PrimaryAssetTypeAdd` | `PrimaryAssetTypeRegistrationCreate` | DefaultDenied |
+| `PrimaryAssetTypeRemove` | `PrimaryAssetTypeRegistrationDelete` | DefaultDenied |
+| `ProjectConfigEdit` | `ConfigProjectFileEdit` | DefaultDenied |
+| `PythonCommandExecution` | `PythonCommandExecute` | DefaultDenied |
+| `PythonExtensionReload` | `PythonExtensionLoad` | DefaultDenied |
+| `RedirectorFixup` | `AssetRedirectorEdit` | DefaultDenied |
+| `RuntimeActorManipulation` | `RuntimeActorEdit` | DefaultDenied |
+| `RuntimeCVarWrite` | `RuntimeCVarEdit` | DefaultDenied |
+| `RuntimeExecCommand` | `RuntimeConsoleCommandExecute` | DefaultDenied |
+| `RuntimeExecution` | `RuntimeAutomationTestExecute` | DefaultAllow |
+| `RuntimeGASManipulation` | `RuntimeGASEdit` | DefaultDenied |
+| `RuntimeInputInjection` | `RuntimeInputInject` | DefaultDenied |
+| `RuntimeInsightsAnalyze` | `RuntimeInsightsTraceAnalysisRead` | DefaultDenied |
+| `RuntimeInsightsAttachTraceFile` | `RuntimeInsightsTraceFileRead` | DefaultDenied |
+| `RuntimeNavigationExtendedSearch` | `RuntimeNavigationExtendedSearchExecute` | DefaultDenied |
+| `RuntimeNavigationRebuild` | `RuntimeNavigationBuild` | DefaultDenied |
+| `RuntimeNetConnectionAddressRead` | `RuntimeNetworkConnectionAddressRead` | DefaultDenied |
+| `RuntimeNiagaraMutation` | `RuntimeNiagaraEdit` | DefaultDenied |
+| `RuntimeReplicatedPropertyValueRead` | `RuntimeNetworkReplicatedPropertyValueRead` | DefaultDenied |
+| `RuntimeSaveGameUnvalidatedWrite` | `RuntimeSaveGameUnvalidatedEdit` | DefaultDenied |
+| `RuntimeSaveGameWrite` | `RuntimeSaveGameEdit` | DefaultDenied |
+| `RuntimeUIEditorReservedKeyInput` | `RuntimeUIEditorReservedKeyInject` | DefaultDenied |
+| `RuntimeUIInputInjection` | `RuntimeUIInputInject` | DefaultDenied |
+| `SandboxObserve` | `SandboxInspect` | DefaultAllow |
+| `SandboxPersist` | `SandboxChangeSave` | DefaultDenied |
+| `SandboxRevert` | `SandboxChangeRevert` | DefaultDenied |
+| `ScenarioSensitiveValueToUndeclaredParam` | `ScenarioUndeclaredParamSensitiveValueInject` | DefaultDenied |
+| `ScriptExecution` | `PythonScriptExecute` | DefaultDenied |
+| `ShaderCompilation` | `ShaderBuild` | DefaultDenied |
+| `StateTreeInstanceDataDump` | `RuntimeStateTreeInstanceDataRead` | DefaultDenied |
+| `SubsonicEventAudition` | `SubsonicAuditionControl` | DefaultDenied |
+| `SubsystemStateDump` | `RuntimeSubsystemStateRead` | DefaultDenied |
+| `ViewportAnnotationCapture` | `EditorViewportAnnotationCapture` | DefaultDenied |
+| `WorldConditionNodeEdit` | `WorldConditionsNodeEdit` | DefaultDenied |
+| `WorldConditionPropertyReferenceEdit` | `WorldConditionsPropertyReferenceEdit` | DefaultDenied |
+| `WorldConditionStructureEdit` | `WorldConditionsStructureEdit` | DefaultDenied |
+
+### ⚠️ Breaking: the omission reason `BlackboardValueReadRequired` becomes `RuntimeBlackboardValueReadRequired`
+- **Now:** `DumpBehaviorTreeState`, among others, returns `BlackboardValueReadRequired` in `DescriptionOmittedReason` / `VerdictUnknownReason` as the reason a Behavior Tree node's description or verdict is left out because of a Blackboard value.
+- **2.0.0:** It returns `RuntimeBlackboardValueReadRequired` instead. The old value is no longer returned; values have no aliases.
+- **Migrate:** When you move to 2.0.0, change scripts and code that branch on this value to compare with the new one.
+
+### C++ extensions that declare or check capabilities
+- **Now:** The `CapabilityNames` constants and your code use the 1.x names.
+- **2.0.0:**
+  - The constants of the renamed capabilities have new identifiers as well as new values (for example `RuntimePIEControl`), so code that uses the old identifiers no longer builds.
+  - `LogVerbosityEdit` of `UAIPEditorEngineManagement` is removed (use `UAIP::Runtime::EngineManagement::CapabilityNames::RuntimeLogVerbosityEdit` and add a dependency on `UAIPRuntimeEngineManagement`). The `CVarInspect` constant of `UAIPRuntimeWorld`, `ConversationCrossGraphLink`, and `FCapabilityRegistry::RegisterDeprecated` and `IsDeprecated` are removed. `EditorWindowStateControl` moves from `UAIP::Editor::Workspace` to `UAIP::Editor::Shared` (add a dependency on `UAIPEditorShared`).
+  - `FSafetyPolicy::IsCapabilityAllowed` and `FRoleGate::IsDenied` can be called only on the game thread.
+  - `FCapabilityRegistry::RegisterWithAliases(Name, DefaultPolicy, Aliases[, OwnerId])` and `FRoleGate::GetDeniedCapabilities()` are added.
+  - An old name that an extension declares or requires as a string is treated as the new name, with a warning.
+  - A capability of your own whose name equals a new name becomes the same capability. If you register an old name with `Register` as a capability of its own, a grant applies only to the name written, a deny applies to both, and an error is logged.
+- **Migrate:** Rebuild against 2.0.0 and replace the old constants. Register your capabilities together with their default policy, check your own names against the table, and do not compare names in responses with old names.
 
 ### Some limits move between flags and capabilities
 - **Now:** Some limits are opened by a flag in `[UAIP.SafetyPolicy]`, and some by a capability.
@@ -651,6 +836,18 @@ Everything here already works in 1.3.0.
 - **Now:** With `IncludeUnavailable: true`, the elements of `RegisteredCapabilities` for a capability that the edition does not ship carry `UnavailableReason: "NotInThisEdition"`.
 - **2.0.0:** They carry `UnavailableDetail: "NotInThisEdition"` instead, with no period in which both are returned.
 - **Migrate:** Read `UnavailableDetail` when you move.
+
+### Three `[UAIP.SafetyPolicy]` settings widen the places that file commands may read, write and run scripts from (added in 2.0.0)
+- **Now:** The face DNA commands of MetaHuman read a `.dna` file that lives inside the project directory. `ExportFBXFromRig` writes to any path you name, and needs `SequencerFBXExport`. No setting widens a place.
+- **2.0.0:** The places are fixed by default and three settings widen them. `AdditionalReadDirectories` widens where files are read from (the DNA commands and the Groom reimport; the default is the project). `AdditionalWriteDirectories` widens where `ExportFBXFromRig` may write (the default is the `Saved` folder). `AdditionalPythonScriptDirectories` widens where `ScriptPath` may run a script from (the default is the `Content` folder). A place opened for reading does not allow writing or running a script, and the reverse is also true. In a response, a place that you opened is shown as `<path>` (a place that has a marker, such as one under the home folder, keeps its marker), so keep using the path you passed. The `AnalyzeTrace` setting `ExternalTraceDirectory` and `AllowExternalTraceAnalysis` stay as they are.
+- **2.0.0 (how to write a value):** Write a folder with one `/` as the separator, as in `+AdditionalReadDirectories=D:/Shared/Assets`. Do not end the value with `\` and do not write `//`. The ini reader drops everything after `//` as a comment without any warning, so `D:/Data//Private` opens all of `D:/Data`. A value that is not a full folder path (a drive root such as `D:/`, a network path, a relative path, a path with a marker, an empty value, or a value with `..` or a character Windows does not allow) is ignored when the editor starts, with a warning in the log that names the setting and the position of the value but does not repeat it.
+- **2.0.0 (when it takes effect):** The settings are read when the editor starts. Restart the editor after you change them; `ReloadCapabilities` does not apply them.
+- **Migrate:** If you pass a file that lives outside the project, or write an FBX file outside `Saved`, add the folder to the matching setting. For a script, use `AdditionalPythonScriptDirectories` and `ScriptPath`.
+
+### ⚠️ Breaking: some `UAIP.*` commands ask for one more capability
+- **Now:** `FocusOnActors` requires `EditorViewportControl`. `SetBodyMassScale` and `SetBodyPhysicsMode` require `PhysicsBodyEdit`. `AddViewModelProperty` requires `ViewModelBindingEdit`.
+- **2.0.0:** `FocusOnActors` also requires `EditorInspect` on UE 5.8 and earlier. `SetBodyMassScale` and `SetBodyPhysicsMode` also require `PhysicsAssetEdit`. `AddViewModelProperty` also requires `BlueprintVariableEdit` and `BlueprintGraphEdit`.
+- **Migrate:** Grant the added capability to the sessions that call these commands. `EditorInspect` is allowed by default, so it matters only if you deny it.
 
 ## Artifacts
 
@@ -815,6 +1012,10 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - **1.3.0 said:** What was wrong with secret values, password fields and the report of artifacts that could not be saved was fixed in that release.
 - **Now:** Only what broke the safety rules and the response contract was fixed. The other differences are fixed in 2.0.0, together with those of the older commands. See "Commands added in 1.3.0" and "Secret values".
 
+### The Deprecated `UAIP.Core.ListPlugins` is not announced for removal
+- **1.3.0 said:** `UAIP.Core.ListPlugins` is deprecated and will be removed in a future release.
+- **Now:** The command stays in 2.0.0 in its 1.x form, and its `DeprecationWarning` only names `UAIP.Runtime.Engine.Plugin.ListPlugins` as the replacement. No removal is announced. See the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed).
+
 ## Update history
 
 - 2026-11-27: This page was created.
@@ -829,7 +1030,18 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-17: Added parameter validation and the change to the element key in actor label schemas.
 - 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.
 - 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
+- 2026-12-19: Added how file paths are checked: the fixed place for a relative path, the new settings that widen the places, the codes of a refused path, `Script` and `ScriptPath` of `RunEditorPythonScript`, and `AddCueTag` and `RemoveCueTag`.
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
+- 2026-12-20: Added how request text is checked in the same way on every entry.
+- 2026-12-20: Clarified which bridge names will retire, how to discover their replacements and how to grant access to unlisted tools.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
+- 2026-12-21: Added that blocking either name of a renamed command in `DeniedCommands` blocks both, including the two CVar commands of `UAIP.Runtime.World`, and that the removal of `UAIP.Core.ListPlugins` is no longer announced.
+- 2026-12-21: Changed the `RecompileGlobalShaders` entry in the item on timeouts: it no longer has a deadline parameter, updates synchronously, restores the original shaders on failure, and is refused while other shader compile jobs are running.
+- 2026-12-22: Added the capabilities that some `UAIP.*` commands additionally require.
+- 2026-12-22: Added that `ApplyStackIssueFix` returns `NotFound` when the asset does not exist or is not a NiagaraSystem.
+- 2026-12-22: Added the 102 renamed capabilities and how their old names behave, corrected the name pattern, and added what C++ extensions need to change. Added the renamed omission reason `BlackboardValueReadRequired`.
+- 2026-12-22: Added the capability asked for a type that is put into a reference.
+- 2026-12-22: Added the refusal of writes to an object whose type cannot be judged because an integration is not available, and the capabilities asked for by writes that copy an object or bind a delegate.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
+- 2026-12-23: Added the values that cannot be written back as they were read.

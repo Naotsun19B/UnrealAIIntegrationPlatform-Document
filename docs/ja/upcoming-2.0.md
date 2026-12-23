@@ -14,7 +14,7 @@
 - 2.0.0 に向けて実装済みの変更は、[`next` の changelog](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/blob/next/docs/ja/changelog.md) にも載ります。そちらは実装した形、このページは予定の形です。
 - 1.x の MINOR リリースは予定していません。ここに書いた新しいキー・パラメータ・コマンド・設定は、項目に断りがない限り 2.0.0 で入ります。
 - **⚠️ 破壊的変更** は、1.3.0 で動いている呼び出し（1.3.0 で追加したコマンドを含む）の成否・`ErrorCode`・返すキーが変わることを表す印です。コマンドの削除や、付与していたかもしれない Capability の廃止にも使います。1.3.0 の changelog は 1.2.0 を基準に印を付けたので、同じ項目でも印が違うことがあります。印のない項目でも、改名・非推奨・スイッチの削除など、書き換えが要るものがあります。旧い形を受け付け続けるかどうかは、各項目の「移行」に書いています。
-- 2.0.0 で削除するコマンドは、`Experimental` の `Toolset.*` コマンドだけです。ほかの `Experimental` のコマンドを削除するときは、その前にここへ載せます（[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照）。
+- 2.0.0 で削除するコマンドは、`Experimental` の旧 `Toolset.*` ブリッジだけです。ほかの `Experimental` のコマンドを削除するときは、その前にここへ載せます（[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照）。
 - 2.0.0 の公開時に移行ガイドを別に公開し、このページは記録として残します。
 
 ## 今のうちにできる準備
@@ -30,17 +30,17 @@
 
 ## Toolset の入口
 
-### ⚠️ 破壊的変更: `Toolset.*` コマンドをすべて削除します
+### ⚠️ 破壊的変更: 旧 `Toolset.*` ブリッジの名前を廃止します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 421 件の `Toolset.*` コマンドが、公式 Toolset のツールを呼びます。`Experimental` で、ドキュメントどおりに動きます。
-- **2.0.0:** `Toolset.*` コマンドをすべて削除します。別名は残しません。呼ぶと、ヒントなしの `CommandNotFound` が返ります。旧いコマンドと移行先の対応表を、ドキュメントと 2.0.0 の changelog に公開します。`Experimental` のコマンドの削除は、[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)の例外です。下の入口は、Toolset のレジストリがない UE 5.7 では使えません。
+- **2.0.0:** 削除の対象は旧ブリッジ 421 件です。`Toolset.` 接頭辞は残ります。移行中は旧名と新名を併用できます。撤去後は旧名の別名を残さず、案内なしの `CommandNotFound` を返します。新しい入口は UE 5.8・5.9 の Pro で使えます。 旧名と移行先の対応表は公開文書と 2.0.0 の変更履歴に掲載する予定です。Experimental コマンドの削除については [Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
 - **移行:** 対応する `UAIP.*` コマンドがあるものはそれを使ってください。ないものは、2.0.0 へ移るときに下の入口へ移してください。
 
 ### 定義表にないツールは、既定で拒否されます
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 汎用の入口はまだないので、これは 2.0.0 からの話です。
-- **2.0.0:** UAIP の定義表にないツールを呼ぶと、`Reason: ToolNotInDefinitionTable` を伴う `PolicyViolation` が返ります。`[UAIP.SafetyPolicy]` で、ツールを 1 つずつ、または定義表にないツールすべてを許可します。外部の MCP サーバーのツールは、1 つずつしか許可できません。ini のキーと行の書式は、まだ決まっていません。
-- **移行:** 呼ぶツールを決めておき、キーが公開されたら `[UAIP.SafetyPolicy]` に書く準備をしてください。
+- **2.0.0:** 表外のツールは `PolicyViolation` と `Reason: ToolNotInDefinitionTable` を返します。`AllowUnlistedToolsetTools=True` は組み込みだけが対象です。外部ツールには個別許可とホストによる接続元の証明が必要で、標準 MCP クライアント単体では証明できません。登録元が変わるか確認できなくなると再起動まで失効します。
+- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。
 
 ### Toolset へのアクセスは 3 つの Capability で付与します（2.0.0 で追加）
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
@@ -48,10 +48,10 @@
 - **2.0.0:** `ToolsetRead` と `ToolsetEdit` は既定で許可され、コードを実行するツール向けの `ToolsetExecute` は `DefaultDenied` なので、付与が必要です。`UAIP.*` コマンドと同じことをするツールには、そのコマンドと同じ Capability が要ります。
 - **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。
 
-### 1 つの汎用の入口が代わりになります（2.0.0 で追加）
+### 公式ツールを名前で検索して実行します
 - **現在:** 公式 Toolset のツールは、それぞれ専用の `Toolset.*` コマンドとして呼びます。
-- **2.0.0:** `UAIP.Core.ListToolsetTools`・`UAIP.Core.DescribeToolsetTool`・`UAIP.Core.InvokeToolsetTool` の 3 コマンドを追加します。`Toolset`・`Tool`・`Arguments`（上流の名前のまま）を取り、ツールの結果は `Result.Result` に入ります。呼び出しに上流の名前を使うので、後のエンジンのバージョンでツールが改名されると、呼び出しも変わります。
-- **移行:** 2.0.0 より前にすることはありません。
+- **2.0.0:** `UAIP.Core.ListCommands` と `UAIP.Core.DescribeCommand` で `Toolset.<Toolset>.<Tool>` を調べます。衝突時は `Candidates` の識別子付きの名前を使います。命名規則、`Params.Arguments`、UAIP の補助引数、`Result.Toolset`、`Result.Tool`、`Result.Result`、拒否コードと `Reason` は Stable です。上流の名前・引数・戻り値の型はエンジンの版で変わります。
+- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` も必要です。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
 
 ### `refPath` は自分で書きます
 - **現在:** Niagara・PCG・Control Rig・Sequencer Control Rig のブリッジが、オブジェクトの引数を代わりに包みます。
@@ -90,6 +90,11 @@
 - **現在:** ドメインごとに名前が違います。例: 結果の件数の上限は `MaxEntries`・`Limit`・`MaxCount` のいずれか、ページングの開始は `StartIndex`、主のアセットは `<Type>Path` で渡します。
 - **2.0.0:** 対象の種類ごとに動詞を 1 つにし、キーの名前をそろえます。`MaxResults`、`Offset` / `NextOffset`、`AssetPath`、`b` の接頭辞を付けない真偽値のキーです。旧いコマンド名で呼ぶと `DeprecationWarning` が付き、旧いパラメータのキーで呼ぶと成功の応答に `DeprecatedParams` が付きます。旧い名前を受け付けなくなる時期はまだ決まっていません。改名の一覧とともに告知します。
 - **移行:** 呼び出しを動かし続けるためにすることはありません。更新すべき呼び出しを見つけるには、`DeprecationWarning` と `DeprecatedParams` を見てください。1.3.0 では、`RequestBehaviorTreeAutoArrange` がすでに `ArrangeBehaviorTreeGraph` への移行を促す非推奨になっています。
+
+### ⚠️ 破壊的変更: `DeniedCommands` に書いた名前は、改名したコマンドの旧い名前と新しい名前の両方を禁止します
+- **現在:** `DeniedCommands` は、書いた名前だけを禁止します。非推奨の `UAIP.Runtime.World.GetConsoleVariable` と `UAIP.Runtime.World.SearchConsoleVariables` は、`UAIP.Runtime.Engine.CVar.GetConsoleVariable` と `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` とは別のコマンドなので、片方の名前を禁止してももう片方は呼べます。
+- **2.0.0:** 別名として残す旧い名前は、新しい名前と同じコマンドです。どちらの名前を禁止しても両方が禁止されます。上の CVar の 2 件も同じで、旧い名前だけを禁止していた環境では新しい名前も断られ、新しい名前だけを禁止していた環境では旧い名前も断られます。拒否の文には、設定に書いた名前も出ます。
+- **移行:** コマンドを禁止するつもりだった場合は、することはありません。片方の名前を禁止して、もう片方が呼べることに頼っていた場合は、それができなくなります。両方の名前を `DeniedCommands` に書いておけば、1.3.0 でも 2.0.0 でも同じように禁止されます。
 
 ### グラフのパラメータは `GraphName`・`GraphGuid`・`GraphPath` です
 - **現在:** グラフは `TargetGraph`（Animation Blueprint）、`EntryName`（UAF）、`SolveEventName`（Control Rig）、`GraphIndex`（Conversation）で渡します。
@@ -135,6 +140,11 @@
 - **現在:** 必須欄の null や候補外の文字列を受け付けるコマンドがあります。Python のコマンドは独自に検査します。`SelectActors` と `FocusOnActors` の `ActorLabels` の要素宣言は `items` です。
 - **2.0.0:** 必須欄の null、候補外、整数欄の小数、配列要素の範囲違反で、実行前に `InvalidParams` が返るようになります。宣言済みの任意欄の null は省略され、要素のキーは `Items` に変わります。不正な制約、明示的な null 型、深さ 16 を超える宣言は登録できません。登録後の検査条件の変更は `InternalError` になります。
 - **移行:** `UAIP.Core.DescribeCommand` で条件を確認し、必須値を渡し、使わない任意キーを省いてください。候補との照合では大文字と小文字を区別せず、入力した表記のままコマンドに渡します。コマンド自体が大文字と小文字を区別する場合は、候補どおりの表記を使ってください。必須欄の `null` に意味があるコマンドが 2 種類あります。`Toolset.MVVM.CreateViewBinding` の `SourceContext` と `DestinationContext` には、代わりに `{"refPath": ""}` を渡してください。1.3.0 でも同じ意味で受け付けます。`SetChooserColumnInput` の `InputValue` と、`SetChooserTableResult`・`SetChooserFallbackResult` の `ResultValue` で、指定した型の既定値を書くときは、2.0.0 から `{}` を渡してください。移行中は宣言を読む側で `items` と `Items` の両方に対応してください。拡張の作者は明示的な null 型を外し、検査条件を変更したら再登録してください。
+
+### ⚠️ 破壊的変更: `RunEditorPythonScript` の `Script` は、常にスクリプトの本文です
+- **現在:** `RunEditorPythonScript` は `Script` の本文を実行します。本文に `.py` が含まれると、ファイルのパスとして読まれてファイルとして実行されることがあります。プロジェクトで定義した Python コマンドに `a.py b` のような値を渡すと、同じ理由で失敗することがあります。
+- **2.0.0:** `Script` は常にスクリプトの本文として実行し、ファイルとしては読みません。ファイルは `ScriptPath` で渡します。`ScriptPath` のパスに含められる `.py` は、小文字の末尾の 1 つだけです。`ScriptPath` を指せる場所と、相対パスの読み方は、「ErrorCode と拒否」と「Capability と ini の設定」にあります。
+- **移行:** `Script` に `.py` ファイルのパスを渡している場合は、`ScriptPath` に渡してください。プロジェクトの Python コマンドは、渡す値の影響を受けなくなります。
 
 ## 応答の形とキー
 
@@ -238,8 +248,9 @@
 ### ⚠️ 破壊的変更: 自分の期限で止まるコマンドは `Timeout` を返します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers` は、期限に達しても成功します。前の 3 つは成果物に `Status: "Timeout"`（または `CompileState: "Timeout"`）を入れ、`FindGameplayTagReferencers` は成果物に `TimedOut: true` を入れます。`FillForm` も、手を付けていない欄が残ったまま全体の期限に達しても成功します。`WaitForCondition` と `RunFunctionalTest` は、`Data.TimedOut: true` を伴う `ExecutionFailed` を返します。例: `StartPIE`・`LoadMap`・`WaitForWidget`・`CompileNiagaraSystem`・`FillForm` も違います。
-- **2.0.0:** これらは `Success: false` の `Timeout` を返します。成功から失敗に変わるのは、`WaitForShaderCompilation`・`RecompileGlobalShaders`・`CompileLiveCoding`・`FindGameplayTagReferencers`・`FillForm` の 5 つです（`FillForm` は、全体の期限で手を付けていない欄が残るときだけです。処理した欄に失敗があっても `Timeout` を返し、各欄の結果は `FieldResults` に残ります）。成果物の `Status: "Timeout"` と `CompileState: "Timeout"` は残ります。`FindGameplayTagReferencers` は、それまでに見つけた参照元を `Result` に載せるので、見落としがあっても成功と読み違えません。`RecompileGlobalShaders` は、期限のあとにコンパイルの完了を待ち続けなくなります。期限で返り、コンパイルはエディタで続きます（`WaitForShaderCompilation` で確かめます）。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
-- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。5 つのコマンドの成功の応答を「終わった」と扱っていたスクリプトは、`ErrorCode: Timeout` も確かめてください。
+- **2.0.0:** これらは `Success: false` の `Timeout` を返します。成功から失敗に変わるのは、`WaitForShaderCompilation`・`CompileLiveCoding`・`FindGameplayTagReferencers`・`FillForm` の 4 つです（`FillForm` は、全体の期限で手を付けていない欄が残るときだけです。処理した欄に失敗があっても `Timeout` を返し、各欄の結果は `FieldResults` に残ります）。成果物の `Status: "Timeout"` と `CompileState: "Timeout"` は残ります。`FindGameplayTagReferencers` は、それまでに見つけた参照元を `Result` に載せるので、見落としがあっても成功と読み違えません。キー `TimedOut`・`Aborted`・`NotExecuted` は `WorkAfterTimeout` に置き換わります（「待機・ジョブ・シナリオ」を参照）。
+- **2.0.0 の `RecompileGlobalShaders`:** 自身の期限を持たなくなり、引数 `TimeoutSeconds` は廃止されます（これも知らない引数も `InvalidParams` を返します）。有効な Feature Level の全グローバルシェーダーを更新し終えてから返り、それまでエディタは応答しないので、先に作業を保存してください。始めた後でコンパイルに失敗すると、`ExecutionFailed` と `Reason: ShaderCompilationFailed`（元のグローバルシェーダーに戻した）か `ShaderRestoreIncomplete`（始める前からシェーダーが不完全だったので、戻しても完全にはならない）を返します。始める前の拒否は 3 つで、何も変えません。`PreconditionFailed` と `Reason: ShaderSourceNotFound`・`ShaderCompilationPaused`・`SafeguardUnavailable` のどれかです。ほかのシェーダーのコンパイルのジョブが動いているときは、`TooManyRequests` と `Reason: OperationInProgress` で断ります。要求自身の期限が過ぎても更新は止まらずに続きます。コマンドを送り直さず、エディタが応答するようになってから、コマンドがエディタのログに書く `finished` の行で結果を確かめてください。
+- **移行:** 移るときに、これらのキーではなく `ErrorCode` で分岐してください。4 つのコマンドの成功の応答を「終わった」と扱っていたスクリプトは、`ErrorCode: Timeout` も確かめてください。`RecompileGlobalShaders` の呼び出しからは `TimeoutSeconds` を外し、その前に `WaitForShaderCompilation` を呼んでください（シナリオでは、そのステップの前に `WaitForShaderCompilation` のステップを置きます）。失敗は `ErrorCode` と `Result.Reason` で確かめます。シナリオは `ExecutionFailed` のステップを再試行するので、失敗し続けるコンパイルは、再試行のたびにエディタを止めます。
 
 ### ⚠️ 破壊的変更: `Timeout` の HTTP ステータスは 504 です
 - **現在:** `Timeout` は、`api.md` に書いたとおり HTTP 408 です。
@@ -319,6 +330,32 @@
 - **現在:** 環境のせいでできない操作が、別のコードを返します。例: `SetTransformGizmoSize` は `AxisSizeMultiplier` に `InvalidParams` を返し、Niagara の `DuplicateEmitter` は `NotAllowed` を返し、`GetTransformGizmoSize` は `AxisSizeMultiplierUnavailableReason` に理由を書きます。
 - **2.0.0:** これらは `AbilityUnavailable` を返します。
 - **移行:** `AbilityUnavailable` で分岐してください。
+
+### ⚠️ 破壊的変更: ファイルのコマンドは、書き方が正しくないパスを `InvalidParams`、許可されない場所を `NotAllowed`、ファイルが無いことを `NotFound` で断ります
+- **現在:** ファイルやフォルダのパスを受けるコマンドは、それぞれの形で答えます。たとえば `ImportFaceFromDna` と `FitFaceFromBodyWithEyesTeethDna` は、書き方が正しくないパス、拡張子や大きさが違うファイル、無いファイルのどれにも `NotAllowed` を返します。`CreateGameFeaturePlugin` と `RunEditorPythonScript` は、許可されない場所に `InvalidParams` を返します。`ExportFBXFromRig` は、渡したどのパスにも書き出します。
+- **2.0.0:** 答えは 1 つの規則にそろいます。書き方が正しくないパス（空、長すぎる、Windows が禁じる文字、予約されたデバイス名、ネットワークのパスなど）と、拡張子や大きさが違うファイルは `InvalidParams`、許可されない場所は `NotAllowed`、許可された場所の中にファイルが無いときは `NotFound` です。文は、どの引数かと許可された場所を `<ProjectDir>/` のような印つきの形で示し、渡した値と絶対パスは載せません。`ExportFBXFromRig` は、書き出せる場所の外で `NotAllowed` になります（「Capability と ini の設定」を参照）。
+- **移行:** これらのコマンドの `ErrorCode` で分岐しているコードは、新しいコードを読むように直してください。変わるコマンドの一覧は 2.0.0 で示します。
+
+### ⚠️ 破壊的変更: ファイルの相対パスは、決まった場所から読みます
+- **現在:** MetaHuman の DNA のコマンド（`ImportFaceFromDna`、`FitFaceFromBodyWithEyesTeethDna`）、`ReimportGroom`、`RunEditorPythonScript` の `ScriptPath` に渡した相対パスは、エディタのプロセスの作業ディレクトリから読みます。これはエディタの起動のしかたで変わります。
+- **2.0.0:** 相対パスは決まった場所から読みます。`DnaFilePath`、Groom のコマンドの `SourceFilePath`、`ImportFBXToRig` の `ImportFilePath` はプロジェクトのルート、`ExportFBXFromRig` の `ExportFilePath` は `Saved` フォルダ、`ScriptPath` は `Content` フォルダです。プロセスの作業ディレクトリを当てにしていた呼び出しは、`NotFound` か `NotAllowed` を返します。`SourceFilePath` を省いて、アセットに記録された取り込み元を使う Groom の再取り込みも、同じ検査に通します。記録された取り込み元がネットワークのパス（`\\server\...`）のときは `InvalidParams` です。
+- **2.0.0（追加）:** `<ProjectSavedDir>/Imports/hair.abc` のように、応答が印つきで示したパスは、ファイルのパスを受ける引数へそのまま渡せます。印は `<ProjectDir>`、`<ProjectContentDir>`、`<ProjectSavedDir>`、`<ProjectIntermediateDir>`、`<ProjectPluginsDir>`、`<EngineDir>`、`<EnginePluginsDir>`、`<UserDir>`、`<HomeDir>` です（大文字と小文字、`/` と `\` の向きは区別しません）。許可された場所の外を指す印は、置き換えた後に断られます。
+- **移行:** 絶対パスか印つきのパスを渡すか、上の場所から正しい相対パスにしてください。`ExportFBXFromRig` に相対パスを渡しても断られず、`Saved` の下へ書き出されるので、書き出し先を見直してください。
+
+### ⚠️ 破壊的変更: `AddCueTag` と `RemoveCueTag` は個別のコードで答え、`RemoveCueTag` は指定したソースからだけ消します
+- **現在:** `RemoveCueTag` は、`SourceName` を渡しても、そのタグを持つすべてのタグのファイルから消します。同じ名前が読み替え（古い名前からのリダイレクト）としてだけ登録されているときは、読み替えを消して成功します。無いタグは `NotFound` か `ExecutionFailed` です。`AddCueTag` は、既にあるタグに `ExecutionFailed`（または成功）を返し、書き方が正しくないタグや、受け付けられないソースにも `ExecutionFailed` を返します。
+- **2.0.0:** `SourceName` を付けた `RemoveCueTag` は、そのソースのタグのファイルからだけ消します。断るときは、どのファイルも変えません。そのソースに無いタグは `NotFound` です（C++ やデータテーブルのソースを指定したときも同じ）。ほかのタグのファイルにもあるタグは `NotAllowed` で、応答にほかのソースの名前が載るので、残すファイルを決めて `.ini` を整理してください。読み替えとしてだけ登録された名前は、読み替えであることを理由に `NotFound` になります。読み替えは、プロジェクト設定のゲームプレイタグの画面で消してください。C++ やデータテーブルにも登録されているタグは、タグのファイルからだけ消し、`TagStillRegistered: true` でタグが残ることを示します。`Toolset.` で始まる版の 2 つのコマンドには `SourceName` が無いので、そちらの `RemoveCueTag` は今までどおり、タグを持つすべてのタグのファイルから消します。`AddCueTag` は、既にあるタグに `Conflict`、書き方が正しくないタグと、受け付けられないソース（C++・データテーブル・制限つきのソース）に `InvalidParams`、上の階層で最も近い制限つきタグが通常の子を許していないときに `NotAllowed` を返します。`RemoveCueTag` は、GameplayAbilities プラグインが無効のとき `AbilityUnavailable` を返します。`SourceName` は `.ini` を付けずに書けて、応答には実際に書いたソースの名前が載ります。
+- **移行:** `RemoveCueTag` に `SourceName` を渡して、ほかのファイルからも消えることを当てにしていた場合は、ファイルごとに消すか、先にファイルを整理してください。コードで分岐している場合は、新しいコードを読むように直してください。
+
+### ⚠️ 破壊的変更: リクエストテキストの検査がどの入口でも同じになります
+- **現在:** UTF-8 でないテキスト・`\u0000` を含む文字列・深すぎる入れ子・オブジェクトでない MCP の `arguments` を、変換したり無視したりする入口があり、オブジェクトでない手順の `Params` を受け付ける入口もあります。
+- **2.0.0:** どの入口も `InvalidParams`（MCP は `-32602`）で拒否します。入れ子は本文全体で 64 段までです。WebSocket の `RequestId` と MCP の `id` は、128 文字以下の可視の文字列（MCP の `id` は ±(2^53−1) 以内の整数も可）に限ります。MCP の `SessionId: null` も拒否します。CLI の要求ファイルは、CP932 なら拒否し、UTF-16 は BOM つきのときだけ受け付けます。
+- **移行:** UTF-8 で送り、`Params` と `arguments` はオブジェクトにし、リクエスト ID は短い可視の文字列にしてください。
+
+### ⚠️ 破壊的変更: `ApplyStackIssueFix` は、パスに NiagaraSystem が無いと失敗します
+- **現在:** `UAIP.Editor.Niagara.ApplyStackIssueFix` は、アセットが無いか、NiagaraSystem ではなくても、修正が当たらない場合と同じく成功で `Applied: false` を返します。
+- **2.0.0:** アセットが無いか、NiagaraSystem ではないときは `NotFound` を返します。NiagaraSystem があって修正が当たらないときは、従来どおり成功で `Applied: false` を返します。
+- **移行:** `NotFound` はアセットのパスか種類の誤りとして扱ってください。
 
 ## 識別子と参照
 
@@ -497,7 +534,7 @@
 
 ### ⚠️ 破壊的変更: 型は読み取りと書き込みで 1 つの形を持ちます
 - **現在:** 同じ型の読み取りと書き込みが違います。マップは `{"A":1}` として読まれ `[{Key,Value}]` として書かれ、`TOptional` とデリゲートはテキストとして読まれ、真偽値は `"True"`、浮動小数点は `"9.5"` として読まれ、宣言されていない列挙値は `"(INVALID)"`、ビットフラグは `|` で結んだ 1 つの文字列として読まれ、`FGuid`・`FGameplayTag`・カタログの 17 の構造体型はテキストだけで、`FText` を書き戻すとキーが失われ、読んだ Instanced オブジェクトのパスを書き戻すとコピーができます。`FDateTime` と `FInstancedStruct` は読めますが書けません。
-- **2.0.0:** 読み取りと書き込みに、形の 1 つの表を使います。真偽値は JSON の真偽値、整数と浮動小数点は JSON の数値（2^53 を超える 64 ビット整数は 10 進の文字列）、列挙は短い名前、構造体はメンバーのオブジェクト（書き込みは一部だけを与えてよく、残りは値を保ちます）、コンテナは配列で書き込みは全体を置き換え、マップは `[{"Key": …, "Value": …}]`、`TOptional` は `{"IsSet": …, "Value": …}`、デリゲートは `{"ObjectPath": …, "FunctionName": …}`、`FInstancedStruct` は `{"StructType": …, "Value": {…}}`、`FText` は文字列または `{"Namespace", "Key", "SourceString"}`、`FGuid` は 32 桁、`FGameplayTag` はその名前、`FDateTime` は ISO 8601 の文字列、参照は素のオブジェクトパスです（「識別子と参照」を参照）。読んだ値は、同じパスへ書き戻すと `Changed: false` で成功します。`FDateTime` と `FInstancedStruct` は書き込めるようになります（2.0.0 で追加）。
+- **2.0.0:** 読み取りと書き込みに、形の 1 つの表を使います。真偽値は JSON の真偽値、整数と浮動小数点は JSON の数値（2^53 を超える 64 ビット整数は 10 進の文字列）、列挙は短い名前、構造体はメンバーのオブジェクト（書き込みは一部だけを与えてよく、残りは値を保ちます）、コンテナは配列で書き込みは全体を置き換え、マップは `[{"Key": …, "Value": …}]`、`TOptional` は `{"IsSet": …, "Value": …}`、デリゲートは `{"ObjectPath": …, "FunctionName": …}`、`FInstancedStruct` は `{"StructType": …, "Value": {…}}`、`FText` は文字列または `{"Namespace", "Key", "SourceString"}`、`FGuid` は 32 桁、`FGameplayTag` はその名前、`FDateTime` は ISO 8601 の文字列、参照は素のオブジェクトパスです（「識別子と参照」を参照）。読んだ値は、同じパスへ書き戻すと `Changed: false` で成功します。ただし、次の 4 つは断られます: マスクされた秘密の値（`"***"`）、有限でない浮動小数点の値、列挙に宣言の無い値、専用コマンドがあるか編集できないメンバーを含む構造体（そのメンバーを除けば、残りは書けます）。`FDateTime` と `FInstancedStruct` は書き込めるようになります（2.0.0 で追加）。
 - **移行:** 2.0.0 へ移るときに、プロパティの値を組み立てたり解析したりするコードを更新してください。
 
 ### ⚠️ 破壊的変更: 空の参照は `null` です
@@ -554,6 +591,26 @@
 - **現在:** `FInstancedStruct` を持つ Chooser のセルは、`{"_structType": "<struct path>", <fields>...}` のオブジェクトです。
 - **2.0.0:** 上の表の形、`{"StructType": "<struct path>", "Value": {…}}` です。
 - **移行:** 移るときに、これらのセルを読み書きするコードを更新してください。`_structType` の形を受け付け続けるかどうかは、まだ決まっていません。決まったらこの項目に書きます。
+
+### ⚠️ 破壊的変更: 参照に入れる型にも、その分野の Capability が要ります
+- **現在:** `SetAssetProperty` など同型のコマンドで参照へ書き込むクラスのうち、ドメイン自身の Capability（`PropertyReferenceEdit` に加えて `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`）を確かめるのは、`UAIP.Editor.Material` のものだけです。
+- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。
+
+### ⚠️ 破壊的変更: 型を判定する統合が使えない間は、そのオブジェクトへの書き込みを断ります
+- **現在:** この拒否は 2.0.0 で加わります。
+- **2.0.0:** 統合が判定する型（例: マテリアルの式や Control Rig）のオブジェクトへの、`SetAssetProperty` などの汎用のプロパティ書き込みは、その統合が使えない間、何も変える前に断り、理由を `Result.Reason` で返します。
+- **移行:** 2.0.0 へ移るときに、`UAIP.Core.ListIntegrations` で統合の状態を確認し、返る内容に従ってください。
+
+### ⚠️ 破壊的変更: オブジェクトを複製する書き込みには、連れてくる型の Capability が要ります
+- **現在:** この拒否は 2.0.0 で加わります。
+- **2.0.0:** 既存のオブジェクトを複製する書き込みは、複製に含まれる型と、その参照先の型が求める Capability を要求します。無いと断り、そのいずれかの型を判定する統合が使えない間も断ります。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与するか、クラスを指定して新しくオブジェクトを作り、要る値だけを書いてください。
+
+### ⚠️ 破壊的変更: デリゲートを束縛する書き込みには、束縛先の型の Capability が要ります
+- **現在:** この拒否は 2.0.0 で加わります。
+- **2.0.0:** デリゲートを束縛する書き込みは、束縛先のオブジェクトの型が求める Capability を要求します。無いと断り、その型を判定する統合が使えない間も断ります。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。
 
 ## 待機・ジョブ・シナリオ
 
@@ -637,8 +694,136 @@
 
 ### Capability の名前は 1 つの型に従います
 - **現在:** 名前は 1 つの型に従っていません。`Runtime` と書かない Runtime の Capability があり、名詞だけの名前があり、言い回しや単数・複数もまちまちです。
-- **2.0.0:** 名前は `<Domain><Object><Verb>` に従い、Runtime ドメインの Capability は `Runtime` と書きます。改名した Capability は、起動時の警告つきで、旧い名前でも受け付けます。応答・拒否・一覧には、新しい名前だけが出ます。どの Capability を改名するかは 1 つずつ決め、2.0.0 の changelog に一覧にします。
-- **移行:** ini ファイルを動かし続けるために必要なことはありません。2.0.0 の一覧を読む前に、応答から読んだ名前を、コードに書いた名前と比べないでください。
+- **2.0.0:** 名前は 1 つの型に従います。型は、機能の名前、対象（機能そのものが対象なら省きます）、動詞の順です。Runtime ドメインの Capability は `Runtime` で始まります。`RuntimeInspect` と `RuntimeCapture` は Runtime 全体を指すため、機能の名前を持ちません。102 個の Capability を改名します（下の表）。旧名 1 つは新名 1 つに対応し、既定は変わりません。
+  - 旧名は `AllowedCapabilities`、`DeniedCapabilities`、ロールの `DeniedCapabilities` で引き続き受け付けます。廃止する期限は決めていません。
+  - ある行が Capability を許可し、別の行が拒否している場合は、それぞれをどちらの名前で書いても拒否が勝ちます。旧名で書いた許可は、その名前が新名 1 つに解決できるときだけ効きます（表の名前はすべて解決できます）。
+  - 応答、拒否文、一覧には、新しい名前だけが出ます。
+  - エディタは起動時に旧名を警告し、`ReloadCapabilities` は許可と拒否が同じ Capability に当たる組を警告します。`QueryCapabilities` と `ReloadCapabilities` は、設定に残っている旧名を `DeprecatedCapabilityNames`（`Name`・`StatedIn`・`MigrationTarget`・`MigrationTargetAlsoStated`）で返します。
+  - `-uaip-reject-deprecated-aliases` は Capability の別名には効きません。
+- **移行:** ini ファイルを動かし続けるために必要なことはありません。行を書き換えるときは、すべての ini の層を同時に書き換えてください。`-` の行は同じ綴りの `+` の行しか打ち消さず、UAIP はこの食い違いを検出できません。1.x に戻す可能性がある場合は、1.x が新しい名前を知らないため、両方の名前を書いてください。DefaultAllow の 9 件は、新しい名前だけで書いた拒否が 1.x では効きません。応答から読んだ名前を、コードに書いた旧い名前と比べないでください。
+
+旧名と新名の一覧:
+
+| 旧名 | 新名 | 既定 |
+|---|---|---|
+| `AIBehaviorProjectCodeExecution` | `RuntimeAIBehaviorProjectCodeExecute` | DefaultDenied |
+| `AIPerceptionConfigDump` | `RuntimeAIPerceptionConfigRead` | DefaultDenied |
+| `AnimInstanceVariableDump` | `RuntimeAnimInstanceVariableRead` | DefaultDenied |
+| `AssetFolderRefactor` | `AssetFolderEdit` | DefaultDenied |
+| `AssetMutate` | `AssetEdit` | DefaultAllow |
+| `AssetValidation` | `AssetValidationExecute` | DefaultDenied |
+| `AssetValidationFix` | `AssetValidationFixApply` | DefaultDenied |
+| `BlackboardValueRead` | `RuntimeBlackboardValueRead` | DefaultDenied |
+| `BlueprintReferencedGuidRegenerate` | `BlueprintReferencedGuidEdit` | DefaultDenied |
+| `BlueprintUnrestrictedNodePlace` | `BlueprintUnrestrictedNodeEdit` | DefaultDenied |
+| `BlueprintUnrestrictedVariableType` | `BlueprintUnrestrictedVariableTypeEdit` | DefaultDenied |
+| `ChaosDestructionForceNotify` | `RuntimeChaosDestructionForcedNotifyControl` | DefaultDenied |
+| `CommonUIProjectCodeExecution` | `RuntimeCommonUIProjectCodeExecute` | DefaultDenied |
+| `ConfigSettingsReset` | `ConfigSettingsRevert` | DefaultDenied |
+| `ContentBrowserNavigate` | `ContentBrowserControl` | DefaultDenied |
+| `ControlRigDeprecatedClassVariableType` | `ControlRigDeprecatedClassVariableTypeEdit` | DefaultDenied |
+| `ControlRigOffMenuVariableType` | `ControlRigOffMenuVariableTypeEdit` | DefaultDenied |
+| `EditorActorEdit` | `ActorEdit` | DefaultDenied |
+| `EditorDialogCrossSessionAnswer` | `EditorCrossSessionDialogControl` | DefaultDenied |
+| `EditorExecCommand` | `EditorNamedCommandExecute` | DefaultDenied |
+| `EditorExecution` | `EditorExecute` | DefaultAllow |
+| `EditorExecutionUtilityBlueprintExecute` | `EditorUtilityBlueprintExecute` | DefaultDenied |
+| `EditorForceCloseFloatingWindows` | `EditorForcedFloatingWindowControl` | DefaultDenied |
+| `EditorKeyboardInput` | `EditorKeyboardInputInject` | DefaultDenied |
+| `EditorLevelLoad` | `LevelLoad` | DefaultDenied |
+| `EditorLifecycle` | `EditorLifecycleControl` | DefaultAllow |
+| `EditorObservation` | `EditorWidgetInspect` | DefaultAllow |
+| `EditorTabSpawn` | `EditorArbitraryTabControl` | DefaultDenied |
+| `EditorUIAutomation` | `EditorUIAutomationControl` | DefaultAllow |
+| `EditorUndoRedo` | `EditorUndoHistoryControl` | DefaultDenied |
+| `FolderDelete` | `AssetFolderDelete` | DefaultDenied |
+| `FoliageBulkDelete` | `FoliageBulkInstanceDelete` | DefaultDenied |
+| `GameFeatureDeleteLinks` | `GameFeatureLinkedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteNestedPlugin` | `GameFeatureNestedPluginDelete` | DefaultDenied |
+| `GameFeatureDeleteOutsideGameFeatures` | `GameFeatureOutsidePluginDelete` | DefaultDenied |
+| `GameFeatureDeleteUnscanned` | `GameFeatureUnscannedPluginDelete` | DefaultDenied |
+| `GameplayCueMutation` | `GameplayCueEdit` | DefaultDenied |
+| `GauntletExecution` | `RuntimeGauntletExecute` | DefaultDenied |
+| `GauntletUnrestrictedArguments` | `RuntimeGauntletUnrestrictedArgumentExecute` | DefaultDenied |
+| `GauntletUnsafeProjectPath` | `RuntimeGauntletUnsafeProjectPathExecute` | DefaultDenied |
+| `GeometryCollectionFracture` | `GeometryCollectionTopologyEdit` | DefaultDenied |
+| `InputProjectCodeExecution` | `RuntimeInputProjectCodeExecute` | DefaultDenied |
+| `LiveCoding` | `LiveCodingExecute` | DefaultAllow |
+| `LiveLinkClientControl` | `RuntimeLiveLinkClientControl` | DefaultDenied |
+| `LiveLinkFrameInjection` | `RuntimeLiveLinkFrameInject` | DefaultDenied |
+| `LiveLinkNetworkDiscovery` | `LiveLinkNetworkDiscoveryExecute` | DefaultDenied |
+| `LiveLinkPresetAdd` | `LiveLinkPresetAdditiveApply` | DefaultDenied |
+| `LiveLinkRecording` | `LiveLinkRecordingControl` | DefaultDenied |
+| `LiveLinkSourceDelete` | `RuntimeLiveLinkSourceDelete` | DefaultDenied |
+| `LiveLinkSourceInspectSensitive` | `LiveLinkSensitiveSourceRead` | DefaultDenied |
+| `LiveLinkSyntheticSource` | `RuntimeLiveLinkSyntheticSourceEdit` | DefaultDenied |
+| `LogVerbosityEdit` | `RuntimeLogVerbosityEdit` | DefaultDenied |
+| `MassProjectCodeExecution` | `MassProjectCodeExecute` | DefaultDenied |
+| `MaterialUnappliedEditorChangesApply` | `MaterialUnappliedEditorChangeApply` | DefaultDenied |
+| `MetaHumanCloudRigging` | `MetaHumanCloudRigExecute` | DefaultDenied |
+| `MetaHumanTextureSynthesis` | `MetaHumanTextureSynthesisExecute` | DefaultDenied |
+| `NiagaraStackAutoFix` | `NiagaraStackFixApply` | DefaultDenied |
+| `PCGNodeInspect` | `PCGNodeDataRead` | DefaultDenied |
+| `PCGSplineDraw` | `PCGSplineCreate` | DefaultDenied |
+| `PCGToolsetUnsafeNodeAdd` | `PCGToolsetUnsafeNodeEdit` | DefaultDenied |
+| `PCGVolumeSpawn` | `PCGVolumeCreate` | DefaultDenied |
+| `PIEControl` | `RuntimePIEControl` | DefaultAllow |
+| `PhysicsBodyEdit` | `PhysicsAssetBodyEdit` | DefaultDenied |
+| `PluginEnableToggle` | `PluginEnablementEdit` | DefaultDenied |
+| `PoseSearchAssetEdit` | `MotionMatchingAssetEdit` | DefaultDenied |
+| `PrimaryAssetRulesOverride` | `PrimaryAssetRuleOverrideEdit` | DefaultDenied |
+| `PrimaryAssetTypeAdd` | `PrimaryAssetTypeRegistrationCreate` | DefaultDenied |
+| `PrimaryAssetTypeRemove` | `PrimaryAssetTypeRegistrationDelete` | DefaultDenied |
+| `ProjectConfigEdit` | `ConfigProjectFileEdit` | DefaultDenied |
+| `PythonCommandExecution` | `PythonCommandExecute` | DefaultDenied |
+| `PythonExtensionReload` | `PythonExtensionLoad` | DefaultDenied |
+| `RedirectorFixup` | `AssetRedirectorEdit` | DefaultDenied |
+| `RuntimeActorManipulation` | `RuntimeActorEdit` | DefaultDenied |
+| `RuntimeCVarWrite` | `RuntimeCVarEdit` | DefaultDenied |
+| `RuntimeExecCommand` | `RuntimeConsoleCommandExecute` | DefaultDenied |
+| `RuntimeExecution` | `RuntimeAutomationTestExecute` | DefaultAllow |
+| `RuntimeGASManipulation` | `RuntimeGASEdit` | DefaultDenied |
+| `RuntimeInputInjection` | `RuntimeInputInject` | DefaultDenied |
+| `RuntimeInsightsAnalyze` | `RuntimeInsightsTraceAnalysisRead` | DefaultDenied |
+| `RuntimeInsightsAttachTraceFile` | `RuntimeInsightsTraceFileRead` | DefaultDenied |
+| `RuntimeNavigationExtendedSearch` | `RuntimeNavigationExtendedSearchExecute` | DefaultDenied |
+| `RuntimeNavigationRebuild` | `RuntimeNavigationBuild` | DefaultDenied |
+| `RuntimeNetConnectionAddressRead` | `RuntimeNetworkConnectionAddressRead` | DefaultDenied |
+| `RuntimeNiagaraMutation` | `RuntimeNiagaraEdit` | DefaultDenied |
+| `RuntimeReplicatedPropertyValueRead` | `RuntimeNetworkReplicatedPropertyValueRead` | DefaultDenied |
+| `RuntimeSaveGameUnvalidatedWrite` | `RuntimeSaveGameUnvalidatedEdit` | DefaultDenied |
+| `RuntimeSaveGameWrite` | `RuntimeSaveGameEdit` | DefaultDenied |
+| `RuntimeUIEditorReservedKeyInput` | `RuntimeUIEditorReservedKeyInject` | DefaultDenied |
+| `RuntimeUIInputInjection` | `RuntimeUIInputInject` | DefaultDenied |
+| `SandboxObserve` | `SandboxInspect` | DefaultAllow |
+| `SandboxPersist` | `SandboxChangeSave` | DefaultDenied |
+| `SandboxRevert` | `SandboxChangeRevert` | DefaultDenied |
+| `ScenarioSensitiveValueToUndeclaredParam` | `ScenarioUndeclaredParamSensitiveValueInject` | DefaultDenied |
+| `ScriptExecution` | `PythonScriptExecute` | DefaultDenied |
+| `ShaderCompilation` | `ShaderBuild` | DefaultDenied |
+| `StateTreeInstanceDataDump` | `RuntimeStateTreeInstanceDataRead` | DefaultDenied |
+| `SubsonicEventAudition` | `SubsonicAuditionControl` | DefaultDenied |
+| `SubsystemStateDump` | `RuntimeSubsystemStateRead` | DefaultDenied |
+| `ViewportAnnotationCapture` | `EditorViewportAnnotationCapture` | DefaultDenied |
+| `WorldConditionNodeEdit` | `WorldConditionsNodeEdit` | DefaultDenied |
+| `WorldConditionPropertyReferenceEdit` | `WorldConditionsPropertyReferenceEdit` | DefaultDenied |
+| `WorldConditionStructureEdit` | `WorldConditionsStructureEdit` | DefaultDenied |
+
+### ⚠️ 破壊的変更: 省略の理由の値 `BlackboardValueReadRequired` は `RuntimeBlackboardValueReadRequired` になります
+- **現在:** `DumpBehaviorTreeState` などは、Behavior Tree のノードの説明や判定を Blackboard の値のために省いた理由として、`DescriptionOmittedReason` / `VerdictUnknownReason` に `BlackboardValueReadRequired` を返します。
+- **2.0.0:** 代わりに `RuntimeBlackboardValueReadRequired` を返します。旧い値は返しません。値には別名の仕組みがありません。
+- **移行:** この値で分岐するスクリプトやコードは、2.0.0 へ移るときに新しい値と比べるように直してください。
+
+### Capability を宣言・判定する C++ の拡張
+- **現在:** `CapabilityNames` の定数と拡張のコードは、1.x の名前を使います。
+- **2.0.0:**
+  - 改名した Capability の定数は、値だけでなく識別子も変わる（例: `RuntimePIEControl`）ため、旧い識別子を使うコードはビルドできません。
+  - `UAIPEditorEngineManagement` の `LogVerbosityEdit` は削除します（`UAIP::Runtime::EngineManagement::CapabilityNames::RuntimeLogVerbosityEdit` を使い、`UAIPRuntimeEngineManagement` への依存を追加してください）。`UAIPRuntimeWorld` の `CVarInspect` の定数、`ConversationCrossGraphLink`、`FCapabilityRegistry::RegisterDeprecated` と `IsDeprecated` も削除します。`EditorWindowStateControl` は `UAIP::Editor::Workspace` から `UAIP::Editor::Shared` へ移ります（`UAIPEditorShared` への依存を追加してください）。
+  - `FSafetyPolicy::IsCapabilityAllowed` と `FRoleGate::IsDenied` は、ゲームスレッドからのみ呼び出せます。
+  - `FCapabilityRegistry::RegisterWithAliases(Name, DefaultPolicy, Aliases[, OwnerId])` と `FRoleGate::GetDeniedCapabilities()` を追加します。
+  - 拡張が文字列で宣言・要求する旧名は、警告を出して新名として扱います。
+  - 自前の Capability の名前が新名と同じ場合は、同じ Capability になります。旧名を `Register` で独立した Capability として登録した場合、許可は書いた名前だけに、拒否は両方に効き、エラーがログに出ます。
+- **移行:** 2.0.0 に対して再ビルドし、旧い定数を置き換えてください。Capability は既定と一緒に登録し、自前の名前を表と照らし、応答の名前を旧名と比べないでください。
 
 ### 一部の制限は、フラグと Capability の間で移ります
 - **現在:** 制限には、`[UAIP.SafetyPolicy]` のフラグで開くものと、Capability で開くものがあります。
@@ -649,6 +834,18 @@
 - **現在:** `IncludeUnavailable: true` のとき、エディションが提供しない Capability の `RegisteredCapabilities` の要素は、`UnavailableReason: "NotInThisEdition"` を持ちます。
 - **2.0.0:** 代わりに `UnavailableDetail: "NotInThisEdition"` を持ち、両方を返す期間は設けません。
 - **移行:** 2.0.0 へ移るときに `UnavailableDetail` を読んでください。
+
+### 3 つの `[UAIP.SafetyPolicy]` の設定で、ファイルのコマンドが読む・書く・スクリプトを実行する場所を広げられます（2.0.0 で追加）
+- **現在:** MetaHuman の顔の DNA のコマンドは、プロジェクトのディレクトリの中の `.dna` ファイルを読みます。`ExportFBXFromRig` は、渡したどのパスにも書き出し、`SequencerFBXExport` が要ります。場所を広げる設定はありません。
+- **2.0.0:** 場所は既定で決まっていて、3 つの設定で広げます。`AdditionalReadDirectories` は、ファイルを読む場所を広げます（DNA のコマンドと Groom の再取り込み。既定はプロジェクトです）。`AdditionalWriteDirectories` は、`ExportFBXFromRig` が書き出せる場所を広げます（既定は `Saved` フォルダです）。`AdditionalPythonScriptDirectories` は、`ScriptPath` がスクリプトを実行できる場所を広げます（既定は `Content` フォルダです）。読み取りのために開けた場所には、書き込みもスクリプトの実行もできず、逆も同じです。応答では、運用者が開けた場所は `<path>` と表示されます（ホームディレクトリの下のように印のある場所は、印つきのままです）。渡したパスを使い続けてください。`AnalyzeTrace` の `ExternalTraceDirectory` と `AllowExternalTraceAnalysis` は今のままです。
+- **2.0.0（値の書き方）:** フォルダは、区切りを `/` 1 つにして、`+AdditionalReadDirectories=D:/Shared/Assets` のように書きます。値の末尾に `\` を付けず、`//` を書かないでください。ini の読み取りは `//` から後ろをコメントとして警告なしで捨てるので、`D:/Data//Private` と書くと `D:/Data` 全体が開きます。フォルダのフルパスでない値（`D:/` のようなドライブの直下、ネットワークのパス、相対パス、印つきの形、空の値、`..` や Windows が禁じる文字を含む値）は、エディタの起動時に、設定の名前と値の位置を示す警告をログに出して無視します。値そのものはログに出ません。
+- **2.0.0（反映の時期）:** 設定はエディタの起動時に読みます。変えたらエディタを再起動してください。`ReloadCapabilities` では反映されません。
+- **移行:** プロジェクトの外のファイルを渡すときや、`Saved` の外へ FBX を書き出すときは、対応する設定にそのフォルダを足してください。スクリプトは `AdditionalPythonScriptDirectories` と `ScriptPath` を使います。
+
+### ⚠️ 破壊的変更: 一部の `UAIP.*` コマンドは、必要な Capability が増えます
+- **現在:** `FocusOnActors` には `EditorViewportControl` が必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` には `PhysicsBodyEdit` が必要です。`AddViewModelProperty` には `ViewModelBindingEdit` が必要です。
+- **2.0.0:** `FocusOnActors` は、UE 5.8 以前で `EditorInspect` も必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` は `PhysicsAssetEdit` も必要です。`AddViewModelProperty` は `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要です。
+- **移行:** これらを呼ぶセッションに、増える Capability を付与してください。`EditorInspect` は既定で許可されているので、拒否している場合だけ影響します。
 
 ## アーティファクト
 
@@ -813,6 +1010,10 @@
 - **1.3.0 の記述:** 秘密の値・パスワード欄・保存できなかった成果物の報告の誤りは、そのリリースで直しました。
 - **現在:** 直したのは、安全の規則と応答の契約に反していたものだけです。ほかの違いは、既存のコマンドの違いと一緒に 2.0.0 で直します。「1.3.0 で追加したコマンド」と「秘密の値」を参照してください。
 
+### 非推奨の `UAIP.Core.ListPlugins` は、削除を告知しません
+- **1.3.0 の告知:** `UAIP.Core.ListPlugins` は非推奨で、将来のリリースで削除される予定です。
+- **現在:** このコマンドは 2.0.0 でも 1.x の形のまま残ります。`DeprecationWarning` は、代わりに使う `UAIP.Runtime.Engine.Plugin.ListPlugins` を示すだけになります。削除の告知はしません。[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
+
 ## 更新履歴
 
 - 2026-11-27: このページを作成しました。
@@ -827,7 +1028,18 @@
 - 2026-12-17: 引数の検査とアクターラベルの要素宣言のキー変更を追加しました。
 - 2026-12-17: HTTP、MCP、WebSocket でのコマンドの期限切れの読み方と再送の判断を補足しました。
 - 2026-12-17: 新しい MCP Bridge の試験版を UAIP 1.3.x で試せることと、Bridge のリポジトリの場所を追加しました。Python 版のドキュメントとリリースも、そのリポジトリへ移しました。
+- 2026-12-19: ファイルのパスの検査を追加しました。相対パスの決まった起点、場所を広げる新しい設定、断られたパスのコード、`RunEditorPythonScript` の `Script` と `ScriptPath`、`AddCueTag` と `RemoveCueTag` です。
 - 2026-12-20: 閉じた安全フラグによる拒否をほかの拒否より先に返すことと、閉じた安全フラグで断られるコマンドが `ListCommands` に載らなくなることを追加しました。
 - 2026-12-20: 引数の条件の項目に、MVVM と Chooser のコマンドで `null` の代わりに渡す値を追加しました。
+- 2026-12-20: リクエストテキストの検査がどの入口でも同じになることを追加しました。
+- 2026-12-20: 廃止予定の旧ブリッジ名と新しい呼び出し方、表外ツールの解禁方法を明記しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
+- 2026-12-21: 改名したコマンドの旧い名前と新しい名前のどちらを `DeniedCommands` に書いても両方が禁止されること（`UAIP.Runtime.World` の CVar の 2 件を含む）と、`UAIP.Core.ListPlugins` の削除を告知しなくなったことを追加しました。
+- 2026-12-21: 期限切れの項目の `RecompileGlobalShaders` を変更しました。期限の引数は無くなり、同期で更新し、失敗したときは元のシェーダーに戻し、ほかのシェーダーのコンパイルのジョブが動いている間は断ります。
+- 2026-12-22: 一部の `UAIP.*` コマンドで追加になる Capability を追加しました。
+- 2026-12-22: アセットが無いか NiagaraSystem ではないときに `ApplyStackIssueFix` が `NotFound` を返すことを追加しました。
+- 2026-12-22: 改名する 102 個の Capability の一覧と旧名の扱いを追加し、名前の型の説明を改め、C++ の拡張で必要な変更を追加しました。省略の理由の値 `BlackboardValueReadRequired` の改名を追加しました。
+- 2026-12-22: 参照に入れる型に求める Capability を追加しました。
+- 2026-12-22: 統合が使えないために型を判定できないオブジェクトへの書き込みの拒否と、オブジェクトの複製やデリゲートの束縛をする書き込みに求める Capability を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
+- 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
