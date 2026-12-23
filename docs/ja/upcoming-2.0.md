@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-21（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-23（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -276,6 +276,20 @@
 - **2.0.0:** 閉じた安全フラグに当たる呼び出しは、それらより先に `PolicyViolation` を返します。Capability の不足は、今までどおりフラグより先に返します。
 - **移行:** `PolicyViolation` が返ったら、メッセージが示すフラグを開くか、その呼び出しをやめてください。フラグで断られる呼び出しの `ErrorCode` で分岐しているなら、確かめてください。
 
+### ⚠️ 破壊的変更: 一部のシーケンスへの書き込みは、何を付与しても断ります
+- **現在:** `SetSectionRange` は、範囲を変えないまま成功を返すことがあります。`SetSectionProperty` と汎用のプロパティのコマンドは、構造体やコンテナを書けます。
+- **2.0.0:** 次の呼び出しは断ります。Capability を付与しても変わりません。
+  - `SetSectionRange` は、`StartFrame` より小さい `EndFrame` と、大きすぎて tick に直せないフレームを `InvalidParams` で、ロック中のセクションと読み取り専用のシーケンスを `PreconditionFailed` で断ります。
+  - そのままでは使えない Decoration のクラス（抽象・非推奨など）を参照に入れると `InvalidParams` です。`AddDecoration` と同じ確認です。
+  - Sequencer の Capability が必要な書き込みをセッションなしで送ると `CapabilityNotAvailable` です。
+  - アニメーションのセクションの `Params` の中の `Weight` と、トラックやセクションの `Decorations` は、プロパティのコマンドでは書けなくなります。`InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に使うコマンドが入ります。
+- **移行:** 2.0.0 へ移るときに、呼び出しを直してください。Sequencer の Capability が必要な書き込みの前には、セッションを始めてください。読んだ `Params` をそのまま書き戻すと `Weight` を含むので、`Weight` を除いて書いてください。
+
+### ⚠️ 破壊的変更: プロパティのコマンドで `SectionRange` を書くと `InvalidParams` を返します
+- **現在:** プロパティのコマンドで `SectionRange` を書くと、`PolicyViolation` で断ります。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetSectionRange` と `SetMixerSectionRange` が入ります。
+- **移行:** これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、2.0.0 へ移るときに `InvalidParams` を受け付けてください。
+
 ### ⚠️ 破壊的変更: コマンドレットで使えない GameFeature の操作は `AbilityUnavailable` です
 - **現在:** `CreateGameFeaturePlugin` と `DeleteGameFeaturePlugin` は、コマンドレットで `NotAllowed` を返します。
 - **2.0.0:** `AbilityUnavailable` を返します。
@@ -495,6 +509,16 @@
 - **現在:** 汎用コマンドの書き込みの要件は `WriteInputForm`（`TextOrJson`・`JsonOnly`・`None`）を報告し、値をどのフィールドに渡すかを示します。
 - **2.0.0:** 値は常に JSON なので、このキーを削除します。
 - **移行:** このキーで分岐しないでください。
+
+### ⚠️ 破壊的変更: シーケンスの中の部品をプロパティのコマンドで書くには、Sequencer の Capability が要ります
+- **現在:** `SetSectionProperty` は `SequencerPropertyEdit` を要求します。`SetAssetProperty` などの汎用のプロパティのコマンドは、そのコマンド自身の Capability で書きます（`SetAssetProperty` は `PropertyEdit`）。
+- **2.0.0:** シーケンスを構成するオブジェクトには、Sequencer の Capability も要ります。対象は `SetSectionProperty`、共有のプロパティ経路を通って書くコマンド（`SetAssetProperty`・`SetBlueprintDefault` など）、そうしたオブジェクトを参照や instanced subobject プロパティに入れる書き込みです。これらの Capability はすべて `DefaultDenied` で、無い呼び出しは `CapabilityNotAvailable` を返します。
+  - `SetSectionProperty` は、`SequencerPropertyEdit` に加えて `SequencerStructureEdit` が必要です。
+  - セクションは `SequencerPropertyEdit` と `SequencerStructureEdit`、トラック・フォルダー・レイヤー・MovieScene とその時計・条件・イージング関数・Decoration は `SequencerStructureEdit`、タイムワープや再生速度のカーブ・チャンネルの上書きとその入れ物は `SequencerStructureEdit` と `SequencerKeyframeEdit`、キーの代理は `SequencerKeyframeEdit`、カスタムバインディングは `SequencerBindingEdit` が必要です。
+  - 信頼するモジュールの外のクラスには `SequencerCustomTypeEdit` も必要です。一覧に無いエンジンのプラグイン（Niagara・Control Rig・Live Link など）と、エンジンのキーの代理も含みます。
+  - 必要な Capability はクラスで決まるので、テンプレートシーケンスや ActorSequence コンポーネントなど、レベルシーケンス以外の中でも同じです。
+  - 関数を選ぶ設定（`DirectorBlueprintConditionData`、Director Blueprint のバインディングの `DynamicBinding`、イベントのリピーターのセクションの `Event`）には、`SequencerFunctionBindingEdit`（2.0.0 で追加、`DefaultDenied`）も必要です。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を `AllowedCapabilities` に追加してください。
 
 ### ⚠️ 破壊的変更: 複数のプロパティは配列で書きます
 - **現在:** 複数のプロパティを書く呼び出しの引数は、名前をキーにしたオブジェクトです。そのキー自身は、4 つのコマンドでは `Properties`、4 つでは `Params`、2 つでは `Parameters`、1 つでは `InitialProperties` で、応答には 8 通りの形があります。例えば、`SetWidgetProperties` と `SetSlotProperties` が該当します。
@@ -806,3 +830,4 @@
 - 2026-12-20: 閉じた安全フラグによる拒否をほかの拒否より先に返すことと、閉じた安全フラグで断られるコマンドが `ListCommands` に載らなくなることを追加しました。
 - 2026-12-20: 引数の条件の項目に、MVVM と Chooser のコマンドで `null` の代わりに渡す値を追加しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
+- 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
