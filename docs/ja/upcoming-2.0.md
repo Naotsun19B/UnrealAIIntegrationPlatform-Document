@@ -136,6 +136,11 @@
 - **2.0.0:** 必須欄の null、候補外、整数欄の小数、配列要素の範囲違反で、実行前に `InvalidParams` が返るようになります。宣言済みの任意欄の null は省略され、要素のキーは `Items` に変わります。不正な制約、明示的な null 型、深さ 16 を超える宣言は登録できません。登録後の検査条件の変更は `InternalError` になります。
 - **移行:** `UAIP.Core.DescribeCommand` で条件を確認し、必須値を渡し、使わない任意キーを省いてください。候補との照合では大文字と小文字を区別せず、入力した表記のままコマンドに渡します。コマンド自体が大文字と小文字を区別する場合は、候補どおりの表記を使ってください。必須欄の `null` に意味があるコマンドが 2 種類あります。`Toolset.MVVM.CreateViewBinding` の `SourceContext` と `DestinationContext` には、代わりに `{"refPath": ""}` を渡してください。1.3.0 でも同じ意味で受け付けます。`SetChooserColumnInput` の `InputValue` と、`SetChooserTableResult`・`SetChooserFallbackResult` の `ResultValue` で、指定した型の既定値を書くときは、2.0.0 から `{}` を渡してください。移行中は宣言を読む側で `items` と `Items` の両方に対応してください。拡張の作者は明示的な null 型を外し、検査条件を変更したら再登録してください。
 
+### ⚠️ 破壊的変更: `RunEditorPythonScript` の `Script` は、常にスクリプトの本文です
+- **現在:** `RunEditorPythonScript` は `Script` の本文を実行します。本文に `.py` が含まれると、ファイルのパスとして読まれてファイルとして実行されることがあります。プロジェクトで定義した Python コマンドに `a.py b` のような値を渡すと、同じ理由で失敗することがあります。
+- **2.0.0:** `Script` は常にスクリプトの本文として実行し、ファイルとしては読みません。ファイルは `ScriptPath` で渡します。`ScriptPath` のパスに含められる `.py` は、小文字の末尾の 1 つだけです。`ScriptPath` を指せる場所と、相対パスの読み方は、「ErrorCode と拒否」と「Capability と ini の設定」にあります。
+- **移行:** `Script` に `.py` ファイルのパスを渡している場合は、`ScriptPath` に渡してください。プロジェクトの Python コマンドは、渡す値の影響を受けなくなります。
+
 ## 応答の形とキー
 
 ### ⚠️ 破壊的変更: 共通の綴りに従わない応答のキーは置き換わります
@@ -319,6 +324,27 @@
 - **現在:** 環境のせいでできない操作が、別のコードを返します。例: `SetTransformGizmoSize` は `AxisSizeMultiplier` に `InvalidParams` を返し、Niagara の `DuplicateEmitter` は `NotAllowed` を返し、`GetTransformGizmoSize` は `AxisSizeMultiplierUnavailableReason` に理由を書きます。
 - **2.0.0:** これらは `AbilityUnavailable` を返します。
 - **移行:** `AbilityUnavailable` で分岐してください。
+
+### ⚠️ 破壊的変更: ファイルのコマンドは、書き方が正しくないパスを `InvalidParams`、許可されない場所を `NotAllowed`、ファイルが無いことを `NotFound` で断ります
+- **現在:** ファイルやフォルダのパスを受けるコマンドは、それぞれの形で答えます。たとえば `ImportFaceFromDna` と `FitFaceFromBodyWithEyesTeethDna` は、書き方が正しくないパス、拡張子や大きさが違うファイル、無いファイルのどれにも `NotAllowed` を返します。`CreateGameFeaturePlugin` と `RunEditorPythonScript` は、許可されない場所に `InvalidParams` を返します。`ExportFBXFromRig` は、渡したどのパスにも書き出します。
+- **2.0.0:** 答えは 1 つの規則にそろいます。書き方が正しくないパス（空、長すぎる、Windows が禁じる文字、予約されたデバイス名、ネットワークのパスなど）と、拡張子や大きさが違うファイルは `InvalidParams`、許可されない場所は `NotAllowed`、許可された場所の中にファイルが無いときは `NotFound` です。文は、どの引数かと許可された場所を `<ProjectDir>/` のような印つきの形で示し、渡した値と絶対パスは載せません。`ExportFBXFromRig` は、書き出せる場所の外で `NotAllowed` になります（「Capability と ini の設定」を参照）。
+- **移行:** これらのコマンドの `ErrorCode` で分岐しているコードは、新しいコードを読むように直してください。変わるコマンドの一覧は 2.0.0 で示します。
+
+### ⚠️ 破壊的変更: ファイルの相対パスは、決まった場所から読みます
+- **現在:** MetaHuman の DNA のコマンド（`ImportFaceFromDna`、`FitFaceFromBodyWithEyesTeethDna`）、`ReimportGroom`、`RunEditorPythonScript` の `ScriptPath` に渡した相対パスは、エディタのプロセスの作業ディレクトリから読みます。これはエディタの起動のしかたで変わります。
+- **2.0.0:** 相対パスは決まった場所から読みます。`DnaFilePath`、Groom のコマンドの `SourceFilePath`、`ImportFBXToRig` の `ImportFilePath` はプロジェクトのルート、`ExportFBXFromRig` の `ExportFilePath` は `Saved` フォルダ、`ScriptPath` は `Content` フォルダです。プロセスの作業ディレクトリを当てにしていた呼び出しは、`NotFound` か `NotAllowed` を返します。`SourceFilePath` を省いて、アセットに記録された取り込み元を使う Groom の再取り込みも、同じ検査に通します。記録された取り込み元がネットワークのパス（`\\server\...`）のときは `InvalidParams` です。
+- **2.0.0（追加）:** `<ProjectSavedDir>/Imports/hair.abc` のように、応答が印つきで示したパスは、ファイルのパスを受ける引数へそのまま渡せます。印は `<ProjectDir>`、`<ProjectContentDir>`、`<ProjectSavedDir>`、`<ProjectIntermediateDir>`、`<ProjectPluginsDir>`、`<EngineDir>`、`<EnginePluginsDir>`、`<UserDir>`、`<HomeDir>` です（大文字と小文字、`/` と `\` の向きは区別しません）。許可された場所の外を指す印は、置き換えた後に断られます。
+- **移行:** 絶対パスか印つきのパスを渡すか、上の場所から正しい相対パスにしてください。`ExportFBXFromRig` に相対パスを渡しても断られず、`Saved` の下へ書き出されるので、書き出し先を見直してください。
+
+### ⚠️ 破壊的変更: `AddCueTag` と `RemoveCueTag` は個別のコードで答え、`RemoveCueTag` は指定したソースからだけ消します
+- **現在:** `RemoveCueTag` は、`SourceName` を渡しても、そのタグを持つすべてのタグのファイルから消します。同じ名前が読み替え（古い名前からのリダイレクト）としてだけ登録されているときは、読み替えを消して成功します。無いタグは `NotFound` か `ExecutionFailed` です。`AddCueTag` は、既にあるタグに `ExecutionFailed`（または成功）を返し、書き方が正しくないタグや、受け付けられないソースにも `ExecutionFailed` を返します。
+- **2.0.0:** `SourceName` を付けた `RemoveCueTag` は、そのソースのタグのファイルからだけ消します。断るときは、どのファイルも変えません。そのソースに無いタグは `NotFound` です（C++ やデータテーブルのソースを指定したときも同じ）。ほかのタグのファイルにもあるタグは `NotAllowed` で、応答にほかのソースの名前が載るので、残すファイルを決めて `.ini` を整理してください。読み替えとしてだけ登録された名前は、読み替えであることを理由に `NotFound` になります。読み替えは、プロジェクト設定のゲームプレイタグの画面で消してください。C++ やデータテーブルにも登録されているタグは、タグのファイルからだけ消し、`TagStillRegistered: true` でタグが残ることを示します。`Toolset.` で始まる版の 2 つのコマンドには `SourceName` が無いので、そちらの `RemoveCueTag` は今までどおり、タグを持つすべてのタグのファイルから消します。`AddCueTag` は、既にあるタグに `Conflict`、書き方が正しくないタグと、受け付けられないソース（C++・データテーブル・制限つきのソース）に `InvalidParams`、上の階層で最も近い制限つきタグが通常の子を許していないときに `NotAllowed` を返します。`RemoveCueTag` は、GameplayAbilities プラグインが無効のとき `AbilityUnavailable` を返します。`SourceName` は `.ini` を付けずに書けて、応答には実際に書いたソースの名前が載ります。
+- **移行:** `RemoveCueTag` に `SourceName` を渡して、ほかのファイルからも消えることを当てにしていた場合は、ファイルごとに消すか、先にファイルを整理してください。コードで分岐している場合は、新しいコードを読むように直してください。
+
+### ⚠️ 破壊的変更: リクエストテキストの検査がどの入口でも同じになります
+- **現在:** UTF-8 でないテキスト・`\u0000` を含む文字列・深すぎる入れ子・オブジェクトでない MCP の `arguments` を、変換したり無視したりする入口があり、オブジェクトでない手順の `Params` を受け付ける入口もあります。
+- **2.0.0:** どの入口も `InvalidParams`（MCP は `-32602`）で拒否します。入れ子は本文全体で 64 段までです。WebSocket の `RequestId` と MCP の `id` は、128 文字以下の可視の文字列（MCP の `id` は ±(2^53−1) 以内の整数も可）に限ります。MCP の `SessionId: null` も拒否します。CLI の要求ファイルは、CP932 なら拒否し、UTF-16 は BOM つきのときだけ受け付けます。
+- **移行:** UTF-8 で送り、`Params` と `arguments` はオブジェクトにし、リクエスト ID は短い可視の文字列にしてください。
 
 ## 識別子と参照
 
@@ -650,6 +676,13 @@
 - **2.0.0:** 代わりに `UnavailableDetail: "NotInThisEdition"` を持ち、両方を返す期間は設けません。
 - **移行:** 2.0.0 へ移るときに `UnavailableDetail` を読んでください。
 
+### 3 つの `[UAIP.SafetyPolicy]` の設定で、ファイルのコマンドが読む・書く・スクリプトを実行する場所を広げられます（2.0.0 で追加）
+- **現在:** MetaHuman の顔の DNA のコマンドは、プロジェクトのディレクトリの中の `.dna` ファイルを読みます。`ExportFBXFromRig` は、渡したどのパスにも書き出し、`SequencerFBXExport` が要ります。場所を広げる設定はありません。
+- **2.0.0:** 場所は既定で決まっていて、3 つの設定で広げます。`AdditionalReadDirectories` は、ファイルを読む場所を広げます（DNA のコマンドと Groom の再取り込み。既定はプロジェクトです）。`AdditionalWriteDirectories` は、`ExportFBXFromRig` が書き出せる場所を広げます（既定は `Saved` フォルダです）。`AdditionalPythonScriptDirectories` は、`ScriptPath` がスクリプトを実行できる場所を広げます（既定は `Content` フォルダです）。読み取りのために開けた場所には、書き込みもスクリプトの実行もできず、逆も同じです。応答では、運用者が開けた場所は `<path>` と表示されます（ホームディレクトリの下のように印のある場所は、印つきのままです）。渡したパスを使い続けてください。`AnalyzeTrace` の `ExternalTraceDirectory` と `AllowExternalTraceAnalysis` は今のままです。
+- **2.0.0（値の書き方）:** フォルダは、区切りを `/` 1 つにして、`+AdditionalReadDirectories=D:/Shared/Assets` のように書きます。値の末尾に `\` を付けず、`//` を書かないでください。ini の読み取りは `//` から後ろをコメントとして警告なしで捨てるので、`D:/Data//Private` と書くと `D:/Data` 全体が開きます。フォルダのフルパスでない値（`D:/` のようなドライブの直下、ネットワークのパス、相対パス、印つきの形、空の値、`..` や Windows が禁じる文字を含む値）は、エディタの起動時に、設定の名前と値の位置を示す警告をログに出して無視します。値そのものはログに出ません。
+- **2.0.0（反映の時期）:** 設定はエディタの起動時に読みます。変えたらエディタを再起動してください。`ReloadCapabilities` では反映されません。
+- **移行:** プロジェクトの外のファイルを渡すときや、`Saved` の外へ FBX を書き出すときは、対応する設定にそのフォルダを足してください。スクリプトは `AdditionalPythonScriptDirectories` と `ScriptPath` を使います。
+
 ## アーティファクト
 
 ### ⚠️ 破壊的変更: `SessionId` の無い `GET /uaip/artifacts/:id` は拒否されます
@@ -827,7 +860,9 @@
 - 2026-12-17: 引数の検査とアクターラベルの要素宣言のキー変更を追加しました。
 - 2026-12-17: HTTP、MCP、WebSocket でのコマンドの期限切れの読み方と再送の判断を補足しました。
 - 2026-12-17: 新しい MCP Bridge の試験版を UAIP 1.3.x で試せることと、Bridge のリポジトリの場所を追加しました。Python 版のドキュメントとリリースも、そのリポジトリへ移しました。
+- 2026-12-19: ファイルのパスの検査を追加しました。相対パスの決まった起点、場所を広げる新しい設定、断られたパスのコード、`RunEditorPythonScript` の `Script` と `ScriptPath`、`AddCueTag` と `RemoveCueTag` です。
 - 2026-12-20: 閉じた安全フラグによる拒否をほかの拒否より先に返すことと、閉じた安全フラグで断られるコマンドが `ListCommands` に載らなくなることを追加しました。
 - 2026-12-20: 引数の条件の項目に、MVVM と Chooser のコマンドで `null` の代わりに渡す値を追加しました。
+- 2026-12-20: リクエストテキストの検査がどの入口でも同じになることを追加しました。
 - 2026-12-21: 匿名の `SessionId` を再利用できる条件と、失効時の移行方法を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。

@@ -138,6 +138,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** Required nulls, invalid choices, fractional integers and out-of-range array elements can now return `InvalidParams` before execution. Declared optional nulls are omitted. The element key becomes `Items`. Invalid constraints, explicit null types and schemas deeper than 16 steps prevent registration. Changed validation conditions after registration cause `InternalError`.
 - **Migrate:** Inspect `UAIP.Core.DescribeCommand`, supply required values and omit unused optional keys. The validator matches choices without regard to case and passes your original spelling to the command. Use the listed spelling if the command distinguishes case. Two groups of commands give a required `null` a meaning today. For `SourceContext` and `DestinationContext` of `Toolset.MVVM.CreateViewBinding`, send `{"refPath": ""}` instead; 1.3.0 accepts it with the same meaning. For `InputValue` of `SetChooserColumnInput` and `ResultValue` of `SetChooserTableResult` and `SetChooserFallbackResult`, send `{}` from 2.0.0 to write the defaults of the named type. Update schema readers to accept both `items` and `Items` during migration. Extension authors should remove explicit null types and register again after changing constraints.
 
+### ⚠️ Breaking: the `Script` of `RunEditorPythonScript` is always the text of a script
+- **Now:** `RunEditorPythonScript` runs the text in `Script`. When that text holds `.py`, it can be read as the path of a file and run as a file, and a Python command defined in your project that is given a value such as `a.py b` can fail for the same reason.
+- **2.0.0:** `Script` is always run as the text of a script and is never read as a file. A file is given in `ScriptPath`. A path in `ScriptPath` may hold `.py` only once, as a lowercase ending. Where `ScriptPath` may point, and how a relative `ScriptPath` is read, are in "ErrorCode and refusals" and "Capabilities and ini settings".
+- **Migrate:** If you pass the path of a `.py` file in `Script`, pass it in `ScriptPath` instead. A project Python command is not affected by the value you give it.
+
 ## Response shape and keys
 
 ### ⚠️ Breaking: response keys that do not follow the shared spelling are replaced
@@ -321,6 +326,27 @@ Everything here already works in 1.3.0.
 - **Now:** An operation that the environment makes impossible returns another code. For example, `SetTransformGizmoSize` returns `InvalidParams` for `AxisSizeMultiplier`, the Niagara `DuplicateEmitter` returns `NotAllowed`, and `GetTransformGizmoSize` reports a reason in `AxisSizeMultiplierUnavailableReason`.
 - **2.0.0:** These return `AbilityUnavailable`.
 - **Migrate:** Branch on `AbilityUnavailable`.
+
+### ⚠️ Breaking: file commands refuse a bad path with `InvalidParams`, a place that is not allowed with `NotAllowed`, and a missing file with `NotFound`
+- **Now:** The commands that take the path of a file or a folder answer in their own ways. For example, `ImportFaceFromDna` and `FitFaceFromBodyWithEyesTeethDna` answer `NotAllowed` for a path that is badly written, a file with the wrong extension or size, and a file that does not exist. `CreateGameFeaturePlugin` and `RunEditorPythonScript` answer `InvalidParams` for a place that is not allowed. `ExportFBXFromRig` writes to any path you name.
+- **2.0.0:** The answer follows one rule. A path that is badly written (empty, too long, a character Windows does not allow, a reserved device name, a network path, and so on), or a file with the wrong extension or size, is `InvalidParams`. A place that is not allowed is `NotAllowed`. A file that does not exist in an allowed place is `NotFound`. The message names the argument and the places that are allowed, shown with markers such as `<ProjectDir>/`, and it does not carry the value you passed or an absolute path. `ExportFBXFromRig` is `NotAllowed` outside the places it may write to (see "Capabilities and ini settings").
+- **Migrate:** If your code branches on `ErrorCode` for these commands, read the new codes. Which commands change is listed with 2.0.0.
+
+### ⚠️ Breaking: a relative file path is read from a fixed place
+- **Now:** A relative path given to the DNA commands of MetaHuman (`ImportFaceFromDna`, `FitFaceFromBodyWithEyesTeethDna`), to `ReimportGroom` or to `RunEditorPythonScript` (`ScriptPath`) is read from the working directory of the editor process, which depends on how the editor was started.
+- **2.0.0:** A relative path is read from a fixed place: the project root for `DnaFilePath`, for `SourceFilePath` of the Groom commands and for `ImportFilePath` of `ImportFBXToRig`; the `Saved` folder for `ExportFilePath` of `ExportFBXFromRig`; the `Content` folder for `ScriptPath`. A call that relied on the working directory of the process is answered with `NotFound` or `NotAllowed`. The groom reimport that leaves `SourceFilePath` out and uses the source recorded in the asset is checked in the same way, and a recorded source on a network path (`\\server\...`) is `InvalidParams`.
+- **2.0.0 (added):** A path that a response shows with a marker, such as `<ProjectSavedDir>/Imports/hair.abc`, can be passed unchanged to a parameter that takes a file path. The markers are `<ProjectDir>`, `<ProjectContentDir>`, `<ProjectSavedDir>`, `<ProjectIntermediateDir>`, `<ProjectPluginsDir>`, `<EngineDir>`, `<EnginePluginsDir>`, `<UserDir>` and `<HomeDir>` (case and the direction of the slash do not matter); a marker that points outside the allowed places is refused after it is replaced.
+- **Migrate:** Pass an absolute path or a path with a marker, or a relative path that is correct from the place above. `ExportFBXFromRig` with a relative path is not refused: it now writes under `Saved`, so check where the file goes.
+
+### ⚠️ Breaking: `AddCueTag` and `RemoveCueTag` answer with specific codes, and `RemoveCueTag` removes only from the source you name
+- **Now:** `RemoveCueTag` removes the tag from every tag file that holds it, even when you pass `SourceName`. When the same name is registered only as a redirect (a rename from an old name), it removes the redirect and succeeds. A tag that does not exist is `NotFound` or `ExecutionFailed`. `AddCueTag` answers `ExecutionFailed` (or succeeds) for a tag that already exists, and `ExecutionFailed` for a tag that is badly written or whose source cannot take it.
+- **2.0.0:** `RemoveCueTag` with `SourceName` removes the tag only from the tag file of that source, and the change leaves every file unchanged when it is refused. A tag that is not in that source is `NotFound` (also when you name a source in C++ or in a data table). A tag that is also in another tag file is `NotAllowed`, and the response names the other source, so decide which file keeps it and tidy the `.ini` files first. A name that is registered only as a redirect is `NotFound` with the reason that it is a redirect; remove a redirect in the Gameplay Tags page of the project settings. A tag that is also registered in C++ or in a data table is removed from the tag file only, and `TagStillRegistered: true` says that the tag remains. The `Toolset.` versions of the two commands carry no `SourceName`, so `RemoveCueTag` there still removes the tag from every tag file that holds it. `AddCueTag` answers `Conflict` for a tag that already exists, `InvalidParams` for a tag that is badly written or for a source that cannot take it (C++, a data table or a Restricted source), and `NotAllowed` when the nearest Restricted tag above does not allow ordinary children. `RemoveCueTag` answers `AbilityUnavailable` when the GameplayAbilities plugin is disabled. `SourceName` can be written without `.ini`, and the response says the name of the source that was written.
+- **Migrate:** If you pass `SourceName` to `RemoveCueTag` and relied on the tag disappearing from other files too, remove it from each file or tidy the files first. Read the new codes if your code branches on them.
+
+### ⚠️ Breaking: request text is checked the same way on every entry
+- **Now:** Some entries convert or ignore text that is not valid UTF-8, a string with `\u0000`, very deep nesting and an MCP `arguments` that is not an object; some accept a step `Params` that is not an object.
+- **2.0.0:** Every entry refuses these with `InvalidParams` (MCP: `-32602`). Nesting is limited to 64 levels for the whole body. A WebSocket `RequestId` and an MCP `id` are limited to 128 visible characters (MCP `id`: or an integer within ±(2^53−1)). An MCP `SessionId: null` is refused too. A request file for the CLI is refused in CP932, and UTF-16 is accepted only with a BOM.
+- **Migrate:** Send UTF-8, keep `Params` and `arguments` as objects, and use short visible request IDs.
 
 ## Identifiers and references
 
@@ -652,6 +678,13 @@ Everything here already works in 1.3.0.
 - **2.0.0:** They carry `UnavailableDetail: "NotInThisEdition"` instead, with no period in which both are returned.
 - **Migrate:** Read `UnavailableDetail` when you move.
 
+### Three `[UAIP.SafetyPolicy]` settings widen the places that file commands may read, write and run scripts from (added in 2.0.0)
+- **Now:** The face DNA commands of MetaHuman read a `.dna` file that lives inside the project directory. `ExportFBXFromRig` writes to any path you name, and needs `SequencerFBXExport`. No setting widens a place.
+- **2.0.0:** The places are fixed by default and three settings widen them. `AdditionalReadDirectories` widens where files are read from (the DNA commands and the Groom reimport; the default is the project). `AdditionalWriteDirectories` widens where `ExportFBXFromRig` may write (the default is the `Saved` folder). `AdditionalPythonScriptDirectories` widens where `ScriptPath` may run a script from (the default is the `Content` folder). A place opened for reading does not allow writing or running a script, and the reverse is also true. In a response, a place that you opened is shown as `<path>` (a place that has a marker, such as one under the home folder, keeps its marker), so keep using the path you passed. The `AnalyzeTrace` setting `ExternalTraceDirectory` and `AllowExternalTraceAnalysis` stay as they are.
+- **2.0.0 (how to write a value):** Write a folder with one `/` as the separator, as in `+AdditionalReadDirectories=D:/Shared/Assets`. Do not end the value with `\` and do not write `//`. The ini reader drops everything after `//` as a comment without any warning, so `D:/Data//Private` opens all of `D:/Data`. A value that is not a full folder path (a drive root such as `D:/`, a network path, a relative path, a path with a marker, an empty value, or a value with `..` or a character Windows does not allow) is ignored when the editor starts, with a warning in the log that names the setting and the position of the value but does not repeat it.
+- **2.0.0 (when it takes effect):** The settings are read when the editor starts. Restart the editor after you change them; `ReloadCapabilities` does not apply them.
+- **Migrate:** If you pass a file that lives outside the project, or write an FBX file outside `Saved`, add the folder to the matching setting. For a script, use `AdditionalPythonScriptDirectories` and `ScriptPath`.
+
 ## Artifacts
 
 ### ⚠️ Breaking: `GET /uaip/artifacts/:id` without `SessionId` is refused
@@ -829,7 +862,9 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-17: Added parameter validation and the change to the element key in actor label schemas.
 - 2026-12-17: Clarified how to read command timeouts over HTTP, MCP and WebSocket and when to resend.
 - 2026-12-17: Added where the release candidate of the new MCP Bridge can be tried with UAIP 1.3.x, and the address of the bridge's repository. The documentation and the releases of the Python bridge moved there as well.
+- 2026-12-19: Added how file paths are checked: the fixed place for a relative path, the new settings that widen the places, the codes of a refused path, `Script` and `ScriptPath` of `RunEditorPythonScript`, and `AddCueTag` and `RemoveCueTag`.
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
+- 2026-12-20: Added how request text is checked in the same way on every entry.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
