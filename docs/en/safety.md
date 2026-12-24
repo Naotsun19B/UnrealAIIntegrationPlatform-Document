@@ -1715,7 +1715,7 @@ AllowProjectNetDriverNetModeQuery=False
 | Key | Default | Effect |
 |---|---|---|
 | `ReadOnly` | `False` | Reject mutating commands. The two editor lifecycle commands are the one exception — see below |
-| `DisableSave` | `False` | Reject disk-writing commands, including those that delete, move or rename files — see below Applies to the Toolset commands that write to disk as well — `Toolset.ConfigSettings.SaveSection`, the four `Toolset.Plugin.*` writers and the Toolset `CreateGameFeaturePlugin` — to the official Fab tools `FabSignIn` and `InstallFabListing`, and to the persisting ChaosCloth and MetaHuman commands, native and Toolset |
+| `DisableSave` | `False` | Reject disk-writing commands, including those that delete, move or rename files. Capabilities do not lift it. See [DisableSave and the commands that write to disk](#disablesave-and-the-commands-that-delete-move-or-rename) |
 | `AllowLogDump` | `False` | Allow `DumpOutputLog` / `DumpMessageLog` and `GetLogEntries` (`UAIP.Editor.Engine.Log.GetLogEntries` and `Toolset.Editor.Toolset.Logs.GetLogEntries`). `QueryCapabilities` reports it as `OperationalConstraints.IsLogDumpAllowed` Also decides whether the WebSocket log stream may be subscribed to (`SubscribeOutputLog`; a refused request gets a `PolicyViolation` response and no log line is ever sent) and whether `GetLastCrashReport` returns the log tail. `+DeniedCommands=...DumpOutputLog` does **not** stop the WebSocket stream; only this flag does |
 | `AllowContextMenuMutation` | `False` | Allow `InvokeContextMenuAction` |
 | `AllowKeyboardInput` | `False` | Allow `PressKey` (also requires `EditorKeyboardInputInject` capability) |
@@ -1829,20 +1829,61 @@ A policy prohibition therefore returns `PolicyViolation` even when the arguments
 
 **Toolset bridges.** Legacy Toolset bridge commands (`Toolset.*`) retain their previous conditions, order, and wording.
 
-### DisableSave and the commands that delete, move or rename
+<a id="disablesave-and-the-commands-that-delete-move-or-rename"></a>
 
-`DisableSave` stops UAIP from changing files on disk. Besides the commands that save, the following commands are refused with `PolicyViolation` while it is `True`, because deleting, moving or renaming an asset removes or rewrites files on disk (the engine saves while it does so):
+### DisableSave and the commands that write to disk
 
-- `DeleteAsset`, `DeleteFolder`, `ForceDeleteFolder`
-- `RenameAsset`, `MoveAsset`, `MoveFolder`
-- `FixAssetRedirectors`, `FixUpRedirectorsInFolder`
-- `DeleteInputAction`, `DeleteMappingContext`
-- `DeleteDataLayerAsset`, `DeleteHLODs`
-- `DeleteGameFeaturePlugin`, and `CreateGameFeaturePlugin` (it writes a new plugin to disk)
-- `SetProjectSetting` (it saves the settings object to its ini file; it used to refuse with `ExecutionFailed` and its own message, and now uses the common message below)
-- The Toolset commands that write to disk, refused before the Toolset is called: `Toolset.ConfigSettings.SaveSection`; `Toolset.Plugin.SetPluginEnabled`, `UpdatePluginDescriptor`, `AddPluginDependency`, `RemovePluginDependency`; and the Toolset `CreateGameFeaturePlugin`. The persisting ChaosCloth and MetaHuman commands, native and Toolset, are refused too (the native MetaHuman `SetBodyShape`, `SetBodyConstraints`, `SetSkinTone`, `SetSkinSettings`, `SetEyeColor`, `SetEyeSettings`, `SetMakeupSettings`, `SetHeadModelSettings` and `SetFaceEvaluationSettings` are among them). Every command that checks `DisableSave` uses the same test and the same wording, so a native command and its Toolset counterpart can no longer differ. ⚠️ The five native MetaHuman commands that persist used to refuse with a `Persisting operations ...` message; they now use the wording below.
+`DisableSave` stops UAIP commands from writing the project's files on disk. A refused command returns `PolicyViolation` and changes nothing. The message is "Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup." Granting a capability does not lift the refusal. The setting is read at startup, so restart the editor after changing it.
 
-The refusal message is "Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup.", and nothing is deleted, moved or renamed. For these commands the check comes before the PIE check and before the editor-state checks, so asking during PIE returns `PolicyViolation`, not `NotAllowed`. `RestartEditor` and `ShutdownEditor` are refused only when `SaveAll: true` is given explicitly. Commands that already refused under `DisableSave` keep their own messages. Commands that write to disk in other ways — for example the GameplayTag and PrimaryAssetType settings files, committing sandbox changes, or creating Niagara Blueprint wrappers and Grooms — do not check `DisableSave`.
+It is a policy for UAIP's named commands, not a replacement for operating system permissions. If nothing at all must be written, use file permissions or a read-only copy of the project.
+
+**Refused whatever the arguments are.** The table below lists commands of this kind. Dry-run calls are refused too. For these commands the check comes before the PIE check and the editor-state checks.
+
+| Group | Commands |
+|---|---|
+| Saving | `SaveAsset`, `SaveAllPackages`, `SaveSettings`, `ResetSettingsToDefaults`, `SetProjectSetting` |
+| Deleting, moving, renaming, folders (the engine saves or removes files while doing these) | `DeleteAsset`, `DeleteFolder`, `ForceDeleteFolder`, `RenameAsset`, `MoveAsset`, `MoveFolder`, `FixAssetRedirectors`, `FixUpRedirectorsInFolder`, `DeleteInputAction`, `DeleteMappingContext`, `DeleteDataLayerAsset`, `DeleteHLODs` |
+| Gameplay Tags and settings files | `AddGameplayTag`, `RemoveGameplayTag`, `RenameGameplayTag`, `AddRestrictedGameplayTag`, `AddCueTag`, `RemoveCueTag`, `AddPrimaryAssetType`, `RemovePrimaryAssetType` |
+| Plugins and sandbox | `CreateGameFeaturePlugin`, `DeleteGameFeaturePlugin`, `SetPluginEnabled`, `UpdatePluginDescriptor`, `AddPluginDependency`, `RemovePluginDependency`, `CommitSandboxChanges` (UE 5.8 and later) |
+| Creating something that is saved at once | `CreateWidgetBlueprint`, `CreatePhysicsAsset`, `ConstructNiagaraBPWrapperFromSystem`, `ConstructNiagaraBPWrapperFromComponent` |
+| Groom | `CreateGroomBinding`, `CreateGeometryCacheGroomBinding`, `BakeGroomRBFDeformation`, `GenerateGroomFollicleMaskTexture`, `GenerateGroomStrandsTextures` |
+| Running arbitrary processing, even if it would only read | `RunEditorPythonScript`, `ExecuteConsoleCommand`, `RunNamedEditorCommand`, `RunEditorUtilityBlueprint`, `ReloadPythonCommands`, and every command your project defines in Python |
+| ChaosCloth | `CreateClothingAsset`, `ConvertClothingAssetCommonToChaosClothAsset`, `CreateLegacyClothingAsset` |
+| MetaHuman | `CreateMetaHumanCharacter`, `BuildMetaHuman`, `CommitFaceState`, `CommitPosedStateAsAPose`, `RequestAutoRigging`, `RequestTextureSources`, `SetBodyShape`, `SetBodyConstraints`, `SetSkinTone`, `SetSkinSettings`, `SetEyeColor`, `SetEyeSettings`, `SetMakeupSettings`, `SetHeadModelSettings`, `SetFaceEvaluationSettings` |
+| Fab | `StartSignIn`, `InstallFreeListing`, `InstallListing`, `InstallPlugin` |
+| Other | `ApplyValidationFix`, `StartTrace`, `CopySaveGameSlot`, `DeleteSaveGame`, `RestoreSaveGame`, `WriteSaveGame` |
+
+**Bridge and official tool names.** The same operations are refused under their Toolset bridge names and official tool names, before the Toolset is called. Tools that have no UAIP command of the same name are among them.
+
+- Bridge names include `Toolset.ConfigSettings.SaveSection`, `SetSectionProperties`, `ResetSectionToDefaults`; `Toolset.Plugin.SetPluginEnabled`, `UpdatePluginDescriptor`, `AddPluginDependency`, `RemovePluginDependency`; `Toolset.Editor.GameFeatures.CreateGameFeaturePlugin`; `Toolset.Editor.ChaosClothAsset.CreateClothingAsset`, `ConvertClothingAssetCommonToChaosClothAsset`; `Toolset.Editor.MetaHuman.Create`, `SetBodyShape`, `SetEyeColor`, `SetSkinTone`; `Toolset.Editor.GameplayTags.AddTag`, `RemoveTag`, `RenameTag`; `Toolset.Editor.GAS.AddCueTag`, `RemoveCueTag`; `Toolset.Editor.Niagara.ConstructNiagaraBPWrapperFromSystem`, `ConstructNiagaraBPWrapperFromComponent`; `Toolset.Editor.Physics.CreateFromMesh`; `Toolset.Editor.UMG.CreateWidgetBlueprint`; `Toolset.Editor.SequencerControlRig.ExportFBXFromRig`
+- [Official tools](commands.md#official-toolsets-by-name) include `FabSignIn`, `InstallFabListing`, `AddTag`, `RemoveTag`, `RenameTag`, `AddCueTag`, `RemoveCueTag`, the two Niagara wrapper tools, `CreateFromMesh` and `CreateWidgetBlueprint`. Official tools that save config sections or MetaHuman settings, run console commands, cheats or Python, write or download files, change plugins or game features, export FBX from Control Rig or create tests are refused too
+
+**Refused only in some situations.** The table below lists commands of this kind.
+
+| Command | Refused when | What to do |
+|---|---|---|
+| `LoadMap` | No play session is running | Use `OpenLevel` to open a level in the editor |
+| `RestartEditor`, `ShutdownEditor` | `SaveAll: true` is passed | Omit `SaveAll` (nothing is saved) |
+
+**The answer can depend on the name used.** For example:
+
+| Operation | UAIP command | Bridge | Official tool | Why |
+|---|---|---|---|---|
+| Creating a PCG graph | Runs (`CreatePCGGraph`) | Runs | Refused | None of them saves. The official tool name is under a stricter restriction |
+
+In addition, setting config section properties is refused under the bridge and official tool names, and enabling Live Coding (UE 5.9) under the official tool name, while the UAIP commands for them are not affected.
+
+**Save what you want to keep first.** UAIP's edits stay in the editor unsaved. A person's "Save All" writes them to disk. Neither `ShutdownEditor` nor `RestartEditor` saves while `DisableSave=True`, and `ShutdownEditor` discards unsaved changes without asking. Before restarting the editor to change the setting, have a person save anything you want to keep.
+
+UAIP's own artifacts (screenshots, JSON and so on) and logs are written even when `DisableSave=True`.
+
+**Writes that `DisableSave` does not stop include the following:**
+
+- Writes that happen further down from UI operations (such as pressing buttons) and from the test commands `RunAutomationTest`, `RunAutomationSpec`, `RunFunctionalTest`, `RunRuntimeAutomationTest` and `RunGauntletTest`
+- Per-user editor settings that are saved along the way, and Live Coding build outputs
+- Saves that a settings class performs itself when its properties are changed with the generic property commands
+- Writes made by the Python command loading at editor startup
+- Saves inside official tool implementations that have not been found yet. These are engine code and cannot all be checked
 
 ### ReadOnly and the editor lifecycle commands
 

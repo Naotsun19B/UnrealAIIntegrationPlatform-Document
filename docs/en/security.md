@@ -173,7 +173,7 @@ Process-wide kill switches:
 | Flag | Effect |
 |---|---|
 | `ReadOnly=True` | Reject mutating commands (`IsReadOnly=false` handlers), except `ShutdownEditor` / `RestartEditor` — see [Safety & Capabilities](safety.md#readonly-and-the-editor-lifecycle-commands) |
-| `DisableSave=True` | Reject every disk-writing command |
+| `DisableSave=True` | Refuse UAIP commands that write project files to disk. Some writes are not covered ([details](safety.md#disablesave-and-the-commands-that-delete-move-or-rename)) |
 | `AllowLogDump=False` | Reject `DumpOutputLog` / `DumpMessageLog` |
 | `AllowContextMenuMutation=False` | Reject `InvokeContextMenuAction` |
 | `AllowKeyboardInput=False` | Reject `PressKey` |

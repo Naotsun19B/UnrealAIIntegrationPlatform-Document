@@ -173,7 +173,7 @@ flowchart TB
 | フラグ | 効果 |
 |---|---|
 | `ReadOnly=True` | 変更コマンドを拒否（`IsReadOnly=false` ハンドラ）。`ShutdownEditor` / `RestartEditor` のみ例外 — [Safety & Capabilities](safety.md#readonly-とエディタライフサイクルコマンド) を参照 |
-| `DisableSave=True` | すべてのディスク書き込みコマンドを拒否 |
+| `DisableSave=True` | プロジェクトのファイルをディスクに書く UAIP のコマンドを拒否します。対象外の書き込みもあります（[詳細](safety.md#disablesave-と削除移動リネームのコマンド)） |
 | `AllowLogDump=False` | `DumpOutputLog` / `DumpMessageLog` を拒否 |
 | `AllowContextMenuMutation=False` | `InvokeContextMenuAction` を拒否 |
 | `AllowKeyboardInput=False` | `PressKey` を拒否 |

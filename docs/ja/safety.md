@@ -1714,7 +1714,7 @@ AllowProjectNetDriverNetModeQuery=False
 | キー | デフォルト | 効果 |
 |---|---|---|
 | `ReadOnly` | `False` | 書き込みコマンドを拒否。エディタライフサイクルの 2 コマンドのみ例外 — 下記参照 |
-| `DisableSave` | `False` | ディスク書き込みコマンド（ファイルの削除・移動・リネームを含む）を拒否 — 下記参照 ディスクに書く Toolset 版のコマンド（`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.*` の書き込み 4 本、Toolset 版 `CreateGameFeaturePlugin`）、公式の Fab ツールの `FabSignIn` と `InstallFabListing`、保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）にも効きます |
+| `DisableSave` | `False` | ディスク書き込みコマンド（ファイルの削除・移動・リネームを含む）を拒否します。Capability では解除できません。参照: [DisableSave と、ディスクに書くコマンド](#disablesave-と削除移動リネームのコマンド) |
 | `AllowLogDump` | `False` | `DumpOutputLog` / `DumpMessageLog` と `GetLogEntries`（`UAIP.Editor.Engine.Log.GetLogEntries` と `Toolset.Editor.Toolset.Logs.GetLogEntries`）を許可。`QueryCapabilities` は `OperationalConstraints.IsLogDumpAllowed` として報告します WebSocket のログを購読してよいか（`SubscribeOutputLog`。断られた要求には `PolicyViolation` の応答が返り、ログは 1 行も届きません）と、`GetLastCrashReport` がログの末尾を返すかも決めます。`+DeniedCommands=...DumpOutputLog` では WebSocket のストリームは**止まりません**。止めるのはこのフラグだけです |
 | `AllowContextMenuMutation` | `False` | `InvokeContextMenuAction` を許可 |
 | `AllowKeyboardInput` | `False` | `PressKey` を許可（`EditorKeyboardInputInject` Capability も別途必要） |
@@ -1828,20 +1828,61 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 
 **Toolset ブリッジ。** 旧 Toolset ブリッジコマンド（`Toolset.*`）は、従来の条件・順序・文言のままです。
 
-### DisableSave と、削除・移動・リネームのコマンド
+<a id="disablesave-と削除移動リネームのコマンド"></a>
 
-`DisableSave` は、UAIP がディスク上のファイルを変更することを止めます。保存するコマンドに加えて、アセットの削除・移動・リネームはディスク上のファイルを消したり書き換えたりする（その間にエンジンが保存も行う）ため、`True` のとき次のコマンドを `PolicyViolation` で拒否します。
+### DisableSave と、ディスクに書くコマンド
 
-- `DeleteAsset`・`DeleteFolder`・`ForceDeleteFolder`
-- `RenameAsset`・`MoveAsset`・`MoveFolder`
-- `FixAssetRedirectors`・`FixUpRedirectorsInFolder`
-- `DeleteInputAction`・`DeleteMappingContext`
-- `DeleteDataLayerAsset`・`DeleteHLODs`
-- `DeleteGameFeaturePlugin`と、`CreateGameFeaturePlugin`（新しいプラグインをディスクに書き出すため）
-- `SetProjectSetting`（設定オブジェクトを ini ファイルへ保存するため。以前は `ExecutionFailed` と独自の文言で断っていましたが、下の共通の文言になりました）
-- ディスクに書く Toolset 版のコマンドは、Toolset を呼ぶ前に断られます。`Toolset.ConfigSettings.SaveSection`、`Toolset.Plugin.SetPluginEnabled`・`UpdatePluginDescriptor`・`AddPluginDependency`・`RemovePluginDependency`、Toolset 版 `CreateGameFeaturePlugin` です。保存を伴う ChaosCloth・MetaHuman のコマンド（native と Toolset 版）も断られます（native の MetaHuman `SetBodyShape`・`SetBodyConstraints`・`SetSkinTone`・`SetSkinSettings`・`SetEyeColor`・`SetEyeSettings`・`SetMakeupSettings`・`SetHeadModelSettings`・`SetFaceEvaluationSettings` を含みます）。`DisableSave` を判定するコマンドは、どれも同じ判定と同じ文言なので、native のコマンドと対応する Toolset 版で食い違うことはありません。⚠️ 保存を伴う native の MetaHuman のコマンド 5 本は、以前は `Persisting operations ...` の文言で断っていましたが、下の文言に変わりました。
+`DisableSave` は、UAIP のコマンドがプロジェクトのファイルをディスクに書くことを止めます。断られたコマンドは `PolicyViolation` を返し、何も変えません。文言は "Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup." です。Capability を付与しても解除されません。設定は起動時に読むので、変えたらエディタを起動し直してください。
 
-拒否の文言は "Disk write operations are disabled by SafetyPolicy. Remove DisableSave=True under [UAIP.SafetyPolicy], or start the editor without -uaip-policy-disable-save; it is read at startup." で、何も削除・移動・リネームされません。これらのコマンドでは、この判定を PIE 中かどうかの判定やエディタの状態の確認より先に行うので、PIE 中に依頼しても `NotAllowed` ではなく `PolicyViolation` が返ります。`RestartEditor` と `ShutdownEditor` は、`SaveAll: true` を明示したときだけ拒否されます。以前から `DisableSave` で拒否していたコマンドは、それぞれの文言のままです。それ以外の方法でディスクに書くコマンド（GameplayTag や PrimaryAssetType の設定ファイルへの書き込み、サンドボックスの変更の確定、Niagara の Blueprint ラッパーや Groom の作成など）は `DisableSave` を確認しません。
+これは UAIP の名前付きコマンドに対する方針であり、OS の権限の代わりではありません。何も書かれてはいけない場合は、ファイルの権限か、読み取り専用にしたプロジェクトのコピーを使ってください。
+
+**引数によらず断るコマンド。** この種類のコマンドを下の表に挙げます。確認だけの呼び出し（DryRun）も断ります。これらのコマンドでは、この判定を PIE 中かどうかの判定やエディタの状態の確認より先に行います。
+
+| 種類 | コマンド |
+|---|---|
+| 保存 | `SaveAsset`・`SaveAllPackages`・`SaveSettings`・`ResetSettingsToDefaults`・`SetProjectSetting` |
+| 削除・移動・リネーム・フォルダー（実行中にエンジンがファイルを保存したり消したりします） | `DeleteAsset`・`DeleteFolder`・`ForceDeleteFolder`・`RenameAsset`・`MoveAsset`・`MoveFolder`・`FixAssetRedirectors`・`FixUpRedirectorsInFolder`・`DeleteInputAction`・`DeleteMappingContext`・`DeleteDataLayerAsset`・`DeleteHLODs` |
+| Gameplay Tag と設定ファイル | `AddGameplayTag`・`RemoveGameplayTag`・`RenameGameplayTag`・`AddRestrictedGameplayTag`・`AddCueTag`・`RemoveCueTag`・`AddPrimaryAssetType`・`RemovePrimaryAssetType` |
+| プラグインとサンドボックス | `CreateGameFeaturePlugin`・`DeleteGameFeaturePlugin`・`SetPluginEnabled`・`UpdatePluginDescriptor`・`AddPluginDependency`・`RemovePluginDependency`・`CommitSandboxChanges`（UE 5.8 以降） |
+| 作ると同時に保存するもの | `CreateWidgetBlueprint`・`CreatePhysicsAsset`・`ConstructNiagaraBPWrapperFromSystem`・`ConstructNiagaraBPWrapperFromComponent` |
+| Groom | `CreateGroomBinding`・`CreateGeometryCacheGroomBinding`・`BakeGroomRBFDeformation`・`GenerateGroomFollicleMaskTexture`・`GenerateGroomStrandsTextures` |
+| 任意の処理の実行（読み取りだけでも断ります） | `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands` と、プロジェクトが Python で定義したすべてのコマンド |
+| ChaosCloth | `CreateClothingAsset`・`ConvertClothingAssetCommonToChaosClothAsset`・`CreateLegacyClothingAsset` |
+| MetaHuman | `CreateMetaHumanCharacter`・`BuildMetaHuman`・`CommitFaceState`・`CommitPosedStateAsAPose`・`RequestAutoRigging`・`RequestTextureSources`・`SetBodyShape`・`SetBodyConstraints`・`SetSkinTone`・`SetSkinSettings`・`SetEyeColor`・`SetEyeSettings`・`SetMakeupSettings`・`SetHeadModelSettings`・`SetFaceEvaluationSettings` |
+| Fab | `StartSignIn`・`InstallFreeListing`・`InstallListing`・`InstallPlugin` |
+| その他 | `ApplyValidationFix`・`StartTrace`・`CopySaveGameSlot`・`DeleteSaveGame`・`RestoreSaveGame`・`WriteSaveGame` |
+
+**ブリッジと公式ツールの名前。** 同じ操作は、Toolset ブリッジの名前と公式ツールの名前でも、Toolset を呼ぶ前に断ります。断るツールには、同じ名前の UAIP のコマンドが無いものも含まれます。
+
+- ブリッジの名前には次が含まれます: `Toolset.ConfigSettings.SaveSection`・`SetSectionProperties`・`ResetSectionToDefaults`、`Toolset.Plugin.SetPluginEnabled`・`UpdatePluginDescriptor`・`AddPluginDependency`・`RemovePluginDependency`、`Toolset.Editor.GameFeatures.CreateGameFeaturePlugin`、`Toolset.Editor.ChaosClothAsset.CreateClothingAsset`・`ConvertClothingAssetCommonToChaosClothAsset`、`Toolset.Editor.MetaHuman.Create`・`SetBodyShape`・`SetEyeColor`・`SetSkinTone`、`Toolset.Editor.GameplayTags.AddTag`・`RemoveTag`・`RenameTag`、`Toolset.Editor.GAS.AddCueTag`・`RemoveCueTag`、`Toolset.Editor.Niagara.ConstructNiagaraBPWrapperFromSystem`・`ConstructNiagaraBPWrapperFromComponent`、`Toolset.Editor.Physics.CreateFromMesh`、`Toolset.Editor.UMG.CreateWidgetBlueprint`、`Toolset.Editor.SequencerControlRig.ExportFBXFromRig`
+- [公式ツール](commands.md#公式-toolset-を名前で実行する)には、`FabSignIn`・`InstallFabListing`・`AddTag`・`RemoveTag`・`RenameTag`・`AddCueTag`・`RemoveCueTag`・Niagara のラッパー作成の 2 本・`CreateFromMesh`・`CreateWidgetBlueprint` などがあります。設定セクションや MetaHuman の設定の保存、コンソールコマンド・チート・Python の実行、ファイルの書き込みとダウンロード、プラグインや Game Feature の変更、Control Rig の FBX の書き出し、テストの作成を行う公式ツールも断ります
+
+**状況によって断るコマンド。** この種類のコマンドを下の表に挙げます。
+
+| コマンド | 断る場合 | 対処 |
+|---|---|---|
+| `LoadMap` | Play のセッションが動いていない | エディタでレベルを開くには `OpenLevel` を使います |
+| `RestartEditor`・`ShutdownEditor` | `SaveAll: true` を渡した | `SaveAll` を省略します（何も保存されません） |
+
+**名前によって答えが違うことがあります。** たとえば次の操作です。
+
+| 操作 | UAIP のコマンド | ブリッジ | 公式ツール | 理由 |
+|---|---|---|---|---|
+| PCG のグラフの作成 | 実行する（`CreatePCGGraph`） | 実行する | 断る | どれも保存しません。公式ツールの名前では、より厳しい制限にしているため |
+
+このほか、設定セクションのプロパティの変更はブリッジと公式ツールの名前で、Live Coding の有効化（UE 5.9）は公式ツールの名前で断りますが、対応する UAIP のコマンドには影響しません。
+
+**残したい変更は、先に保存してください。** UAIP の編集は、未保存のままエディタに残ります。人が「すべて保存」を行うとディスクに書かれます。`DisableSave=True` の間は `ShutdownEditor` も `RestartEditor` も保存せず、`ShutdownEditor` は未保存の変更を確認なしに捨てます。設定を変えるためにエディタを起動し直す前に、残したいものを人が保存してください。
+
+UAIP 自身の artifact（スクリーンショットや JSON など）とログは、`DisableSave=True` でも書かれます。
+
+**`DisableSave` が止めない書き込みには、次のものがあります:**
+
+- UI の操作（ボタンを押すなど）と、テストのコマンド `RunAutomationTest`・`RunAutomationSpec`・`RunFunctionalTest`・`RunRuntimeAutomationTest`・`RunGauntletTest` の先で起きる書き込み
+- 操作に付随して保存される利用者ごとのエディタの設定と、Live Coding のビルドの出力
+- 汎用のプロパティのコマンドで値を変えたときに、設定クラスが自分で行う保存
+- エディタの起動時の Python のコマンドの読み込みで行われる書き込み
+- 公式ツールの実装の中の、まだ見つかっていない保存。エンジン側の実装のため、すべては確かめきれません
 
 ### ReadOnly とエディタライフサイクルコマンド
 

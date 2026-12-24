@@ -793,10 +793,10 @@ Niagara と StateTree には整列コマンドがありません。
 | 🆓 `FrameGraphAll` | グラフビューポートを全ノードが収まるようにズーム |
 | 🆓 `FrameGraphSelection` | グラフビューポートを選択ノードが収まるようにズーム |
 | 🆓 `SetGraphSelection` | ID リストでグラフノードを選択状態にする |
-| 🆓 `ShutdownEditor` | UE Editor をシャットダウンする（任意でパッケージ保存）。進行中の `RestartEditor` の試行があれば取り消すので、終了が再起動に化けることはない。UE 5.8 未満で描画しないエディタでは、先に別ウィンドウを閉じる（[別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照）。続いて開いているアセットエディタをすべて閉じる。⚠️ そのどれかが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed`（これまでは `PreconditionFailed`）と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断り、エディタは動き続ける。何も保存されず、終了も予約されない。シナリオの `RetryCount` が再試行するのは `PreconditionFailed` と `ExecutionFailed` だけなので、この拒否は再試行されなくなった（待っても通らないため）。変更を適用するか破棄してから、もう一度呼ぶ。循環したマテリアルのアセットに届くため保存から除いたパッケージは、保存に失敗したパッケージの一覧 `FailedPackages` に `<パッケージ名>: <理由>` の形で載る。終了は止まらない（[保存済みのマテリアルの循環](#saved-material-loops)を参照） |
-| 🆓 `RestartEditor` | UE Editor を再起動する（任意でパッケージ保存）。`Success` は要求を**受け付けた**ことを表し、再起動が済んだことではない。結果は `GetRestartStatus` で確認でき、MCP Bridge 経由なら Bridge が自動で待つ。表の下の注記を参照。UE 5.8 未満の、描画しないエディタでは、再起動でレイアウトを保存せず、終了の途中で別ウィンドウを閉じる。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
+| 🆓 `ShutdownEditor` | UE Editor をシャットダウンする（任意でパッケージ保存）。進行中の `RestartEditor` の試行があれば取り消すので、終了が再起動に化けることはない。UE 5.8 未満で描画しないエディタでは、先に別ウィンドウを閉じる（[別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照）。続いて開いているアセットエディタをすべて閉じる。⚠️ そのどれかが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed`（これまでは `PreconditionFailed`）と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断り、エディタは動き続ける。何も保存されず、終了も予約されない。シナリオの `RetryCount` が再試行するのは `PreconditionFailed` と `ExecutionFailed` だけなので、この拒否は再試行されなくなった（待っても通らないため）。変更を適用するか破棄してから、もう一度呼ぶ。循環したマテリアルのアセットに届くため保存から除いたパッケージは、保存に失敗したパッケージの一覧 `FailedPackages` に `<パッケージ名>: <理由>` の形で載る。終了は止まらない（[保存済みのマテリアルの循環](#saved-material-loops)を参照）。`DisableSave` が有効なときは、`SaveAll: true` を `PolicyViolation` で拒否し、指定しなければ何も保存しないので、未保存の変更は捨てられる |
+| 🆓 `RestartEditor` | UE Editor を再起動する（任意でパッケージ保存）。`Success` は要求を**受け付けた**ことを表し、再起動が済んだことではない。結果は `GetRestartStatus` で確認でき、MCP Bridge 経由なら Bridge が自動で待つ。表の下の注記を参照。UE 5.8 未満の、描画しないエディタでは、再起動でレイアウトを保存せず、終了の途中で別ウィンドウを閉じる。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。`DisableSave` が有効なときは、`SaveAll: true` を `PolicyViolation` で拒否し、指定しなければ何も保存しない |
 | 🆓 `GetRestartStatus` | `RestartEditor` の試行の状態（`Scheduled` / `CloseRetrying` / `Declined` / `ExitStarted`）を返す。読み取り専用で `EditorLifecycleControl` が必要 |
-| 🆓 `SaveAllPackages` | 変更済みパッケージをすべて保存（任意でマップを含む）。循環したマテリアルのアセットに届くパッケージは除き、残りを保存する。除いたものは `FailedPackages` に `<パッケージ名>: <理由>` の形で載る（[保存済みのマテリアルの循環](#saved-material-loops)を参照） |
+| 🆓 `SaveAllPackages` | 変更済みパッケージをすべて保存（任意でマップを含む）。循環したマテリアルのアセットに届くパッケージは除き、残りを保存する。除いたものは `FailedPackages` に `<パッケージ名>: <理由>` の形で載る（[保存済みのマテリアルの循環](#saved-material-loops)を参照）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | 🆓 `Undo` | 直前の Editor 操作を取り消す。Material エディタが開いていて、元に戻すと閉じられないダイアログが出うるとき（Material エディタは Undo のたびに Apply を行う）は、**`NotAllowed` で断り、何も元に戻さない。** `Result.BlockingAssets` に該当する Material と MaterialFunction、`Result.Refusals` に理由ごとの `Reason` と `AssetPaths` を返す（理由の順は `CurrentCompileErrors`、`DestinationCompileErrors`、`EditorClosed`）。**`CurrentCompileErrors` と `DestinationCompileErrors` を返すのは、`[UAIP.ModalDialog] HandleDialogsOpenedByWrites` が `true` のときだけ**（既定は `false`）。無効のときは前もって調べず、取り消しは実行され、エディタが確認を出した場合は人が答えるまで待つ。`EditorClosed` は設定に関わらず返す。アセットはパッケージ名（例 `/Game/M_Test`）で、重複なしにソートして返す。`CurrentCompileErrors` — 開いている Material エディタの作業中の内容にコンパイルエラーがある（Material と無関係な Undo も断る）。エラーを直すかエディタを閉じる。`DestinationCompileErrors` — 戻す先の状態が、UAIP の書き込みを記録した時点でコンパイルエラーのある状態だった（`StepCount` が 2 以上のときは途中の段も含む）。UAIP の `Undo` ではその書き込みより前へ戻れないので、元に戻す書き込みで直す。`EditorClosed` — UAIP の書き込みを行った Material エディタがその後閉じられ、戻してもアセットが変わらない。元に戻す書き込みで直す。このコマンドを通らない Undo（スクリプト、コンソール）と、人がエディタで行った編集を戻す場合は対象外で、ダイアログが出ることがある。`HandleDialogsOpenedByWrites` が `false`（既定）のときは、取り消しの後に出る確認は表示され、人が答えるまで待つ。`true` で、ダイアログに答えるコマンドを使えない環境（[書き込みが開いたモーダルダイアログ](#書き込みが開いたモーダルダイアログ)を参照）では、その確認は表示されず、中止を選んだ扱いになる。取り消しの操作そのものは実行され、`Result.DialogGuardActive: true` がこの扱いで実行したことを示す。実際に確認が中止されたかは示さないので、対象を読み直して確かめる |
 | 🆓 `Redo` | 取り消した操作をやり直す。`Undo` と同じ場合に、同じ `BlockingAssets` / `Refusals` を付けて `NotAllowed` で断る（`CurrentCompileErrors` / `DestinationCompileErrors` は `Undo` と同じく `HandleDialogsOpenedByWrites` が `true` のときだけ）。Redo では `DestinationCompileErrors` は、やり直した先の状態を指す。`Result.DialogGuardActive` は `Undo` と同じ形で報告される |
 | 🆓 `GetUndoHistory` | 取り消し履歴を読む（何も実行しない）。戻せる件数・やり直せる件数と操作名を返す |
@@ -901,10 +901,10 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | 🆓 `GetPluginTemplateDescriptions` | 利用可能なプラグインテンプレートの一覧を返す |
 | 🆓 `IsPluginCreationAllowed` | 現在の環境でプラグイン作成が許可されているか確認 |
 | 🆓 `IsPluginModificationAllowed` | 指定プラグインの変更が許可されているか確認 |
-| `SetPluginEnabled` | プラグインを有効化または無効化する（`PluginEnablementEdit` 必要；`RestartRequired: true` と `RestartReason: PluginModuleReloadRequired` を返す。`DryRun` でも同じ） |
-| `UpdatePluginDescriptor` | プラグインの `.uplugin` 内の選択フィールドを上書き（`PluginDescriptorEdit` 必要） |
-| `AddPluginDependency` | プラグインの `.uplugin` に依存エントリを追加（`PluginDependencyEdit` 必要） |
-| `RemovePluginDependency` | プラグインの `.uplugin` から依存エントリを削除（`PluginDependencyEdit` 必要） |
+| `SetPluginEnabled` | プラグインを有効化または無効化する（`PluginEnablementEdit` 必要；`RestartRequired: true` と `RestartReason: PluginModuleReloadRequired` を返す。`DryRun` でも同じ）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `UpdatePluginDescriptor` | プラグインの `.uplugin` 内の選択フィールドを上書き（`PluginDescriptorEdit` 必要）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `AddPluginDependency` | プラグインの `.uplugin` に依存エントリを追加（`PluginDependencyEdit` 必要）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RemovePluginDependency` | プラグインの `.uplugin` から依存エントリを削除（`PluginDependencyEdit` 必要）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 ### Toolset ブリッジ — Plugin（15 件）🧩
 
@@ -948,7 +948,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | 🆓 `GetSettingsValues` | セクションの現在のプロパティ値を JSON アーティファクトで返す。シークレットフィールド（名前がシークレットパターンに一致・シークレットメタデータあり・ファイルパス型）は `***` でマスク（`EditorInspect` 必要） 名前だけでシークレットと分かるプロパティもマスクされる。値の中にシークレットがある、または中身を読めない型の値を持つフィールドもマスクされる（`FInstancedStruct` のような動的な型の構造体は中身まで見る）ので、1.2.0 で読めた値が `***` になる場合がある。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照 |
 | `SetSettingsValues` | `Properties` マップを `ImportText` 経由で設定オブジェクトにマージ。`DryRun`（検証のみ・適用なし）に対応。`ConfigSettingsEdit` 必要。PIE 中は実行不可。値はエンジンのテキスト形式のみを受け取るため、参照・コンテナ・組み込みカタログ外の構造体は **どの Capability を付与しても拒否されます** — これらは同じ設定オブジェクトへ届き `ValueJson` を受け取る `SetProjectSetting` で書いてください。途中までしか解釈できない値は、断片が適用されるのではなく `InvalidParams` で拒否されるようになりました 渡した `Properties` は、シークレットかどうかに関わらず監査ログ・完了通知・コマンドの記録で伏せられ、失敗理由の文も伏せられる。呼び出し側への応答は変わらない。拒否の文は送った値を引用せず、プロパティ・型やフラグ・足りない Capability の名前だけを示す。プロパティが受け付けなかった値は、シークレットかどうかに関わらずプロパティ名だけを示す固定の 1 文（`Property 'X' cannot be written: the value was not accepted for this property.`）で断るため、エンジンの取り込み処理が何に不満だったかは出ない。`DryRun` では、シークレットプロパティの変更前・変更後の値が `***` と `IsMasked: true` になる（以前は `null`）。変更の一覧は値を読まないので、中身が実行時にしか決まらない型（`FInstancedStruct` など）のプロパティは、中身に関わらず伏せられ、そのプロパティの拒否の文も値を引用しない。`IncludeSecretValues` は `DryRun` の平文を返す。`DryRun` なしの応答には値が含まれないので何もしない。`DryRun` のシークレットの欄が 64 件を超えるときは、同じ `Properties` に、応答の `NextSecretValuesOffset` を値にした `SecretValuesOffset` を付けて送り直すと残りを読める（不正な offset は `InvalidParams`） — [シークレット値の読み取り](#reading-secret-values)を参照。プロパティが宣言する `ClampMin` / `ClampMax` の外の数値は、詳細パネルと同じく `DryRun` の有無にかかわらず `InvalidParams` で拒否される。文はプロパティ名と範囲を示し、値は含まない `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
 | `SaveSettings` | `ISettingsSection::Save()` 経由で設定を ini ファイルに書き出す。`ConfigSettingsSave` 必要。PIE 中および `bDisableSave` 設定時は実行不可。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
-| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsRevert` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `ResetSettingsToDefaults` | 設定オブジェクトをクラスデフォルトに戻して保存。`ConfigSettingsRevert` 必要。PIE 中は実行不可 シークレット値は `DryRun` のプレビューでも、実行時の元の値のバックアップ（アーティファクト）でも `***` になる。`DryRun` のプレビューでは、中身にシークレットがある、または中身を読めない型の値は、現在値と既定値の両方を判定し、どちらかが秘密なら両方を伏せる。実行時のバックアップは現在値だけを持ち、現在値だけで判定する。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)を参照。既定値へ戻せないセクション（`ListSettingsSections` で `CanResetDefaults: false`）は `DryRun` の有無にかかわらず `NotAllowed` で拒否されるので、実行で拒否されるリセットをプレビューが表示することはない。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 <a id="settings-write-requirements"></a>
 ### 設定の書き込み: 何が断られ、何が要るか
@@ -1062,9 +1062,9 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 | `Toolset.ConfigSettings.ListSections` | カテゴリ内の設定セクションを一覧表示 |
 | `Toolset.ConfigSettings.GetSectionSchema` | セクションのプロパティスキーマを取得 |
 | `Toolset.ConfigSettings.GetSectionPropertyValues` | 指定したプロパティの現在値を取得。`PropertyNames`（1 つ以上のプロパティ名の配列）が必須。`Result` は JSON 文字列で、シークレットプロパティは `***`。`IncludeSecretValues` を取る — [シークレット値の読み取り](#reading-secret-values)と[型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 |
-| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.SetSectionProperties` | セクションのプロパティ値を設定して永続化（`ConfigSettingsEdit` 必要）。`Properties` は「プロパティ名 → プロパティの型どおりの JSON 値」のマップで、プロパティがそのまま受け入れられない値は書き込む前に拒否される。書き込んだ値は監査ログとコマンドの記録で伏せられる — [型どおりの値とマスクされた結果](#toolset-bridges--configsettings-typed-values-and-masked-results)を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 | `Toolset.ConfigSettings.SaveSection` | 現在のメモリ上の設定をセクションの ini ファイルに書き出す（`ConfigSettingsSave` 必要） `DisableSave` の間は、Toolset を呼ぶ前に `PolicyViolation` で断ります。 [設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
-| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsRevert` 必要）。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。 |
+| `Toolset.ConfigSettings.ResetSectionToDefaults` | セクションの全プロパティ値をコンパイル済みデフォルトにリセット（`ConfigSettingsRevert` 必要）。[設定の書き込み: 何が断られ、何が要るか](#settings-write-requirements)を参照。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 
 <a id="toolset-bridges--configsettings-typed-values-and-masked-results"></a>
 ### Toolset ブリッジ — ConfigSettings：型どおりの値とマスクされた結果
@@ -1342,9 +1342,9 @@ Toolset ブリッジコマンドを実装する際の調査用コマンド。通
 | `RunAutomationSpec` | UE Automation Spec を名前で実行し、テストごとのレポート（`RunAutomationTest` と同じ契約）を返す |
 | `GetAutomationTestStatus` | Automation Test マネージャの現在状態を返す（既定はインライン） |
 | `StopAutomationTests` | 実行中の Automation Test バッチのキャンセルを要求 |
-| `RunEditorPythonScript` 🧩 | インライン Python スクリプト（`Script`。常に本文として扱い、ファイルのパスとしては読まない）または `.py` ファイル（`ScriptPath`。`Content` の下。相対パスは `Content` が起点。名前は小文字の `.py` で終わり、ほかに `.py` を含まない。`AdditionalPythonScriptDirectories` で場所を広げられる）を実行。`PythonScriptPlugin` 必須 |
-| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行。`EditorExecute` と `EditorUtilityBlueprintExecute` が必要。後者は DefaultDenied で、付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照） |
-| `RunNamedEditorCommand` | `GUnrealEd->Exec` 経由で名前付き Editor コンソールコマンドを実行 |
+| `RunEditorPythonScript` 🧩 | インライン Python スクリプト（`Script`。常に本文として扱い、ファイルのパスとしては読まない）または `.py` ファイル（`ScriptPath`。`Content` の下。相対パスは `Content` が起点。名前は小文字の `.py` で終わり、ほかに `.py` を含まない。`AdditionalPythonScriptDirectories` で場所を広げられる）を実行。`PythonScriptPlugin` 必須。処理の中身にかかわらず、`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RunEditorUtilityBlueprint` | 指定 Editor Utility Blueprint を実行。`EditorExecute` と `EditorUtilityBlueprintExecute` が必要。後者は DefaultDenied で、付与すると任意の処理の実行を許すことになります（[Safety & Capabilities](safety.md#エディタ操作) を参照）。処理の中身にかかわらず、`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RunNamedEditorCommand` | `GUnrealEd->Exec` 経由で名前付き Editor コンソールコマンドを実行。処理の中身にかかわらず、`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 > **`RunEditorPythonScript` は、長引いたスクリプトを打ち切れます。** 省略可能な `AbortAfterSeconds` は `0`〜`1800` の整数です。`0` は打ち切らない意味で、省略するか `null` を渡すと ini の既定（`[UAIP.Python] DefaultAbortAfterSeconds`、これ自体の既定は `0`。[設定](config.md#uaippython--runeditorpythonscript-の既定の打ち切り期限) を参照）が使われます。期限が過ぎると、ゲームスレッド上でスクリプトの中に例外が送られ、スクリプトが止まるまで 1 秒ごとに送り直されます。UE 5.9 では `AbortAfterSeconds` を使えません。[UE 5.9 での違い](#ue-59-での違い) を参照。
 >
@@ -1603,7 +1603,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 |---|---|
 | `OpenAsset` | 指定アセットをエディタで開く。レベルシーケンスを開くには `SequencerStructureEdit` も必要。エディタ状態の成果物は、フォーカス中のエディタのアセットを `ActiveAssetPath` として返す。⚠️ **非推奨のフィールド:** 同じ成果物の `ActiveTabId` もそのアセットのパスを持つ（`DumpEditorState` が同じ名前で返す Slate レイアウト識別子ではない）。2.0.0 でレイアウト識別子に切り替わるため、`ActiveAssetPath` を読むこと。成果物の `DeprecatedFields` 配列が同じことを機械可読な形で示す。エディタを `-uaip-active-tab-id-as-layout-id` 付きで起動すると、切り替え後の意味を先行して試せる（1.x の間だけ提供し、2.0.0 で削除）。UE 5.8 未満の、描画しないエディタでは、アセットエディタをメインウィンドウの中に開き、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。保存済みのレイアウトが別ウィンドウに置いたパネルを閉じて、`Result.Skipped` を付けて成功することもある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 |
 | `CloseAsset` | 指定アセットの全エディタを閉じる。レベルシーケンスを閉じるには `SequencerStructureEdit` と `EditorInspect` も必要。UE 5.8 未満の、描画しないエディタでは、`NotAllowed`（`Reason: Headless`）か `InternalError` で終わることがある。 [別ウィンドウが理由で断られるとき](#別ウィンドウが理由で断られるとき)を参照。 ⚠️ アセットエディタが閉じるのを断ったとき（多くは、Material などの未適用の変更を持っているか、Blueprint がブレークポイントで止まっているため）は、`NotAllowed` と `Result.Reason: AssetEditorRefusedToClose`、`Result.AssetEditorsStillOpen` で断る。これまでは閉じていないのに成功と答えていた。閉じたエディタは閉じたままになる（下の `Result` を参照）。変更を適用するか破棄してから（Blueprint なら実行を続けてから）、もう一度呼ぶ |
-| `SaveAsset` | 名指ししたアセットだけをディスクへ書き込む（`AssetEdit` 必要）。確認ダイアログを出さないため非対話でも完結する。World Partition のマップでは、そのマップの未保存の外部アクターのパッケージも一緒に書き込み、それらが未保存だったことを `Result.Warnings` で伝える。循環したマテリアルのアセットに届くパッケージは保存しない: 名指ししたパッケージのどれか 1 つでも当たれば、何も書き込まず `NotAllowed` で断る（[保存済みのマテリアルの循環](#saved-material-loops)を参照） |
+| `SaveAsset` | 名指ししたアセットだけをディスクへ書き込む（`AssetEdit` 必要）。確認ダイアログを出さないため非対話でも完結する。World Partition のマップでは、そのマップの未保存の外部アクターのパッケージも一緒に書き込み、それらが未保存だったことを `Result.Warnings` で伝える。循環したマテリアルのアセットに届くパッケージは保存しない: 名指ししたパッケージのどれか 1 つでも当たれば、何も書き込まず `NotAllowed` で断る（[保存済みのマテリアルの循環](#saved-material-loops)を参照）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | 🆓 `ListDirtyPackages` | 未保存の変更を持つパッケージを列挙する（保存前の事前確認用） |
 | 🆓 `SearchAssets` | パス・クラス・タグでアセットを検索 |
 | `CreateAsset` | 指定クラスの新規アセットを作成。レベルシーケンスの作成には `SequencerStructureEdit` も必要で、Play / Simulate セッション中は拒否される（`ToolsetEditDuringPlaySession` で解禁できる）。ViewModel Blueprint の作成は Play / Simulate セッション中は拒否され、解禁する方法はない。`AssetPath` に既にアセットがある場合（保存済みかどうか・クラスを問わない）は `InvalidParams` で断り、何も作らず既存のアセットにも触れず、上書き確認ダイアログも出ません。先に削除するか別のパスを指定してください。レジストリが既存アセットを把握している場合は、応答の `Result` にそのクラスが `ExistingClassName` として入ります。Factory が `ClassName` と違うクラスのアセットを作った場合、またはアセット種別ごとの後処理に失敗した場合は、作成したアセットを破棄してからエラーを返します。破棄できなかったときはエラーにその旨が書かれ、`Result.RemainingAssetPath` が残っている場所を示します。要求した種類を無視して常に普通の Blueprint を作る汎用の Blueprint Factory は、特定の種類の Blueprint では候補から外れます（`/Script/Engine.Blueprint` 自体では今までどおり使えます）。`/Script/Engine.Blueprint` を指定した次の 2 つの要求は、何も作る前に `InvalidParams` で断ります。汎用の Factory は、そのままだと別の種類のアセットを、その種類に必要な検査を通さずに作ってしまうためです。エンジンが専用の Blueprint の種類を対応付けている `FactoryParams.ParentClass`（Animation Instance の派生は Animation Blueprint、User Widget の派生は Widget Blueprint など）には、代わりに使うクラスをメッセージと `Result.RequiredClassName` で返します（例: `/Script/Engine.AnimBlueprint`。そのクラスの Factory と受け取る `FactoryParams` は `ListFactoriesForClass` で調べられます）。`UControlRig` の派生を `ParentClass` に渡した場合は、使うべき Control Rig のクラスを挙げるメッセージで断ります（`Result.RequiredClassName` は付きません）。Actor など専用の種類が要らない親と、`ParentClass` の省略は、今までどおり作れます。Control Rig については [Control Rig アセットの形式](#control-rig-アセットの形式) を参照。親を指定した MaterialInstanceConstant の作成で、親の鎖が循環している（または読み込み済みの別のマテリアルインスタンスに循環がある）場合は、`Result.Reason` なしの `InvalidParams` で断り、何も残しません — [マテリアルインスタンスの `Parent` の書き込み](#material-parent-refusals) を参照 |
@@ -1647,8 +1647,8 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | 🆓 `GetManagedPackageList` | 指定 `PrimaryAssetId` が管理するパッケージ一覧を取得する |
 | 🆓 `GetPrimaryAssetLoadList` | 指定 Bundle 条件下で実際にロードされるオブジェクトパスを解決する |
 | 🆓 `GetLoadedPrimaryAssets` | 現在ロード中/ロード予定の `PrimaryAssetId` とそのロード済み Bundle 状態を取得する |
-| `AddPrimaryAssetType`（要 `PrimaryAssetTypeRegistrationCreate`） | `PrimaryAssetType` を `PrimaryAssetTypesToScan` に追加（`DefaultGame.ini` へ永続化）し即座にスキャンする |
-| `RemovePrimaryAssetType`（要 `PrimaryAssetTypeRegistrationDelete`） | `PrimaryAssetType` を `PrimaryAssetTypesToScan` から削除（永続化）する。アセットが存在する場合は `Force` 指定がない限り拒否 |
+| `AddPrimaryAssetType`（要 `PrimaryAssetTypeRegistrationCreate`） | `PrimaryAssetType` を `PrimaryAssetTypesToScan` に追加（`DefaultGame.ini` へ永続化）し即座にスキャンする。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RemovePrimaryAssetType`（要 `PrimaryAssetTypeRegistrationDelete`） | `PrimaryAssetType` を `PrimaryAssetTypesToScan` から削除（永続化）する。アセットが存在する場合は `Force` 指定がない限り拒否。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `SetPrimaryAssetRules`（要 `PrimaryAssetRuleOverrideEdit`） | 指定 `PrimaryAssetId` の Rule をメモリ内のみ一時的に上書きする（非永続） |
 | `LoadPrimaryAsset`（要 `PrimaryAssetLoad`） | `PrimaryAsset` を明示的にメモリへロードする（ノンブロッキング、PIE中も許可） |
 | `UnloadPrimaryAsset`（要 `PrimaryAssetUnload`） | `PrimaryAsset` を明示的にメモリからアンロードする（PIE中は拒否） |
@@ -2231,7 +2231,7 @@ Widget Blueprint 編集 — ツリー・変数・アニメーション・バイ�
 
 | コマンド | 説明 |
 |---|---|
-| `CreateWidgetBlueprint` | Widget Blueprint アセットを新規作成 |
+| `CreateWidgetBlueprint` | Widget Blueprint アセットを新規作成。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `AddWidget` | Widget Blueprint ツリーにウィジェットを追加 |
 | `RemoveWidget` | ツリーからウィジェットを削除 |
 | `MoveWidget` | ウィジェットを同一パネル内で並び替え / 別パネルへ移動 |
@@ -2273,7 +2273,7 @@ PIE または Simulate の間も、読み取りコマンド `GetNamedSlots`・`G
 
 ### Toolset ブリッジ（13）🧩
 
-`UMGToolSet` プラグイン経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.UMG.*`。UE 5.8+ と `UMGToolSet` プラグインが必要です。
+`UMGToolSet` プラグイン経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.UMG.*`。UE 5.8+ と `UMGToolSet` プラグインが必要です。`DisableSave` が有効なときは、`Toolset.Editor.UMG.CreateWidgetBlueprint` を、Toolset を呼ぶ前に `PolicyViolation` で拒否します。
 
 > **⚠️ Breaking change — このうち 2 件は呼び出せません：`Toolset.Editor.UMG.ReparentWidgetBlueprint` と `Toolset.Editor.UMG.SetWidgetAsVariable`。** `UMGToolSet` はどちらの名前の tool も宣言していません。`SetWidgetAsVariable` については、toolset が宣言している `ToggleWidgetAsVariable` はフラグを**指定した値へ設定するのではなく反転させる**ため、そこへ寄せると「到達はするが違うことをする」状態になります。2 件とも `Available: false` と `UnavailableDetail: "DelegationTargetMissing"` を返すようになりました。**`UMGToolSet` プラグインを有効にしても解決しません。** ネイティブの **`UAIP.Editor.UMG.ReparentWidgetBlueprint`** と **`UAIP.Editor.UMG.SetWidgetAsVariable`** が同じ操作をプラグインなしで行います。
 
@@ -2328,10 +2328,10 @@ Material グラフ編集とパラメータ管理。
 |---|---|
 | `ListGameplayTags` | 全タグ一覧（ネイティブ含有・親タグ・ソースでフィルタ）— 最大 2048 件 |
 | `GetGameplayTagInfo` | タグ詳細（Comment・Source・bIsNative・bIsRestrictedTag・親子関係） |
-| `AddGameplayTag` | 通常タグを INI に追加 |
-| `AddRestrictedGameplayTag` | Restricted タグを RestrictedTagList INI に追加 |
-| `RemoveGameplayTag` | タグを INI から削除（子タグ / ネイティブタグ保護） |
-| `RenameGameplayTag` | タグ名を変更（任意でアセット参照も更新） |
+| `AddGameplayTag` | 通常タグを INI に追加。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `AddRestrictedGameplayTag` | Restricted タグを RestrictedTagList INI に追加。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RemoveGameplayTag` | タグを INI から削除（子タグ / ネイティブタグ保護）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `RenameGameplayTag` | タグ名を変更（任意でアセット参照も更新）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `FindGameplayTagReferencers` | タグを参照するアセット一覧 | `IncludeSecretValues` と他の 2 つの許可がそろわないと、秘密または秘密を含みうるタグを外し、一致の有無によらず `Result.SecretTagsExcluded: true` を付けます
 
 ### Toolset ブリッジ — GameplayTags（6 件）🧩
@@ -2343,9 +2343,9 @@ Material グラフ編集とパラメータ管理。
 | `Toolset.Editor.GameplayTags.ListTags` | 登録済みタグ一覧（`ParentTag` 指定でその子孫に限定、最大 2048 件） |
 | `Toolset.Editor.GameplayTags.GetTagInfo` | 単一タグの詳細 — Comment・Source・Children |
 | `Toolset.Editor.GameplayTags.FindReferencersByTag` | タグを参照するアセットを検索（最大 256 パス） |
-| `Toolset.Editor.GameplayTags.AddTag` | 既存の `.ini` タグソースにタグを追加（`GameplayTagEdit` 必要） |
-| `Toolset.Editor.GameplayTags.RemoveTag` | タグをプロジェクトタグテーブルから削除。アセット参照は更新**されない**（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要） |
-| `Toolset.Editor.GameplayTags.RenameTag` | INI 上のみのリネーム。参照更新もリダイレクト登録も行わないため、通常はネイティブの `RenameGameplayTag` を推奨（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要） |
+| `Toolset.Editor.GameplayTags.AddTag` | 既存の `.ini` タグソースにタグを追加（`GameplayTagEdit` 必要）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
+| `Toolset.Editor.GameplayTags.RemoveTag` | タグをプロジェクトタグテーブルから削除。アセット参照は更新**されない**（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
+| `Toolset.Editor.GameplayTags.RenameTag` | INI 上のみのリネーム。参照更新もリダイレクト登録も行わないため、通常はネイティブの `RenameGameplayTag` を推奨（`GameplayTagEdit` 必要。Restricted タグの場合は `GameplayTagRestrictedEdit` も必要）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 
 > **Note — プロジェクト自身の `Config/` の外への書き込みには `GameplayTagExternalSourceEdit` が必要です**: `AddGameplayTag` / `AddRestrictedGameplayTag` / `RemoveGameplayTag` / `RenameGameplayTag` と、Toolset の `AddTag` / `RemoveTag` / `RenameTag` は、実際に書き込む場所を何も変更する前に解決します。書き込み先がプロジェクト自身の `Config/` の外 — エンジンのプラグイン、Fab やサードパーティのプラグイン、**プロジェクト自身のゲームプラグインや Game Feature プラグインを含む** — の場合、`GameplayTagEdit` / `GameplayTagRestrictedEdit` に加えて DefaultDenied の `GameplayTagExternalSourceEdit` が必要になり、無ければ `CapabilityNotAvailable` で拒否されその名前が示されます。⚠️ **挙動の変化**: プラグインが持つ置き場へのタグの追加・リネームは、これまで `GameplayTagEdit` だけで行えましたが、`GameplayTagExternalSourceEdit` も必要になりました。プラグインの検索パス経由で見つかる Restricted な置き場で、書き込み先が実際の読み込み元と一致しないものは、代わりに `NotAllowed` で無条件に拒否されます — 書き込み先が読み込み元と異なる場所になってしまうため、Capability を付与しても解消しません。境界の判定はパスの文字列だけで行われ、`Config/` の中にシンボリックリンクやジャンクションで外部を差し込んでいても、内側として扱われます。詳細は [Safety & Capabilities — Gameplay systems](safety.md#ゲームプレイシステム)。
 >
@@ -2366,7 +2366,7 @@ GameFeature Plugin 管理。`GameFeatures` + `GameFeaturesEditor` プラグイ�
 | `ListGameFeatures` 🧩 | GameFeature Plugin 一覧（`FilterState`：All / Installed / Mounted / Registered / Loaded / Active） |
 | `GetGameFeatureInfo` 🧩 | GFP 詳細（State・Actions・依存関係）。`PluginName` で指定し、プラグインマネージャーが知っているプラグインのときは、アーティファクトに `DeletionRequiredCapabilities` と `DeletionRefusedReason` も入る。表の下の注記を参照 |
 | `GetGameFeatureActions` 🧩 | GameFeature Plugin の `UGameFeatureData` が宣言する Action 一覧 |
-| `CreateGameFeaturePlugin` 🧩 | プロジェクトの `Plugins/GameFeatures/` の下に新しい GameFeature Plugin を作り、Game Feature サブシステムに登録して `InitialState` まで進める。表の下の注記を参照 |
+| `CreateGameFeaturePlugin` 🧩 | プロジェクトの `Plugins/GameFeatures/` の下に新しい GameFeature Plugin を作り、Game Feature サブシステムに登録して `InitialState` まで進める。表の下の注記を参照。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `DeleteGameFeaturePlugin` 🧩 | プロジェクトの `Plugins/GameFeatures/` にあるコンテンツのみの GameFeature Plugin を削除。`GameFeatureDelete` が必要。フォルダに別のプラグインやリンクがある、別のプラグインの中にある、またはリンク経由で届くときは、`GameFeatureNestedPluginDelete` / `GameFeatureLinkedPluginDelete` も必要。`Plugins/` の下だが `Plugins/GameFeatures/` の外にあるプラグインは `GameFeatureOutsidePluginDelete`、中のフォルダを一覧にできなかったときは `GameFeatureUnscannedPluginDelete` も必要。`DisableSave` が有効なときは `PolicyViolation` で拒否。表の下の注記を参照 |
 
 > **`CreateGameFeaturePlugin`** には `GameFeatureCreate` と `PluginName`（英字で始まり、英数字と `_` を合わせて最大 64 文字）が必要です。省略可能な `OutputPath` の既定はプロジェクトの `Plugins/GameFeatures/` で、相対パスで指定するとプロジェクトルートが基準になります（`Plugins/GameFeatures/Combat` なら、`Plugins/GameFeatures/Combat/<PluginName>/` に作成）。パスは `Plugins/GameFeatures` かその下で、既にあるプラグインの中ではない場所に限ります。外のパスや、実際の場所が外になるパスは `NotAllowed` で断られます（広げる設定はありません）。省略可能な `InitialState`（`Installed` / `Registered` / `Loaded` / `Active`。既定は `Active`）は、作成後に進める状態で、再起動後に始まる状態でもあります。プラグインには同名の GameFeature データのアセットが作られ、作成したセッションのうちに（通常は数秒以内）GameFeature として登録されます。エディタを再起動しても同じように登録されます。`.uproject` は変更しません。
@@ -2563,12 +2563,12 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 
 | コマンド | 説明 |
 |---|---|
-| `ConstructNiagaraBPWrapperFromSystem` 🧩 | NiagaraSystem アセットのユーザー変数を Blueprint 変数として持つ AActor BP ラッパーを生成する（Two-Phase Commit） |
-| `ConstructNiagaraBPWrapperFromComponent` 🧩 | エディタワールド上のアクターの NiagaraComponent からコンポーネント変数オーバーライド値を保持した BP ラッパーを生成する（Two-Phase Commit） |
+| `ConstructNiagaraBPWrapperFromSystem` 🧩 | NiagaraSystem アセットのユーザー変数を Blueprint 変数として持つ AActor BP ラッパーを生成する（Two-Phase Commit）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `ConstructNiagaraBPWrapperFromComponent` 🧩 | エディタワールド上のアクターの NiagaraComponent からコンポーネント変数オーバーライド値を保持した BP ラッパーを生成する（Two-Phase Commit）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 ### Toolset ブリッジ（45）🧩
 
-`NiagaraToolsets` プラグイン（UE 5.8+ Experimental）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.Niagara.*`。グループ：Info（2）/ Blueprint（2）/ System Schema（12）/ Topology（5）/ Data（5）/ Edit-1（8）/ Edit-2（8）/ Diagnostic（3）。
+`NiagaraToolsets` プラグイン（UE 5.8+ Experimental）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.Niagara.*`。グループ：Info（2）/ Blueprint（2）/ System Schema（12）/ Topology（5）/ Data（5）/ Edit-1（8）/ Edit-2（8）/ Diagnostic（3）。`DisableSave` が有効なときは、`ConstructNiagaraBPWrapperFromSystem` と `ConstructNiagaraBPWrapperFromComponent` を、Toolset を呼ぶ前に `PolicyViolation` で拒否します。
 
 > **⚠️ 破壊的変更 — `Toolset.Editor.Niagara.SetRendererData` が要求する Capability が `NiagaraStackEdit` になりました**（ネイティブ版と同じ名前）。従来は `NiagaraEmitterEdit` を要求していたため、運用者が `NiagaraStackEdit` を閉じてもブリッジ経由で同じ書き込みが通っていました。**`NiagaraEmitterEdit` だけを付与していたセッションはこのコマンドを使えなくなります** — `NiagaraStackEdit` を追加してください。
 >
@@ -2610,7 +2610,7 @@ Physics Asset 編集 — ボディ・シェイプ・コンストレイント。
 
 | コマンド | 説明 |
 |---|---|
-| `CreatePhysicsAsset` | SkeletalMesh から Physics Asset を生成・リンク |
+| `CreatePhysicsAsset` | SkeletalMesh から Physics Asset を生成・リンク。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `GetPhysicsAssetSummary` | ボディ数・コンストレイント数などのサマリ |
 | `ValidatePhysicsAsset` | 孤立コンストレイント・形状なしボディなどの問題を検出 |
 
@@ -2659,7 +2659,7 @@ Physics Asset 編集 — ボディ・シェイプ・コンストレイント。
 
 ### Toolset ブリッジ（17）🧩
 
-`PhysicsToolsets` プラグイン（UE 5.8+ Experimental）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.Physics.*`。
+`PhysicsToolsets` プラグイン（UE 5.8+ Experimental）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.Physics.*`。`DisableSave` が有効なときは、`Toolset.Editor.Physics.CreateFromMesh` を、Toolset を呼ぶ前に `PolicyViolation` で拒否します。
 
 ---
 
@@ -2704,16 +2704,16 @@ Chaos Cloth Asset 編集と `ChaosClothAssetToolset` ブリッジ（UE 5.8, Expe
 
 | コマンド | 説明 |
 |---|---|
-| `CreateClothingAsset` | Skeletal Mesh から Clothing Asset を作成 |
+| `CreateClothingAsset` | Skeletal Mesh から Clothing Asset を作成。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `AssignClothingToSection` | Clothing Asset を Skeletal Mesh の LOD/セクションにバインド |
 | `RemoveClothingFromSection` | セクションから Clothing Asset のバインドを解除（破壊的・不可逆） |
 | `ListClothingAssets` | Skeletal Mesh にバインド済みの Clothing Asset 一覧 |
 | `GetSectionClothing` | 指定した LOD/セクションにバインドされている Clothing Asset を取得 |
-| `ConvertClothingAssetCommonToChaosClothAsset` | legacy `UClothingAssetCommon` を `UChaosClothAsset` に変換（Experimental、LOD0のみ） |
+| `ConvertClothingAssetCommonToChaosClothAsset` | legacy `UClothingAssetCommon` を `UChaosClothAsset` に変換（Experimental、LOD0のみ）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `GetClothAssetInfo` | LOD数・Sim/Render Mesh頂点数・参照している `UDataflow` アセットパス・Weight Map属性名一覧を取得 |
 | `SetClothWeightMapVertexValues` | Weight Map ノードの頂点重み配列を直接設定（破壊的） |
 | `SetClothMeshImportSource` | Import Dataflow ノード（`SkeletalMeshImport`/`StaticMeshImport`）にインポート元の SkeletalMesh/StaticMesh 参照を設定。ノード種別は自動判定、既存参照の上書きには `AllowOverwrite` が必要（破壊的） |
-| `CreateLegacyClothingAsset` | 既存 SkeletalMesh の描画セクションからシミュレーションメッシュを抽出し、新規 legacy `UClothingAssetCommon` を作成 |
+| `CreateLegacyClothingAsset` | 既存 SkeletalMesh の描画セクションからシミュレーションメッシュを抽出し、新規 legacy `UClothingAssetCommon` を作成。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 `GetClothAssetInfo` が返す `UDataflow` 参照パスを `UAIP.Editor.Dataflow.*` コマンドに渡すことで、Weight Map・シミュレーション設定ノードのプロパティを汎用的に編集できます。
 
@@ -2725,12 +2725,12 @@ Chaos Cloth Asset 編集と `ChaosClothAssetToolset` ブリッジ（UE 5.8, Expe
 
 | コマンド | 説明 |
 |---|---|
-| `Toolset.Editor.ChaosClothAsset.CreateClothingAsset` | `ChaosClothAssetToolset` への委譲 |
+| `Toolset.Editor.ChaosClothAsset.CreateClothingAsset` | `ChaosClothAssetToolset` への委譲。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 | `Toolset.Editor.ChaosClothAsset.AssignClothingToSection` | `ChaosClothAssetToolset` への委譲 |
 | `Toolset.Editor.ChaosClothAsset.RemoveClothingFromSection` | `ChaosClothAssetToolset` への委譲 |
 | `Toolset.Editor.ChaosClothAsset.ListClothingAssets` | `ChaosClothAssetToolset` への委譲 |
 | `Toolset.Editor.ChaosClothAsset.GetSectionClothing` | `ChaosClothAssetToolset` への委譲 |
-| `Toolset.Editor.ChaosClothAsset.ConvertClothingAssetCommonToChaosClothAsset` | `ChaosClothAssetToolset` への委譲 |
+| `Toolset.Editor.ChaosClothAsset.ConvertClothingAssetCommonToChaosClothAsset` | `ChaosClothAssetToolset` への委譲。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 
 ---
 
@@ -2941,7 +2941,7 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 
 | コマンド | 説明 |
 |---|---|
-| `CreateMetaHumanCharacter` | デフォルトテンプレートから MetaHuman キャラクターアセットを新規作成しディスクへ書き出し（パッケージパスは `/Game/` 配下必須、`MetaHumanAssetCreate` 必須） |
+| `CreateMetaHumanCharacter` | デフォルトテンプレートから MetaHuman キャラクターアセットを新規作成しディスクへ書き出し（パッケージパスは `/Game/` 配下必須、`MetaHumanAssetCreate` 必須）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 #### 体型・肌・眼（8）
 
@@ -2977,10 +2977,10 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | `SetFaceModelCoefficients` ⬆️ | フェイスモデルの係数を書き込み（配列長は `GetFaceModelCoefficients` の値と完全一致が必要、それ以外は拒否） |
 | `GetFaceLandmarks` | 顔のランドマーク位置を JSON artifact として取得。配列内の位置が `TranslateFaceLandmarks` の指定するインデックスになる |
 | `TranslateFaceLandmarks` | 指定したランドマークを対応する差分だけ移動（1 件でも不正なら何も適用しない） |
-| `CommitFaceState` | 蓄積された造形編集をアセットへコミット（造形系コマンドは単体ではコミットしない） |
-| `ImportFaceFromDna` | プロジェクトディレクトリの下の `.dna` ファイルから顔を差し替え（相対パスはプロジェクトのルートが起点。`AdditionalReadDirectories` で場所を広げられる。`MetaHumanFileImport` 必須） |
-| `ImportFaceFromTemplate` | MetaHuman ヘッドと同一トポロジのテンプレートヘッドメッシュに顔をフィット |
-| `ImportFaceFromIdentity` | MetaHuman Identity アセットのコンフォーム済みメッシュに顔をフィット（Identity はコンフォーム済みである必要あり） |
+| `CommitFaceState` | 蓄積された造形編集をアセットへコミット（造形系コマンドは単体ではコミットしない）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `ImportFaceFromDna` | プロジェクトディレクトリの下の `.dna` ファイルから顔を差し替え（相対パスはプロジェクトのルートが起点。`AdditionalReadDirectories` で場所を広げられる。`MetaHumanFileImport` 必須）。取り込みに成功した時点で結果はキャラクターのアセットに入るので、`CommitFaceState` は要らない。アセットの保存は別の手順 |
+| `ImportFaceFromTemplate` | MetaHuman ヘッドと同一トポロジのテンプレートヘッドメッシュに顔をフィット。合わせ込みに成功した時点で結果はキャラクターのアセットに入るので、`CommitFaceState` は要らない。アセットの保存は別の手順 |
+| `ImportFaceFromIdentity` | MetaHuman Identity アセットのコンフォーム済みメッシュに顔をフィット（Identity はコンフォーム済みである必要あり）。合わせ込みに成功した時点で結果はキャラクターのアセットに入るので、`CommitFaceState` は要らない。アセットの保存は別の手順 |
 | `CompareFaceState` | 2 キャラクターの全対応頂点・頂点法線が `Tolerance` 以内かを判定（真偽値のみ、頂点単位の内訳は返さない） |
 
 #### コンフォームとフィッティング（10）
@@ -2992,7 +2992,7 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | `ConformFaceToTargetMeshes` ⬆️ | ターゲットメッシュへ寄せる非同期ソルブを開始。成功は「開始した」ことを意味するため `GetAsyncConformState` をポーリングする |
 | `AlignToTargetMeshes` ⬆️ | 形状を変えずに移動・回転・スケールでターゲットメッシュへ剛体アラインを開始。`ConformFaceToTargetMeshes` の前に実行する |
 | `RefineVerticesToTarget` ⬆️ | パラメトリックモデル単体では表現できない部分まで頂点を寄せるリファインを開始。コンフォーム完了後に実行する |
-| `CommitPosedStateAsAPose` ⬆️ | コンフォーム済みボディを MetaHuman A ポーズで評価し、そこから顔ステートを再構築（通常どおりポーズ・アニメーションできる状態にする） |
+| `CommitPosedStateAsAPose` ⬆️ | コンフォーム済みボディを MetaHuman A ポーズで評価し、そこから顔ステートを再構築（通常どおりポーズ・アニメーションできる状態にする）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `FitStateToTargetVertices` | 反復ソルブを使わず、MetaHuman ヘッドのトポロジ・頂点順の目標頂点へ 1 パスでヘッドをフィット |
 | `FitFaceFromBodyWithEyesTeethTemplate` ⬆️ | 現在の体型からヘッドを再構築し、眼と歯をテンプレートメッシュで置き換え |
 | `FitFaceFromBodyWithEyesTeethDna` ⬆️ | 同上（眼と歯は顔 DNA ファイルから取得）。ヘッド形状は体型由来のため顔のインポート手段ではない。`.dna` の場所は `ImportFaceFromDna` と同じ判定で、既定はプロジェクトの下、`AdditionalReadDirectories` で広げられる（`MetaHumanFileImport` 必須） |
@@ -3002,12 +3002,12 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 
 | コマンド | 説明 |
 |---|---|
-| `RequestTextureSources` | 高解像度フェイステクスチャの合成を開始し、リクエスト発行時点で返す。処理はバックグラウンドで数分継続する（`MetaHumanTextureSynthesisExecute` 必須） |
+| `RequestTextureSources` | 高解像度フェイステクスチャの合成を開始し、リクエスト発行時点で返す。処理はバックグラウンドで数分継続する（`MetaHumanTextureSynthesisExecute` 必須）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `GetTextureSourceState` | テクスチャ合成が実行中かどうか、および合成済みテクスチャを保持しているかをポーリング |
-| `RequestAutoRigging` | フェイスリグの生成を開始。⚠️ **キャラクターの顔データを Epic のクラウドリギングサービスへアップロードします** — リグはリモートで生成されてアセットへダウンロードされるため、Epic アカウントへのサインインとネットワーク接続が必要で、キャラクターデータはこのマシンの外へ出ます。リギングには通常数分かかるため `GetRiggingState` をポーリングする（`MetaHumanCloudRigExecute` 必須） |
+| `RequestAutoRigging` | フェイスリグの生成を開始。⚠️ **キャラクターの顔データを Epic のクラウドリギングサービスへアップロードします** — リグはリモートで生成されてアセットへダウンロードされるため、Epic アカウントへのサインインとネットワーク接続が必要で、キャラクターデータはこのマシンの外へ出ます。リギングには通常数分かかるため `GetRiggingState` をポーリングする（`MetaHumanCloudRigExecute` 必須）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `GetRiggingState` | リギング状態（`Unrigged` / `RigPending` / `Rigged`）をポーリング。リクエスト終了後に `Unrigged` ならば失敗（多くはサインインまたは接続の問題） |
 | `CanBuildMetaHuman` | `BuildMetaHuman` が当該キャラクターを受け付けるか、受け付けない場合は最初の未充足要件を返す。ビルド前に必ず呼ぶ |
-| `BuildMetaHuman` | キャラクターをコレクション・インスタンス・キャラクターブループリントとして新規サブフォルダに組み立てる。⚠️ **ビルド完了までゲームスレッドを占有します（数秒〜数分）。** エンジンが進捗ダイアログを表示して再描画を続けるため、エディタは応答しなくなるのではなく画面を見られる状態を保ちますが、ビルドが返るまで他のコマンドは一切実行されません。ビルドが長引くと HTTP トランスポート自体の非同期コマンドタイムアウト（120 秒）を超えることがあり、その場合 `Timeout` が返りますが、**エディタ側ではビルドが実行を継続している可能性があります**。すぐに再実行せず、まず `uaip_get_editor_status` を呼んで `RecommendedAction`（`WAIT` が期待値）に従ってください。artifact はビルドが実際に完了した後になって生成される場合があります。先に `CanBuildMetaHuman` を呼ぶこと（オートリギングと合成済みテクスチャが揃っていないビルドは必ず失敗します）。失敗時は出力フォルダ配下に作成されたアセットが削除されます。出力フォルダが既存の場合は拒否されます。ビルド実行中は他の MetaHuman コマンドが拒否されます（`MetaHumanBuild` 必須） |
+| `BuildMetaHuman` | キャラクターをコレクション・インスタンス・キャラクターブループリントとして新規サブフォルダに組み立てる。⚠️ **ビルド完了までゲームスレッドを占有します（数秒〜数分）。** エンジンが進捗ダイアログを表示して再描画を続けるため、エディタは応答しなくなるのではなく画面を見られる状態を保ちますが、ビルドが返るまで他のコマンドは一切実行されません。ビルドが長引くと HTTP トランスポート自体の非同期コマンドタイムアウト（120 秒）を超えることがあり、その場合 `Timeout` が返りますが、**エディタ側ではビルドが実行を継続している可能性があります**。すぐに再実行せず、まず `uaip_get_editor_status` を呼んで `RecommendedAction`（`WAIT` が期待値）に従ってください。artifact はビルドが実際に完了した後になって生成される場合があります。先に `CanBuildMetaHuman` を呼ぶこと（オートリギングと合成済みテクスチャが揃っていないビルドは必ず失敗します）。失敗時は出力フォルダ配下に作成されたアセットが削除されます。出力フォルダが既存の場合は拒否されます。ビルド実行中は他の MetaHuman コマンドが拒否されます（`MetaHumanBuild` 必須）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 #### プレビュー（3）
 
@@ -3049,12 +3049,12 @@ MetaHuman キャラクターのオーサリング — アセット作成、体�
 | `Toolset.Editor.MetaHuman.BeginEdit` | キャラクターに対する編集セッションを開き、他のブリッジコマンドが受け取るセッション参照を返す |
 | `Toolset.Editor.MetaHuman.EndEdit` | `BeginEdit` で開いたセッションを閉じ、キャラクターをエディタの編集対象から外す |
 | `Toolset.Editor.MetaHuman.GetBodyShape` | セッション対象キャラクターの簡易体型 4 値を返す |
-| `Toolset.Editor.MetaHuman.SetBodyShape` | 簡易体型 4 値を設定し、体型変更に伴うネック領域の再構築まで含めてコミット（範囲外の値は拒否されず Toolset 側でクランプされる — ネイティブコマンドとの唯一の挙動差） |
+| `Toolset.Editor.MetaHuman.SetBodyShape` | 簡易体型 4 値を設定し、体型変更に伴うネック領域の再構築まで含めてコミット（範囲外の値は拒否されず Toolset 側でクランプされる — ネイティブコマンドとの唯一の挙動差）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 | `Toolset.Editor.MetaHuman.GetSkinTone` | セッション対象キャラクターの肌トーン 2 値（明度・赤み）を返す |
-| `Toolset.Editor.MetaHuman.SetSkinTone` | 明度・赤みを設定して肌設定をコミット（その他の肌設定は変更しない） |
+| `Toolset.Editor.MetaHuman.SetSkinTone` | 明度・赤みを設定して肌設定をコミット（その他の肌設定は変更しない）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 | `Toolset.Editor.MetaHuman.GetEyeColor` | 右眼の虹彩プライマリカラーから読み取った色温度・明度を返す |
-| `Toolset.Editor.MetaHuman.SetEyeColor` | 1 つの眼色を両眼へ設定して眼設定をコミット（左右は常に一致する） |
-| `Toolset.Editor.MetaHuman.Create` | `/Game/` 配下に MetaHuman キャラクターアセットを新規作成し、その参照を返す（`MetaHumanAssetCreate` 必須） |
+| `Toolset.Editor.MetaHuman.SetEyeColor` | 1 つの眼色を両眼へ設定して眼設定をコミット（左右は常に一致する）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
+| `Toolset.Editor.MetaHuman.Create` | `/Game/` 配下に MetaHuman キャラクターアセットを新規作成し、その参照を返す（`MetaHumanAssetCreate` 必須）。`DisableSave` が有効なときは、Toolset を呼ぶ前に `PolicyViolation` で拒否 |
 
 ---
 
@@ -4312,7 +4312,7 @@ UE 5.8 の Control Rig アセットには 2 つの形式があります。ここ
 | Sequencer 問い合わせ | 4 | `GetSequencerControlRigs`・`GetSequencerControlsInfo`・`Get`/`SetControlRigTransformInSequencer` |
 | アニメーションモード設定 | 12 | `AnimModeGizmoScale`（`Scale` は旧ギズモの大きさに足すオフセットで、倍率ではない。範囲 -10〜150、既定 0。0 と負の値は受け付け、150 超・数値でない値・無限大は拒否される。ブリッジは動作中のエディタだけを変えて何も保存せず、UE 5.8 の既定ギズモは読まない。保存したいときは[ギズモの大きさ](#ギズモの大きさ2)のネイティブ 2 本を、既定ギズモには [`UAIP.Editor.Level.SetTransformGizmoSize`](#uaipeditorlevel) を使う）・`AnimModeHierarchy`・`AnimModeNulls`・`AnimModeHideManips`・`AnimModeOnlyRigSel`・`AnimModeLocalSpaces` の `Get`/`Set` |
 
-> ⚠️ **Control Rig のブリッジコマンド 5 本が書き込みの扱いになりました。** `SelectControl`・`ClearControlSelection`・`FrameControlSelection`・`SelectMirroredControls` はエディタの表示を変えるので、`SequencerPlaybackControl` が必要になりました。`ExportFBXFromRig` はファイルを書くので `SequencerFBXExport`（DefaultDenied）が必要です。書き出すファイルは `.fbx` で終わり、プロジェクトの `Saved` の下に置きます（相対パスは `Saved` が起点）。`AdditionalWriteDirectories` で場所を広げられます。`ImportFBXToRig` はプロジェクトの下の `.fbx` を読み、`AdditionalReadDirectories` で広げられます。範囲の外は `NotAllowed` で断られます。以前は `EditorInspect` だけで動きました。5 本とも、安全ポリシーが `ReadOnly` のときは断り、`Experimental` です。選択の 4 本は PIE や Simulate の間も動きますが、`ExportFBXFromRig` はそのときも断ります。[Safety & Capabilities](safety.md) を参照。
+> ⚠️ **Control Rig のブリッジコマンド 5 本が書き込みの扱いになりました。** `SelectControl`・`ClearControlSelection`・`FrameControlSelection`・`SelectMirroredControls` はエディタの表示を変えるので、`SequencerPlaybackControl` が必要になりました。`ExportFBXFromRig` はファイルを書くので `SequencerFBXExport`（DefaultDenied）が必要です。書き出すファイルは `.fbx` で終わり、プロジェクトの `Saved` の下に置きます（相対パスは `Saved` が起点）。`AdditionalWriteDirectories` で場所を広げられます。`ImportFBXToRig` はプロジェクトの下の `.fbx` を読み、`AdditionalReadDirectories` で広げられます。範囲の外は `NotAllowed` で断られます。以前は `EditorInspect` だけで動きました。5 本とも、安全ポリシーが `ReadOnly` のときは断り、`Experimental` です。選択の 4 本は PIE や Simulate の間も動きますが、`ExportFBXFromRig` はそのときも断ります。[Safety & Capabilities](safety.md) を参照。`DisableSave` が有効なときも、`ExportFBXFromRig` を、Toolset を呼ぶ前に `PolicyViolation` で拒否します。
 
 ---
 
@@ -4452,8 +4452,8 @@ Enhanced Input アセット編集 — Input Action と Input Mapping Context。�
 
 | コマンド | 説明 |
 |---|---|
-| `AddCueTag` | `GameplayCue.*` タグをプロジェクトタグテーブルに追加。`SourceName` は単一のファイル名（`.ini` は省略可。`../` などのパスは `InvalidParams`）。応答の `SourceName` は実際に書き込まれたソース名。ソースがプロジェクトの `Config/` の外にある場合は `GameplayTagExternalSourceEdit` も必要。既存のタグは `Conflict`。Restricted・C++・データテーブル由来のソースには追加不可（`InvalidParams`。通常の子タグを許可しない Restricted な親の配下は `NotAllowed`）。`Toolset.` 版も同様 |
-| `RemoveCueTag` | `SourceName` で指定したソースから `GameplayCue.*` タグを削除。そのソースに存在しない場合は `NotFound`。ほかの ini にも存在する場合は、該当ソース名を示して `NotAllowed` で拒否し、何も変更しない。プロジェクトの `Config/` 外のソースには `GameplayTagExternalSourceEdit`、Restricted タグには `GameplayTagRestrictedEdit` も必要。GameplayAbilities が無効な場合は `AbilityUnavailable`。C++ やデータテーブルにも登録されているタグは、応答の `TagStillRegistered` が `true` になる。`Toolset.` 版はソースを指定せず、タグを持つすべての ini から削除する（各ファイルに応じた権限が必要） |
+| `AddCueTag` | `GameplayCue.*` タグをプロジェクトタグテーブルに追加。`SourceName` は単一のファイル名（`.ini` は省略可。`../` などのパスは `InvalidParams`）。応答の `SourceName` は実際に書き込まれたソース名。ソースがプロジェクトの `Config/` の外にある場合は `GameplayTagExternalSourceEdit` も必要。既存のタグは `Conflict`。Restricted・C++・データテーブル由来のソースには追加不可（`InvalidParams`。通常の子タグを許可しない Restricted な親の配下は `NotAllowed`）。`Toolset.` 版も同様。`DisableSave` が有効なときは `PolicyViolation` で拒否（`Toolset.` 版も同じ） |
+| `RemoveCueTag` | `SourceName` で指定したソースから `GameplayCue.*` タグを削除。そのソースに存在しない場合は `NotFound`。ほかの ini にも存在する場合は、該当ソース名を示して `NotAllowed` で拒否し、何も変更しない。プロジェクトの `Config/` 外のソースには `GameplayTagExternalSourceEdit`、Restricted タグには `GameplayTagRestrictedEdit` も必要。GameplayAbilities が無効な場合は `AbilityUnavailable`。C++ やデータテーブルにも登録されているタグは、応答の `TagStillRegistered` が `true` になる。`Toolset.` 版はソースを指定せず、タグを持つすべての ini から削除する（各ファイルに応じた権限が必要）。`DisableSave` が有効なときは `PolicyViolation` で拒否（`Toolset.` 版も同じ） |
 | `ListCues` | 全 GameplayCue タグを列挙 |
 | `GetCueInfo` | GameplayCue タグの詳細と登録済み Cue Notify アセットを取得 |
 | `FindCueNotifyAssets` | タグを扱う Cue Notify アセットを検索 |
@@ -4463,7 +4463,7 @@ Enhanced Input アセット編集 — Input Action と Input Mapping Context。�
 
 ### Toolset ブリッジ（14）🧩
 
-`GASToolsets`（UE 5.8+）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.GAS.*`。グループ：Runtime 検査（6 件）— `GetAttributeValues` / `GetActiveEffects` / `GetGrantedAbilities` / `GetActiveTags` / `FindAttributeSetClasses` / `ListAttributes`、GameplayCue オーサリング（8 件）— `ListCues` / `GetCueInfo` / `FindCueNotifyAssets` / `FindCueTagsWithoutNotifies` / `ExecuteCueOnSelectedActor` / `CreateCueNotifyAsset` / `AddCueTag` / `RemoveCueTag`。UE 5.9 では `GetCueInfo` の `notifyType` を UAIP が埋め、`FindCueNotifyAssets` は使えません。[UE 5.9 での違い](#ue-59-での違い) を参照。
+`GASToolsets`（UE 5.8+）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.GAS.*`。グループ：Runtime 検査（6 件）— `GetAttributeValues` / `GetActiveEffects` / `GetGrantedAbilities` / `GetActiveTags` / `FindAttributeSetClasses` / `ListAttributes`、GameplayCue オーサリング（8 件）— `ListCues` / `GetCueInfo` / `FindCueNotifyAssets` / `FindCueTagsWithoutNotifies` / `ExecuteCueOnSelectedActor` / `CreateCueNotifyAsset` / `AddCueTag` / `RemoveCueTag`。UE 5.9 では `GetCueInfo` の `notifyType` を UAIP が埋め、`FindCueNotifyAssets` は使えません。[UE 5.9 での違い](#ue-59-での違い) を参照。`DisableSave` が有効なときは、`AddCueTag` と `RemoveCueTag` を、Toolset を呼ぶ前に `PolicyViolation` で拒否します。
 
 ---
 
@@ -4473,8 +4473,8 @@ Python コマンド拡張。`PythonScriptPlugin` が必要です。
 
 | コマンド | 説明 |
 |---|---|
-| `ReloadPythonCommands` 🧩 | コマンドディレクトリを再スキャンし既存ハンドラのディスクリプタをインプレース更新 |
-| *(動的コマンド)* 🧩 | `@uaip_command` デコレータで登録されたコマンド（名前はユーザースクリプトに依存） |
+| `ReloadPythonCommands` 🧩 | コマンドディレクトリを再スキャンし既存ハンドラのディスクリプタをインプレース更新。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| *(動的コマンド)* 🧩 | `@uaip_command` デコレータで登録されたコマンド（名前はユーザースクリプトに依存）。どれも、処理の中身にかかわらず、`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 ---
 
@@ -4488,7 +4488,7 @@ Sandbox セッションのライフサイクル管理。`FileSandbox` プラグ�
 | `GetSandboxChanges` 🧩 | アクティブな Sandbox 内の保留中変更一覧を取得 — `FilePath`・`ChangeKind`（Added / Edited / Removed）・`SizeBytes`・`TotalCount` |
 | `BeginSandboxSession` 🧩 | 新しい FileSandbox セッションを開始。以降のアセット書き込みは Sandbox にリダイレクトされる。`SandboxName` は英数字・`_`・`-` だけ。`NUL` などの予約名は `InvalidParams`。リンクで Sandbox のフォルダが許可された場所の外になるときは、セッションを閉じて `NotAllowed` を返し、サンドボックスが作ったものだけを消す（作成の前からあったフォルダ、ほかのファイル、リンクとその先は消さない。消し残しがあるときは応答の文が示す）。閉じられなかったときは何も消さず、動いたまま残り、`EndSandboxSession` で終える。UE 5.8 以降のみ |
 | `EndSandboxSession` 🧩 | アクティブな Sandbox セッションを終了。未コミットの変更は自動的に Revert される |
-| `CommitSandboxChanges` 🧩 | 選択した（または全ての）Sandbox 変更をディスクにフラッシュ。`CommittedFiles`・`SkippedFiles`・`CommittedCount` を返す |
+| `CommitSandboxChanges` 🧩 | 選択した（または全ての）Sandbox 変更をディスクにフラッシュ。`CommittedFiles`・`SkippedFiles`・`CommittedCount` を返す。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `RevertSandboxChanges` 🧩 | 保留中の Sandbox 変更を全て破棄（コミットしない） |
 
 ---
@@ -4928,8 +4928,8 @@ Subsonic オーディオイベントシステム向け `USubsonicEventCollection
 
 | コマンド | 説明 |
 |---|---|
-| `GenerateGroomFollicleMaskTexture` | 元の Groom 自身のパッケージの隣に新規の毛根マスク `UTexture2D` を作成し、そのピクセル生成を投入する。保証されるのは投入のみ — GPU での生成/読み戻しは以降の複数フレームにわたって完了するが、エンジンは完了シグナルを一切公開しない。生成したテクスチャを Groom へ紐付けはしない — 紐付けには `SetGroomCardsSource`/`SetGroomMeshesSource` を使用する |
-| `GenerateGroomStrandsTextures` | 選択した Layout が要求するスロット数分の新規ストランドテクスチャ（`UTexture2D`）を作成し、SkeletalMesh または StaticMesh に対してストランド形状をトレースして生成を投入する。投入のみ保証・自動紐付けなしという契約は `GenerateGroomFollicleMaskTexture` と同じ |
+| `GenerateGroomFollicleMaskTexture` | 元の Groom 自身のパッケージの隣に新規の毛根マスク `UTexture2D` を作成し、そのピクセル生成を投入する。保証されるのは投入のみ — GPU での生成/読み戻しは以降の複数フレームにわたって完了するが、エンジンは完了シグナルを一切公開しない。生成したテクスチャを Groom へ紐付けはしない — 紐付けには `SetGroomCardsSource`/`SetGroomMeshesSource` を使用する。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `GenerateGroomStrandsTextures` | 選択した Layout が要求するスロット数分の新規ストランドテクスチャ（`UTexture2D`）を作成し、SkeletalMesh または StaticMesh に対してストランド形状をトレースして生成を投入する。投入のみ保証・自動紐付けなしという契約は `GenerateGroomFollicleMaskTexture` と同じ。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 #### Curve editing & Dataflow（4 コマンド）
 
@@ -4944,8 +4944,8 @@ Subsonic オーディオイベントシステム向け `USubsonicEventCollection
 
 | コマンド | 説明 |
 |---|---|
-| `CreateGroomBinding` | Groom を対象の `USkeletalMesh` にバインドする新規 `UGroomBindingAsset` を作成し、ビルド完了まで待ってから結果を保存する。元メッシュ（Source）を省略すると、後で `BakeGroomRBFDeformation` に使えないバインディングになる。指定パスが既存アセットと衝突した場合は上書きせず別名（連番）で作成し、応答が実際のパスを報告する |
-| `CreateGeometryCacheGroomBinding` | `CreateGroomBinding` と同じ契約で、代わりに `UGeometryCache` へバインドする（このバインディング種別ではビルドは同期実行） |
+| `CreateGroomBinding` | Groom を対象の `USkeletalMesh` にバインドする新規 `UGroomBindingAsset` を作成し、ビルド完了まで待ってから結果を保存する。元メッシュ（Source）を省略すると、後で `BakeGroomRBFDeformation` に使えないバインディングになる。指定パスが既存アセットと衝突した場合は上書きせず別名（連番）で作成し、応答が実際のパスを報告する。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
+| `CreateGeometryCacheGroomBinding` | `CreateGroomBinding` と同じ契約で、代わりに `UGeometryCache` へバインドする（このバインディング種別ではビルドは同期実行）。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `RebuildGroomBinding` | 既存バインディングの派生データをその場で再ビルドし、ビルド完了まで待ってから応答する。同じバインディングを別のリクエストが既にビルド中の場合は待たずに即座に `TooManyRequests` を返す。再ビルドの失敗は元に戻せない — エンジンは再生成の前に既存の派生データを破棄するため |
 
 #### Import / Bake（2 コマンド）
@@ -4953,7 +4953,7 @@ Subsonic オーディオイベントシステム向け `USubsonicEventCollection
 | コマンド | Capability | 説明 |
 |---|---|---|
 | `ReimportGroom` | `GroomCurveEdit` | Groom のヘア記述を、元ファイル（省略時はアセット自身の既存の取り込みファイル）から新たに翻訳した内容で置き換え、派生データをその場で再ビルドする。元ファイルの翻訳自体が失敗した場合、アセットは変更されない。翻訳は成功したが後続の取り込み/再ビルドが失敗した場合、アセットの以前の内容が保たれる保証はない。対象が Dataflow アセットを参照している場合は `bAllowOverwrite` を指定して再取り込みする。元ファイル（`SourceFilePath` を省いたときは記録された取り込み元）はプロジェクトの下に置く（相対パスはプロジェクトのルートが起点）。`AdditionalReadDirectories` で広げられる。記録された取り込み元がネットワークのパス（`\\server\...`）のときは `InvalidParams` |
-| `BakeGroomRBFDeformation` | `GroomAssetCreate` | バインディングの RBF 変形を、そのバインディングの元 Groom から複製した（カード/メッシュのジオメトリを含む）新規の `UGroomAsset` へ焼き込む。元の Groom とバインディングは一切変更しない。バインディングが元/対象両方の SkeletalMesh を持ち、かつ全グループのデシメーションが無効（`VertexDecimation=1`、`CurveDecimation=1`）であることを要求し、満たさない場合は事前に拒否する。**検証可能な前提条件をすべて満たしていても、エンジン自身の RBF ルートデータ生成が予測不能な形で失敗し、エディタプロセスがクラッシュすることがある** — このコマンドが `GroomAssetCreate`（既定無効）の背後にあるのは、まさにこの残存リスクのためである |
+| `BakeGroomRBFDeformation` | `GroomAssetCreate` | バインディングの RBF 変形を、そのバインディングの元 Groom から複製した（カード/メッシュのジオメトリを含む）新規の `UGroomAsset` へ焼き込む。元の Groom とバインディングは一切変更しない。バインディングが元/対象両方の SkeletalMesh を持ち、かつ全グループのデシメーションが無効（`VertexDecimation=1`、`CurveDecimation=1`）であることを要求し、満たさない場合は事前に拒否する。**検証可能な前提条件をすべて満たしていても、エンジン自身の RBF ルートデータ生成が予測不能な形で失敗し、エディタプロセスがクラッシュすることがある** — このコマンドが `GroomAssetCreate`（既定無効）の背後にあるのは、まさにこの残存リスクのためである。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 
 ---
 
@@ -5133,7 +5133,7 @@ Simulate（`Simulate: true`）は、タブが別のタブの後ろにあって�
 | `PossessActor` | プレイヤーコントローラーにアクターを憑依させる |
 | `SetTimeScale` | アクティブなゲームワールドのグローバル時間スケールを設定 |
 | `QuitGame` | 実行中のゲームプロセスの正常終了をリクエスト（`RuntimeActorEdit` 必要）。PIE 実行中は PIE セッションを停止します。ゲームを実行していないエディタでは `ExecutionFailed` を返し、エディタは閉じません — `QuitGame` が終了させるのは実行中のゲームであってエディタではありません。エディタを閉じるには [`ShutdownEditor`](#uaipeditorworkspace)（`UAIP.Editor.Workspace.ShutdownEditor`）を使ってください。この場合、以前は何もせずに `Success: true` を返していました |
-| `ExecuteConsoleCommand` | アクティブなゲームワールドでコンソールコマンドを実行（`RuntimeConsoleCommandExecute` 必要） |
+| `ExecuteConsoleCommand` | アクティブなゲームワールドでコンソールコマンドを実行（`RuntimeConsoleCommandExecute` 必要）。処理の中身にかかわらず、`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `GetConsoleVariable` | ⚠️ `UAIP.Runtime.Engine.CVar.GetConsoleVariable` の**旧い名前**。呼ぶとそのコマンドが実行されます（`RuntimeCVarRead` 必要）。新しい名前を使ってください |
 | `SearchConsoleVariables` | ⚠️ `UAIP.Runtime.Engine.CVar.SearchConsoleVariables` の**旧い名前**。呼ぶとそのコマンドが実行されます（`RuntimeCVarRead` 必要）。新しい名前を使ってください |
 | `ListPlayWorlds` | エンジンがいま保持しているプレイワールドをすべて返します — `PIEInstance`、`NetMode`（`Standalone` / `DedicatedServer` / `ListenServer` / `Client`）、`MapName`、`bIsPrimaryPIEInstance`、および `Count`。プレイしていないときもエラーではなく空のリストを返すため、プレイ開始前に呼んでも安全です。パラメータは一切取りません。ここで返る値がそのまま `TargetNetRole` / `TargetPIEInstance` に渡せます。Capability 不要 |
@@ -5775,7 +5775,7 @@ Unreal Insights のトレース採取を制御するコマンド群。トレー�
 
 | コマンド | 説明 |
 |---|---|
-| `StartTrace` | 指定したチャネル / チャネルプリセットを有効にして UAIP 専用のトレースディレクトリへ採取を開始し、書き込み先のファイル名を返します。`Channels` は必須、`Label`・`MaxDurationSeconds`（既定 300、範囲 1〜3600）・`MaxFileSizeMB`（既定 448、範囲 1〜4096）は省略可。UAIP が既に開始しているトレースは再起動されず、追加分のチャネルを有効化して `AlreadyRunning` / `LimitsIgnored` を報告するだけです。**実効チャネル集合**（既に有効 ∪ 要求）がログテキストを記録し `AllowLogDump` が false の場合は `PolicyViolation` で拒否します（要求を通すためにチャネルを無効化することはありません）。同じ集合に、ポリシーが生ファイルの引き渡しを認めない内容が含まれる場合は、`Warnings` に該当チャネル名と設定名を含む `AttachDisabledByPolicy` を返します（持ち出す前提の採取を無駄に始めずに済みます）。両上限は 1 秒ごとの確認のため、サイズ上限は厳密な天井ではありません。既定値はこの超過分の余裕を見込んであるため、サイズ上限を指定せずに採取したトレースは `AnalyzeTrace` が受け付ける 512 MB に収まります。それより大きい上限を指定した場合は `TraceTooLargeToAnalyze` の警告を返します |
+| `StartTrace` | 指定したチャネル / チャネルプリセットを有効にして UAIP 専用のトレースディレクトリへ採取を開始し、書き込み先のファイル名を返します。`Channels` は必須、`Label`・`MaxDurationSeconds`（既定 300、範囲 1〜3600）・`MaxFileSizeMB`（既定 448、範囲 1〜4096）は省略可。UAIP が既に開始しているトレースは再起動されず、追加分のチャネルを有効化して `AlreadyRunning` / `LimitsIgnored` を報告するだけです。**実効チャネル集合**（既に有効 ∪ 要求）がログテキストを記録し `AllowLogDump` が false の場合は `PolicyViolation` で拒否します（要求を通すためにチャネルを無効化することはありません）。同じ集合に、ポリシーが生ファイルの引き渡しを認めない内容が含まれる場合は、`Warnings` に該当チャネル名と設定名を含む `AttachDisabledByPolicy` を返します（持ち出す前提の採取を無駄に始めずに済みます）。両上限は 1 秒ごとの確認のため、サイズ上限は厳密な天井ではありません。既定値はこの超過分の余裕を見込んであるため、サイズ上限を指定せずに採取したトレースは `AnalyzeTrace` が受け付ける 512 MB に収まります。それより大きい上限を指定した場合は `TraceTooLargeToAnalyze` の警告を返します。`DisableSave` が有効なときは `PolicyViolation` で拒否 |
 | `StopTrace` | UAIP が開始したトレースを停止し、`AttachTraceFile` が true なら採取した `.utrace` を artifact として引き渡します。停止は常に成功します（何も採取していなければ成功の no-op、停止直後に再度停止した場合も同じ no-op — エンジンはトレースの後始末が終わるまで接続を稼働中として報告し続けますが、呼び出し元から見れば既に終わっています。ファイルを引き渡せない場合も `AttachSkippedReason` を付けてスキップし停止自体は成功）。UAIP が開始していないトレースは停止せず `NotAllowed` を返します。⚠️ ファイルの添付は、チャネル構成に関わらず**プロセスのコマンドラインを必ず開示します**。採取中にチャネル集合が変更されたトレース、未分類チャネルを含む集合、64 MB を超えるファイルは添付を拒否します。ログテキストを含む集合には `AllowLogDump`、ホスト側パス / 画面内容 / ネットワークアドレスを含む集合には `AllowDisclosingTraceAttachment` が必要です（エディタではエンジンが log / screenshot チャネルを自分で有効化するため、通常は両方必要になります）。停止しただけでは採取ファイルは閉じられません — エンジンのトレースライタが少し遅れて別スレッドで閉じます — そのためファイルを要求した場合は最大 3 秒まで解放を待ち、それでも書き込み中なら `AttachSkippedReason: "TraceFileStillOpen"` を返します（少し待ってから再度要求する価値があります）。ファイルを要求しなかった場合は待機しません |
 | `PauseTrace` | 本モジュールが開始したトレースの採取を、停止せずに一時停止します。冪等（既に一時停止中なら `WasPaused: false`）、UAIP が開始したトレースが稼働していなければ成功の no-op、UAIP が開始していないトレースには `NotAllowed`。一時停止中もチャネル監視は動き続け、時間上限は実際に採取していた秒数のみを消費します |
 | `ResumeTrace` | `PauseTrace` で一時停止した採取を再開します。冪等（一時停止中でなければ `WasResumed: false`）、UAIP が開始していないトレースには `NotAllowed`。名前が `Channel` で終わらないチャネルが再開時に復帰しないというエンジン側の既知不具合があるため、復帰しなかったチャネルは `Warnings` に `ChannelNotRestoredAfterResume` として報告されます（`SetTraceChannels` で再有効化できます） |
