@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-23（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-25（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -971,14 +971,28 @@
 - **今すぐ試す:** 試験版（リリース候補）を UAIP 1.3.0 以降で使えます。Python 版が残るように、別のフォルダへ入れてください。手順と制限は [Bridge のリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) にあります。UAIP 2.0.0 は試験版を断るので、移るときに正式版を入れてください。
 
 ### ⚠️ 破壊的変更: 起動引数を理由に拒否された `uaip_reload_config` は `PolicyViolation` を返します
-- **現在:** `uaip_reload_config` が、審査で許されない追加の起動引数（`EditorExtraArgs`）を断るときは `InvalidParams` を返します。
-- **2.0.0:** `PolicyViolation` を返し、`Result.DeclineReason` に拒否の区分を入れます。引数の値は出しません。`.bat` / `.cmd` 経由でエディタを起動するときに、`cmd` のメタ文字で要素が割れる引数も同じ扱いで、`DeclineReason: CmdMetacharacter` になります。`allow_reload_*` が許さない変更を含む reload は、今と同じく `PolicyViolation` です。
-- **移行:** 拒否された reload の `ErrorCode` で分岐しているクライアントは、起動引数の拒否に `PolicyViolation` を受け付けてください。
+- **現在:** `uaip_reload_config` が、UAIP 自身の制限を外したり、別のファイルから UAIP の設定を読ませたりする追加の起動引数（`EditorExtraArgs`。`-uaip-` で始まるフラグや `-ini:UAIP:` など）か、そうした指定を含む `UProjectPath` を断るときは `InvalidParams` を返します。エンジンに何かを実行させる引数や、そう読まれうる `UProjectPath` などの拒否は、すでに `PolicyViolation` ですが、`Result.DeclineReason` はありません。
+- **2.0.0:** `PolicyViolation` を返し、`Result.DeclineReason` に拒否の区分を入れます。引数の値とパスは出しません。ただし、空白の直後に `-` か `/` がある `UProjectPath` の拒否には `Result.DeclineReason` がありません。空の要素、制御文字を含む要素、`-unattended`、`-nopause`、制御文字かダブルクォートを含む `UProjectPath` は、今と同じく `InvalidParams` です。`allow_reload_*` が許さない変更を含む reload は、今と同じく `PolicyViolation` です。`.bat` / `.cmd` 経由でエディタを起動するときに `cmd` のメタ文字で要素が割れる引数は、reload の応答には出ません。reload はこの理由では断らず、エディタを起動するツール呼び出しが `PolicyViolation` と `Result.DeclineReason: CmdMetacharacter` で断ります（1.3.x もこの引数を起動の時点で断りますが、`ErrorCode` の無いエラー文を返します）。
+- **移行:** 拒否された reload の `ErrorCode` で分岐しているクライアントは、起動引数と `UProjectPath` の拒否に `PolicyViolation` を受け付けてください。
+
+### ⚠️ 破壊的変更: 使えない設定を理由に拒否された `uaip_reload_config` は `ConfigValidationError` を返します
+- **現在:** `uaip_reload_config` は、`config.json` と環境変数から読んだ設定を使えないとき、今の設定を変えずに `InvalidParams` を返します。たとえば、JSON が壊れている、エンコーディングが不正、ファイルが 1 MiB を超える、中身がオブジェクトでない、bool 型のキーに `true` / `false` 以外の値がある、必須の値（`editor_path` / `uproject_path`）がどこにも設定されていない場合です。
+- **2.0.0:** 同じ場合に `ConfigValidationError` を返します。今の設定は変わりません。呼び出しの引数（`UProjectPath`・`EditorExtraArgs`）の値を理由にした拒否は、このコードにはなりません。
+- **移行:** 設定の誤りを `InvalidParams` で見分けているクライアントは、2.0.0 へ移るときに `ConfigValidationError` を受け付けてください。
 
 ### エディタの起動中の reload は断られます
-- **現在:** Bridge がエディタを起動中または再起動中に届いた `uaip_reload_config` は、そのことを理由には断られません。
+- **現在:** Bridge がエディタを起動中または再起動中に届いた `uaip_reload_config` は、そのことを理由には断られません（ほかの処理が実行中という理由で `PreconditionFailed` になることはあります。次の項目を参照）。
 - **2.0.0:** Bridge は何も変えずに断り、`LastReloadError` にも記録しません。起動や再起動が進行中なら `TooManyRequests` と `Result.DeclineReason: EditorLaunchInProgress` で、終わってからやり直します。起動の待ちが時間切れになってもエディタが未検証のままなら `NotAllowed` と `Result.DeclineReason: EditorLaunchUnverified` で、エディタが応答するのを待つか閉じてからやり直します。
 - **移行:** エディタを起動するツール呼び出しの直後に `uaip_reload_config` を呼ぶクライアントは、`TooManyRequests` でやり直してください。
+
+### ⚠️ 破壊的変更: `PreconditionFailed` で断られていた `uaip_reload_config` は `NotAllowed` か `TooManyRequests` を返します
+- **現在:** `uaip_reload_config` は、次のときに何も変えずに `PreconditionFailed` を返します。Bridge が起動していないエディタが動いている（応答の有無を問いません）、Bridge がつながっていないものがポートで応答している、エディタの再起動の途中で後継をまだ確認できていない、エディタのプロセスが入れ替わったと報告されていて未確認、ほかの処理（コマンド、エディタの起動や切り替え）が実行中。起動後に Bridge 自身のファイルが変わったときの拒否は `PolicyViolation` です（`allow_reload_bridge_code` が `true` の場合は `PreconditionFailed`）。
+- **2.0.0:** 次の 2 つに分かれます。上の「Bridge 自身のファイル」にあたるのは、2.0.0 では実行ファイルです。
+  - `NotAllowed`: Bridge が起動していないエディタが動いている、Bridge がつながっていないものがポートで応答している、エディタのプロセスが入れ替わって未確認、起動後に Bridge の実行ファイルが差し替えられた
+  - `TooManyRequests`: エディタの再起動の途中で後継をまだ確認できていない、ほかの処理が実行中（エディタの起動中や再起動中は、上の項目の `Result.DeclineReason` が付きます）
+
+  エディタの状態を理由にした拒否の文は変わりません。ほかの処理が実行中の場合と、実行ファイルが差し替えられた場合の文は、少し変わります。エディタ自身が終了を断ったときの応答は変わりません。
+- **移行:** reload の `PreconditionFailed` で分岐しているクライアントは、書き換えてください。`TooManyRequests` は、待ってからやり直します（再起動の途中なら、先にコマンドを 1 つ、再起動後のエディタに届けます）。`NotAllowed` は、拒否の文が案内する操作（エディタを閉じる、コマンドを 1 つ送って確認させる、AI クライアントを再接続する）をしてからやり直します。
 
 ### 利用ガイドは配置されなくなり、AI は `uaip_read_guide` で読みます
 - **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へ写し、AI クライアントに読み込ませます。
@@ -1043,3 +1057,4 @@
 - 2026-12-22: 統合が使えないために型を判定できないオブジェクトへの書き込みの拒否と、オブジェクトの複製やデリゲートの束縛をする書き込みに求める Capability を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
+- 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。

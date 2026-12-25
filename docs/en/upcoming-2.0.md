@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-23 (see "Update history" at the end)
+> Last updated: 2026-12-25 (see "Update history" at the end)
 
 ## About this page
 
@@ -973,14 +973,28 @@ Old and new names:
 - **Try it now:** A release candidate works with UAIP 1.3.0 and later. Install it into a separate folder so that the Python bridge stays; the steps and limits are in the [bridge's repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme). UAIP 2.0.0 refuses release candidates, so install the official version when you move.
 
 ### ⚠️ Breaking: a refused `uaip_reload_config` because of the launch arguments returns `PolicyViolation`
-- **Now:** When `uaip_reload_config` refuses the extra launch arguments (`EditorExtraArgs`) that the screening does not allow, it returns `InvalidParams`.
-- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument is never shown. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file is refused the same way, with `DeclineReason: CmdMetacharacter`. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now.
-- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument refusals.
+- **Now:** When `uaip_reload_config` refuses extra launch arguments (`EditorExtraArgs`) that lift UAIP's own restrictions or make it read its settings from another file (flags starting with `-uaip-`, `-ini:UAIP:` and the like), or a `UProjectPath` that carries one of these, it returns `InvalidParams`. Refusals such as those of arguments that make the engine run something, or of a `UProjectPath` that could be read that way, already return `PolicyViolation`, but without `Result.DeclineReason`.
+- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument and the path are never shown. The refusal of a `UProjectPath` with a `-` or `/` right after whitespace, however, has no `Result.DeclineReason`. Empty elements, elements with control characters, `-unattended`, `-nopause`, and a `UProjectPath` with a control character or a double quote still return `InvalidParams`, as they do now. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file does not show up in the reload answer: the reload does not refuse it for that reason, and the tool call that starts the editor refuses it with `PolicyViolation` and `Result.DeclineReason: CmdMetacharacter` (1.3.x also refuses such an argument when it starts the editor, but answers with an error text that has no `ErrorCode`).
+- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument and `UProjectPath` refusals.
+
+### ⚠️ Breaking: a refused `uaip_reload_config` because of an unusable configuration returns `ConfigValidationError`
+- **Now:** When `uaip_reload_config` cannot use the configuration it reads from `config.json` and the environment variables, it keeps the configuration in effect and returns `InvalidParams`. Examples are broken JSON, an invalid encoding, a file over 1 MiB, content that is not an object, a bool key with a value other than `true` / `false`, and a required value (`editor_path` / `uproject_path`) that is set nowhere.
+- **2.0.0:** The same cases return `ConfigValidationError`. The configuration in effect is unchanged. Refusals because of the value of an argument of the call (`UProjectPath`, `EditorExtraArgs`) do not get this code.
+- **Migrate:** If your client detects a configuration mistake by `InvalidParams`, accept `ConfigValidationError` when you move to 2.0.0.
 
 ### A reload while the editor is starting is refused
-- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason.
+- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason (it can still get `PreconditionFailed` because other work is running; see the next item).
 - **2.0.0:** The bridge refuses it, changing nothing, and records nothing in `LastReloadError`. While the launch or restart is in progress, the answer is `TooManyRequests` with `Result.DeclineReason: EditorLaunchInProgress`; try again after it finishes. When the wait for the launch has run out and the editor is still not verified, the answer is `NotAllowed` with `Result.DeclineReason: EditorLaunchUnverified`; wait for the editor to answer, or close it, then try again.
 - **Migrate:** If your client calls `uaip_reload_config` right after a tool call that starts the editor, retry on `TooManyRequests`.
+
+### ⚠️ Breaking: a `uaip_reload_config` that was refused with `PreconditionFailed` returns `NotAllowed` or `TooManyRequests`
+- **Now:** `uaip_reload_config` returns `PreconditionFailed`, changing nothing, in these cases: an editor that the bridge did not launch is running (whether it answers or not), something the bridge is not connected to answers on the port, the editor is in the middle of a restart and its successor is not confirmed yet, the editor process was reported as replaced and is not verified yet, or other work (a command, or an editor launch or switch) is running. The refusal because the bridge's own files changed after it started is `PolicyViolation` (`PreconditionFailed` when `allow_reload_bridge_code` is `true`).
+- **2.0.0:** The code is one of two. In 2.0.0, the bridge's own files above are its executable.
+  - `NotAllowed`: an editor that the bridge did not launch is running, something the bridge is not connected to answers on the port, the replaced editor process is not verified yet, or the bridge executable was replaced after the bridge started.
+  - `TooManyRequests`: the editor is in the middle of a restart and its successor is not confirmed yet, or other work is running (while the editor is starting or restarting, the answer carries the `Result.DeclineReason` of the item above).
+
+  The texts of the refusals about the state of the editor do not change. The texts for running work and for a replaced executable change slightly. The answer when the editor itself refuses to exit does not change.
+- **Migrate:** If your client branches on `PreconditionFailed` from a reload, change it. For `TooManyRequests`, wait and try again (during a restart, first send one command that reaches the restarted editor). For `NotAllowed`, do what the refusal text says (close the editor, send one command so that it gets verified, or reconnect the AI client), then try again.
 
 ### The usage guides are no longer deployed; the AI reads them through `uaip_read_guide`
 - **Now:** The installer and `check-guides` copy the usage guides into `~/.claude/` (or another place) for the AI client to load.
@@ -1045,3 +1059,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-22: Added the refusal of writes to an object whose type cannot be judged because an integration is not available, and the capabilities asked for by writes that copy an object or bind a delegate.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
 - 2026-12-23: Added the values that cannot be written back as they were read.
+- 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
