@@ -585,8 +585,8 @@ UAIP は購入や代理同意を行いません。商品の題名と説明文は
 
 | Capability | 有効になる操作 |
 |---|---|
-| `ViewModelBindingEdit` | WidgetBlueprint への View Binding / View Event の追加・削除・更新、ViewModel プロパティの追加・削除（`AddViewBinding`、`RemoveViewBinding`、`UpdateViewBinding`、`SetViewBindingEnabled`、`SetViewBindingConversionFunction`、`SetViewBindingExecutionMode`、`AddViewEvent`、`RemoveViewEvent`、`AddViewModelProperty`、`RemoveViewModelProperty`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューを書くときにも、`ViewModelSourceEdit` とあわせて要る。`AddViewModelProperty` には `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要 |
-| `ViewModelSourceEdit` | WidgetBlueprint への ViewModel 接続管理（`AddViewModelToWidget`、`RemoveViewModelFromWidget`、`RenameViewModelInWidget`、`ReparentViewModelInWidget`、`SetViewModelSource`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューを書くときにも、`ViewModelBindingEdit` とあわせて要る |
+| `ViewModelBindingEdit` | WidgetBlueprint への View Binding / View Event の追加・削除・更新、ViewModel プロパティの追加・削除（`AddViewBinding`、`RemoveViewBinding`、`UpdateViewBinding`、`SetViewBindingEnabled`、`SetViewBindingConversionFunction`、`SetViewBindingExecutionMode`、`AddViewEvent`、`RemoveViewEvent`、`AddViewModelProperty`、`RemoveViewModelProperty`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューと、ビューがウィジェットごとに持つ拡張を書くときにも、`ViewModelSourceEdit` とあわせて要る。`AddViewModelProperty` には `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要 |
+| `ViewModelSourceEdit` | WidgetBlueprint への ViewModel 接続管理（`AddViewModelToWidget`、`RemoveViewModelFromWidget`、`RenameViewModelInWidget`、`ReparentViewModelInWidget`、`SetViewModelSource`）。`SetAssetProperty` で WidgetBlueprint の MVVM のビューと、ビューがウィジェットごとに持つ拡張を書くときにも、`ViewModelBindingEdit` とあわせて要る |
 
 #### Curve 編集
 

@@ -585,8 +585,8 @@ These capabilities all require the `MetaHumanCharacter` plugin. They are split b
 
 | Capability | What it unlocks |
 |---|---|
-| `ViewModelBindingEdit` | Add / remove / update View Bindings and View Events on WidgetBlueprints; add / remove ViewModel properties (`AddViewBinding`, `RemoveViewBinding`, `UpdateViewBinding`, `SetViewBindingEnabled`, `SetViewBindingConversionFunction`, `SetViewBindingExecutionMode`, `AddViewEvent`, `RemoveViewEvent`, `AddViewModelProperty`, `RemoveViewModelProperty`). Also required, together with `ViewModelSourceEdit`, to write an MVVM view of a WidgetBlueprint through `SetAssetProperty`. `AddViewModelProperty` also needs `BlueprintVariableEdit` and `BlueprintGraphEdit` |
-| `ViewModelSourceEdit` | Wire and manage ViewModel connections in WidgetBlueprints (`AddViewModelToWidget`, `RemoveViewModelFromWidget`, `RenameViewModelInWidget`, `ReparentViewModelInWidget`, `SetViewModelSource`). Also required, together with `ViewModelBindingEdit`, to write an MVVM view of a WidgetBlueprint through `SetAssetProperty` |
+| `ViewModelBindingEdit` | Add / remove / update View Bindings and View Events on WidgetBlueprints; add / remove ViewModel properties (`AddViewBinding`, `RemoveViewBinding`, `UpdateViewBinding`, `SetViewBindingEnabled`, `SetViewBindingConversionFunction`, `SetViewBindingExecutionMode`, `AddViewEvent`, `RemoveViewEvent`, `AddViewModelProperty`, `RemoveViewModelProperty`). Also required, together with `ViewModelSourceEdit`, to write an MVVM view of a WidgetBlueprint, or an extension the view keeps for a widget, through `SetAssetProperty`. `AddViewModelProperty` also needs `BlueprintVariableEdit` and `BlueprintGraphEdit` |
+| `ViewModelSourceEdit` | Wire and manage ViewModel connections in WidgetBlueprints (`AddViewModelToWidget`, `RemoveViewModelFromWidget`, `RenameViewModelInWidget`, `ReparentViewModelInWidget`, `SetViewModelSource`). Also required, together with `ViewModelBindingEdit`, to write an MVVM view of a WidgetBlueprint, or an extension the view keeps for a widget, through `SetAssetProperty` |
 
 #### Curve editing
 
