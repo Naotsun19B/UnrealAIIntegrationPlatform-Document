@@ -256,7 +256,9 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 ### 専用コマンドで書くプロパティ
 
-プロパティや構造体のメンバーは、検証を行う専用コマンドに限定できます。そこへの汎用の書き込みは `InvalidParams`（`Reason: PropertyHasDedicatedCommands`）で断り、`Result.SuggestedCommands` に使うコマンドを挙げます。専用コマンド自身の Capability が求められます。`WriteRequirements` は、該当するメンバーを `MembersWithDedicatedCommands` に並べます。現時点で登録されたプロパティは無いため、この拒否はまだ起こりません。
+プロパティや構造体のメンバーは、検証を行う専用コマンドに限定できます。そこへの汎用の書き込みは `InvalidParams`（`Reason: PropertyHasDedicatedCommands`）で断り、`Result.SuggestedCommands` に使うコマンドを挙げます。専用コマンド自身の Capability が求められます。`WriteRequirements` は、該当するメンバーを `MembersWithDedicatedCommands` に並べます。
+
+値を持つ機能の側が管理していて、書くコマンドが無いメンバーもあります。それを含む汎用の書き込みは `InvalidParams`（`Reason: PropertyMaintainedByDomain`）で断り、`Result.SuggestedCommands` は付きません。そのメンバーを値から外して、残りを書いてください。`WriteRequirements` は、`MembersWithDedicatedCommands` に `IsMaintainedByDomain: true` を付けて並べます。
 
 ### DefaultAllow（デフォルトで有効）
 

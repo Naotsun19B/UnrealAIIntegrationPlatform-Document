@@ -256,7 +256,9 @@ Some types are judged by the UAIP integration that owns their domain: which capa
 
 ### Properties written through dedicated commands
 
-A property, or a member of a struct, can be reserved for commands that validate it. A generic write to it is refused with `InvalidParams` (`Reason: PropertyHasDedicatedCommands`) and `Result.SuggestedCommands` names the commands to use; their own capabilities apply. `WriteRequirements` lists such members in `MembersWithDedicatedCommands`. No property is registered this way at present, so you will not meet this refusal yet.
+A property, or a member of a struct, can be reserved for commands that validate it. A generic write to it is refused with `InvalidParams` (`Reason: PropertyHasDedicatedCommands`) and `Result.SuggestedCommands` names the commands to use; their own capabilities apply. `WriteRequirements` lists such members in `MembersWithDedicatedCommands`.
+
+A member can also be maintained by the feature that owns the value, with no command that writes it. A generic write that includes it is refused with `InvalidParams` (`Reason: PropertyMaintainedByDomain`) and no `Result.SuggestedCommands`; leave the member out of the value and write the rest. `WriteRequirements` lists it in `MembersWithDedicatedCommands` with `IsMaintainedByDomain: true`.
 
 ### DefaultAllow capabilities
 

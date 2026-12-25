@@ -343,15 +343,15 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 |---|---|
 | `RequiredCapabilities` | そのコマンド自身の書き込み経路が実際に照会する Capability 名。付与すれば実際に書けるようになる名前 |
 | `HeldCapabilities` / `MissingCapabilities` | 上記のうち、読み取りを発行したセッションが保有しているもの / していないもの |
-| `IsWritable` / `RefusalReason` | セッションが何を持っているかに関わらず、書き込みができるかどうか。プロパティの型とフラグに加え、専用コマンドに限定されたプロパティと、[使えない統合](#使えない統合と専用コマンドによる拒否)も含みます |
+| `IsWritable` / `RefusalReason` | セッションが何を持っているかに関わらず、書き込みができるかどうか。プロパティの型とフラグに加え、専用コマンドに限定されたプロパティやどのコマンドも書かないプロパティと、[使えない統合](#使えない統合と専用コマンドによる拒否)も含みます |
 | `WriteInputForm` | `TextOrJson` / `JsonOnly` / `None` — 値をどちらの入力欄で渡す必要があるか。`None` は `IsWritable: false` と対で返り、どの形式でも受け付けないこと（どの Capability を付与しても変わらないこと）を意味します |
 | `SuggestedCommands` | 案内できるコマンドがあるときだけ付きます。そのプロパティの専用コマンド、または一部の使えない統合では `UAIP.Core.ListIntegrations` |
-| `MembersWithDedicatedCommands` | 値の中で、専用コマンドでしか書けないメンバー。そのメンバーを含む値の書き込みは、`IsWritable` が `true` のままでも断られます。要素は `OwningType`・`PropertyName`・`SuggestedCommands`（使えるコマンドが無いときは省略）です。該当が無ければ空配列、値の中を調べなかったときは欄がありません（Anim Notify・Behavior Tree・World Conditions・Pose Search の読み取り、Niagara のスタック入力、書けない型の StateTree のルートパラメータ、パスを解決できなかった場合）。現時点で登録されたプロパティは無いため、今は空配列です |
+| `MembersWithDedicatedCommands` | 値の中で、専用コマンドでしか書けないメンバーと、どのコマンドも書かないメンバー。そのメンバーを含む値の書き込みは、`IsWritable` が `true` のままでも断られます。要素は `{OwningType, PropertyName, SuggestedCommands, IsMaintainedByDomain}` の形です。`IsMaintainedByDomain: true` は、値を持つ機能の側が管理していてどのコマンドも書かないメンバーにだけ付き、その `SuggestedCommands` は空です。ほかの要素にはこの印が無く、使えるコマンドが無いときは `SuggestedCommands` も省略します。こうした管理されるメンバーそのものを読むと、`IsWritable: false` になり、`RefusalReason` はどのコマンドも書かないことを述べます。該当が無ければ空配列、値の中を調べなかったときは欄がありません（Anim Notify・Behavior Tree・World Conditions・Pose Search の読み取り、Niagara のスタック入力、書けない型の StateTree のルートパラメータ、パスを解決できなかった場合） |
 | `IsDegraded` / `Limitations` | 報告の一部を判定できなかったときだけ付きます。`Limitations` の要素は `Reason` と `Fields`（影響を受けるキー）です。`Reason: OwningTypeDomainUnavailable`（対象の型の統合が使えないため、Capability の一覧にその統合が求める分が入らない）か `Reason: PropertyPathNotResolved`（パスを解決できず、値の中を調べなかった）です |
 
 一部のコマンドは独自の判定で書き込み可否を決めており、この報告を添えません。その場合は書き込みを試してください — 拒否の返答に不足している Capability 名が載ります。無いのは事前の案内だけで、進めなくなるわけではありません。
 
-**報告は、値を丸ごと書くときの上限です。** struct・配列など、メンバーを持つ値では、`RequiredCapabilities` に値全体を書くときに要るものを、型の全メンバーについて数えて挙げます。既定値でだけ編集できるメンバー（テンプレートではインスタンスでだけ編集できるメンバー）があれば `PropertyDefaultsOnlyEdit` が加わり、ドメイン固有の Capability が管理するメンバーがあればその Capability が加わります。`ValueJson` で一部のキーだけを書くときは、実際に書くメンバーの分だけが判定されるので、断りに挙がる Capability は報告より少ないことがあります。`MyStruct.X` や `Arr[0]` のようなパスを読んだときは、そのパスへ書くときと同じく、パスのすべての部分が要るものを挙げます。報告が不足として挙げたものを全て許可すれば書き込みは通ります。`IsWritable: false` と報告されたプロパティは、[コンストラクションスクリプトと子アクターの拒否](#writes-reverted-by-construction)と同じく、どの Capability でも開きません。
+**報告は、値を丸ごと書くときの上限です。** struct・配列など、メンバーを持つ値では、`RequiredCapabilities` に値全体を書くときに要るものを、型の全メンバーについて数えて挙げます。既定値でだけ編集できるメンバー（テンプレートではインスタンスでだけ編集できるメンバー）があれば `PropertyDefaultsOnlyEdit` が加わり、ドメイン固有の Capability が管理するメンバーがあればその Capability が加わります。`ValueJson` で一部のキーだけを書くときは、実際に書くメンバーの分だけが判定されるので、断りに挙がる Capability は報告より少ないことがあります。`MyStruct.X` や `Arr[0]` のようなパスを読んだときは、そのパスへ書くときと同じく、パスのすべての部分が要るものを挙げます。報告が不足として挙げたものを全て許可すれば書き込みは通ります。`IsWritable: false` と報告されたプロパティは、[コンストラクションスクリプトと子アクターの拒否](#writes-reverted-by-construction)と同じく、どの Capability でも開きません。書き込みに要る Capability は書く時点で判定し直すため、読み取りの後でエディタの状態が変わっていると、報告と違う結果になることがあります。
 
 さらに 10 個の取得系コマンドがこの報告を返すようになりました。既存の値の返し方に合わせて 2 つの形のいずれかを取ります。
 
@@ -373,7 +373,7 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 
 #### 使えない統合と専用コマンドによる拒否
 
-[型を扱う統合が使えない](safety.md#統合が使えない型が関わる書き込み)場合や、プロパティが[専用コマンド](safety.md#専用コマンドで書くプロパティ)に限定されている場合は、書き込みを断り、何も変えません。
+[型を扱う統合が使えない](safety.md#統合が使えない型が関わる書き込み)場合、プロパティが[専用コマンド](safety.md#専用コマンドで書くプロパティ)に限定されている場合、どのコマンドも書かないプロパティの場合は、書き込みを断り、何も変えません。
 
 | `Reason` | `ErrorCode` | 状況 | 対処 | `Result.SuggestedCommands` |
 |---|---|---|---|---|
@@ -383,13 +383,15 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 | `EngineVersion` | `AbilityUnavailable` | 統合が別の版のエンジンを必要とする | その版のエンジンと UAIP を使います | `UAIP.Core.ListIntegrations` |
 | `TypeJudgeNotRegistered` | `InternalError` | 答えるはずの統合が答えない（UAIP の不具合） | 起動の直後なら一度やり直し、続けば報告してください | なし |
 | `PropertyHasDedicatedCommands` | `InvalidParams` | 専用のコマンドで書くプロパティ | 挙げられたコマンドを使います | 専用コマンド（登録に不具合があると無し。報告してください） |
+| `PropertyMaintainedByDomain` | `InvalidParams` | 値を持つ機能の側が管理していて、どのコマンドも書かないメンバー | そのメンバーを値から外して、残りを書きます | なし |
 
 - **先に返るもの。** 存在しない・編集できない・書けない型のプロパティは、今までどおりの理由で断ります。値の誤りや、構築スクリプトで元に戻る値の拒否は、統合の拒否より後です。そのため、値の誤りで失敗していた呼び出しが、統合の理由を返すことがあります。
 - **Capability も足りない場合。** 対象の型の統合が使えず、Capability も足りないときは `CapabilityNotAvailable`（明示的に拒否されていれば `PolicyViolation`）を返し、文に統合の理由も添えます。`SuggestedCommands` は付きません。参照へ入れる型の場合は、書き込み先の不足が先に返り、型の理由は付与した後に分かります。
 - **参照へ入れる型**は、読み取りでは分かりません。`WriteRequirements` は書き込み先についての報告で、これから書く値は対象外です。
 - **複数の値をまとめて書く**場合（設定やウィジェットのプロパティ）は、1 つでもこのどちらかの理由で断られると、どれも反映せず、プロパティ名を返します。
 - **専用の扱いのメンバーを複数含む構造体**は、必要なコマンドをすべて挙げて断ります（使ったコマンド自身は除きます）。メンバーごとに分けて書いてください。文字列の値や Map のキーは、全メンバーを含むものとして扱います。
-- **秘密のプロパティ**の拒否の文は、値も、入れようとした型も示しません。
+- **どのコマンドも書かないメンバー**は、それを除いた JSON のオブジェクトで構造体を渡してください。文字列の値は、ここでも全メンバーを含むものとして扱います。値に専用コマンドで書くメンバーも含むと、先にそちらの拒否が返り、取り除いた後にこの拒否が出ることがあります。
+- **秘密のプロパティ**の拒否の文は、値も、入れようとした型も示しません。専用コマンドとどのコマンドも書かないメンバーについての 2 つの拒否では、メンバー名を含まない固定の文になります。書く前に `WriteRequirements` を読むと、外すメンバーが分かります。
 - 汎用のプロパティコマンドのほか、`SetSettingsValues`・`SetBehaviorTreeNodeProperty`・World Conditions の設定コマンドなどの拒否にも、今まで無かった `Reason` と `SuggestedCommands` が付くことがあります。文の中でだけコマンドを案内していた Blueprint の拒否では、`Result.SuggestedCommands` にも挙げます。
 
 ### つまずきやすいところ
