@@ -1822,14 +1822,15 @@ Each command declares the safety flags it needs, and UAIP evaluates them before 
 6. Argument combinations the command always refuses, when it declares that it can do so.
 7. Refusals while a dialog is waiting or while a play session is running.
 8. Argument schema validation (`InvalidParams`).
+9. [String table references (`LOCTABLE`) in the parameters](commands.md#string-table-references-loctable-in-parameters) (`NotAllowed`, `TooManyRequests` or `InvalidParams`).
 
 A policy prohibition therefore returns `PolicyViolation` even when the arguments are malformed or the editor is in a play session. If an argument that determines requirements is itself malformed (for example, `SaveAll` given as a string), the call returns `InvalidParams` — but only after the checks that apply to every call have passed.
 
 **Which commands are hidden.** Under default settings, `ListCommands` omits commands whose declared safety flag is not satisfied and counts them in `HiddenCount` under `HiddenReasons.HandlerUnavailable` (`HiddenReasons.ReadOnlyPolicy` when the blocking flag is `ReadOnly`). This covers `GetLogEntries`, `DumpMessageLog`, `DumpOutputLog`, `DumpRuntimeLog`, `AddTraceBookmark`, and `BeginTraceRegion` (`AllowLogDump`); `PressKey` (`AllowKeyboardInput`); `DrawPCGSpline` (`AllowUserInteractionPrompt`); and `InvokeContextMenuAction` (`AllowContextMenuMutation`). `ReloadCapabilities` was already hidden. Passing `IncludeUnavailable=true` returns them with `Available: false`. Calling one by name is refused as before. A flag that only some calls need does not hide the command.
 
-**Queued calls.** A queued call is checked up to step 5 when submitted. Step 6 is evaluated just before execution, at which point capabilities and editor state are checked again. Safety flags are fixed at startup and are not re-evaluated.
+**Queued calls.** A queued call is checked up to step 5 when submitted. Step 6 is evaluated just before execution, at which point capabilities and editor state are checked again. Step 9 is also evaluated only then. Safety flags are fixed at startup and are not re-evaluated.
 
-**Toolset bridges.** Legacy Toolset bridge commands (`Toolset.*`) retain their previous conditions, order, and wording.
+**Toolset bridges.** Legacy Toolset bridge commands (`Toolset.*`) retain their previous conditions, order, and wording. Step 9 applies to them as well.
 
 ### DisableSave and the commands that delete, move or rename
 

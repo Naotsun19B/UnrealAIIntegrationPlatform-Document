@@ -1821,14 +1821,15 @@ Subsonic のコマンドの指紋（`ActionFingerprint` / `ActionsFingerprint`�
 6. 宣言のあるコマンドで、渡された引数の組み合わせを常に拒否する場合。
 7. ダイアログ待ちの間の拒否と、プレイ中の拒否。
 8. 引数スキーマの検証（`InvalidParams`）。
+9. [引数の中の文字列テーブル参照（`LOCTABLE`）](commands.md#引数の中の文字列テーブル参照loctable)（`NotAllowed`・`TooManyRequests`・`InvalidParams`）。
 
 このため、ポリシーによる禁止に該当する呼び出しは、引数が不正でもプレイ中でも `PolicyViolation` を返します。要件を決める引数自体が不正なとき（例: `SaveAll` が文字列）は `InvalidParams` を返しますが、それはすべての呼び出しに共通する判定を通過した後です。
 
 **非表示になるコマンド。** 既定の設定では、宣言した安全フラグが満たされていないコマンドは `ListCommands` から非表示になり、`HiddenCount` と `HiddenReasons.HandlerUnavailable` に計上されます（満たされていないフラグが `ReadOnly` の場合は `HiddenReasons.ReadOnlyPolicy`）。対象は、`GetLogEntries`、`DumpMessageLog`、`DumpOutputLog`、`DumpRuntimeLog`、`AddTraceBookmark`、`BeginTraceRegion`（`AllowLogDump`）、`PressKey`（`AllowKeyboardInput`）、`DrawPCGSpline`（`AllowUserInteractionPrompt`）、`InvokeContextMenuAction`（`AllowContextMenuMutation`）です。`ReloadCapabilities` は以前から非表示です。`IncludeUnavailable=true` を指定して取得すると、`Available: false` の行として表示されます。名前を指定して呼び出した際に拒否される点は以前と同じです。一部の呼び出しのみに必要なフラグでは非表示になりません。
 
-**キューに入った呼び出し。** キューに入った呼び出しは、投入時に手順 5 までを判定します。手順 6 は実行直前に評価され、その際に Capability とエディタの状態も再確認します。安全フラグは起動時に確定するため再評価しません。
+**キューに入った呼び出し。** キューに入った呼び出しは、投入時に手順 5 までを判定します。手順 6 は実行直前に評価され、その際に Capability とエディタの状態も再確認します。手順 9 もこの時点でだけ評価します。安全フラグは起動時に確定するため再評価しません。
 
-**Toolset ブリッジ。** 旧 Toolset ブリッジコマンド（`Toolset.*`）は、従来の条件・順序・文言のままです。
+**Toolset ブリッジ。** 旧 Toolset ブリッジコマンド（`Toolset.*`）は、従来の条件・順序・文言のままです。手順 9 はこれらにも適用します。
 
 ### DisableSave と、削除・移動・リネームのコマンド
 
