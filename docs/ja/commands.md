@@ -429,7 +429,7 @@ Subsonic の 3 コマンドは `ValueJson` を**取りません**。既存の `V
 コンポーネントクラスも同じ考え方でゲートされますが、規則は独自のものです（詳細は [UAIP.Editor.Blueprint — コンポーネント — SCS](#コンポーネント--scs8)）。Capability 名は `ComponentCustomTypeEdit` で、そのクラスのコンポーネントの**数が増える**操作すべて（`AddActorComponent` / `AddBlueprintComponent` / `DuplicateBlueprintComponent`）が共有します。上記ドメインと違い、コンポーネントの削除・リネーム・付け替えはこの Capability の対象では**ありません**。
 
 - **確認は `Add*` だけでなく、その型に触る操作すべてで行われます。** ゲートされた型のノードがグラフに存在するようになった後は、そのノードを編集・接続・切断・コンパイル・削除するとき、また実効型を変更する（Reparent）ときや参照を新規作成・差し替えるときにも、同じ Capability があらためて確認されます。追加時に Capability を持っていたことは以降の呼び出しには引き継がれません — セッションが後から Capability を失えば（role の変更、`AllowedCapabilities` の絞り込みなど）、それらの後続操作も `Add*` と同じように権限不足で断られます。
-- **`UAIP.Editor.Sequencer` では、プロパティの書き込みもそうした操作です。** シーケンスの中の部品をプロパティのコマンドで書くときや、参照に入れるときは、そのクラスの Capability を求めます — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。
+- **`UAIP.Editor.Sequencer` では、プロパティの書き込みもそうした操作です。** シーケンスの中の部品をプロパティのコマンドで書くときや、参照に入れるときは、そのクラスの Capability を求めます — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。専用コマンドは、要求で名指ししたクラスだけでなく、変わるもの全部を確認します — [専用コマンドと独自の型](#専用コマンドと独自の型) を参照。
 - **⚠️ 破壊的変更 — 削除と切断は従来ゲートされていませんでした。** この変更以前は、各ドメインの `Add*` コマンドだけが追加する型を検査しており、ノードの削除やピンの切断はノードの型に関わらず無条件で通っていました。現在はそうではありません。ゲートされた型のノードを削除・切断するには、それを最初に作成するときに `Add*` が要求したのと同じ Capability が必要です。
 - **もう追加できない型でも、片付けることはできます。** クラスの読み込みに失敗する型や、エンジンの更新でサポートが打ち切られた型は再追加できません — これは Capability を付与しても解消しない構造的な拒否です。しかしそのこと自体は、既存のノードを削除・切断できない理由にはなりません。セッションがその型に要る Capability を保有している限り、削除・切断は引き続き通ります。
 - **コンパイルで確認されるのは「危険な種類」だけで、「自作」であること自体は対象にしません。** 「プロジェクト・プラグイン定義」と「危険」を分けて扱うドメイン（Material はそうです。この区別が無いドメインについては該当ドメイン自身の Note を参照してください）では、アセットのコンパイルはそのアセットに含まれる危険な種類の型についてだけ Capability を要求します。危険な種類ではない、ただの自作型はコンパイルを妨げません。そうでなければ、カスタム型を 1 つでも含むプロジェクトは、どのセッションでも毎回 Capability の付与なしには一切コンパイルできなくなってしまいます。
@@ -3495,9 +3495,9 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | コマンド | 説明 |
 |---|---|
 | `AddTrack` | LevelSequence にトラックを追加（TrackClass 指定）。`TrackClass` がこのドメインがトラックを供給する 4 モジュールの外から来る場合、`SequencerStructureEdit` に加えて `SequencerCustomTypeEdit` が必要 — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照 |
-| `RemoveTrack` | TrackClass / BindingGuid 指定でトラックを削除。削除するトラックのクラスが信頼済み 4 モジュールの外から来る場合は `SequencerCustomTypeEdit` が必要。**ただし** `UMovieSceneSubTrack` / `UMovieSceneCinematicShotTrack` / `UMovieSceneEventTrack` の 3 クラスは例外 — これらは `AddTrack` から追加することは一切できないが、信頼済みモジュール由来である限り、既にシーケンスに置かれているものを削除するのに Capability は一切不要 |
-| `AddSection` | トラックにセクションを追加（StartFrame / EndFrame は DisplayRate 基準）。所属トラックのクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
-| `RemoveSection` | SectionIndex 指定でセクションを削除。所属トラックのクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
+| `RemoveTrack` | TrackClass / BindingGuid 指定でトラックを削除。削除するトラックのクラスが信頼済み 4 モジュールの外から来る場合は `SequencerCustomTypeEdit` が必要。**ただし** `UMovieSceneSubTrack` / `UMovieSceneCinematicShotTrack` / `UMovieSceneEventTrack` の 3 クラスは例外 — これらは `AddTrack` から追加することは一切できないが、そのものと中身がすべて信頼する型である限り、既にシーケンスに置かれているものを削除するのに Capability は一切不要（[専用コマンドと独自の型](#専用コマンドと独自の型)） |
+| `AddSection` | トラックにセクションを追加（StartFrame / EndFrame は DisplayRate 基準）。所属トラックなど、[独自の型](#専用コマンドと独自の型)を変える場合は `SequencerCustomTypeEdit` が必要 |
+| `RemoveSection` | SectionIndex 指定でセクションを削除。[独自の型](#専用コマンドと独自の型)（セクションの中のものを含む）を変える場合は `SequencerCustomTypeEdit` が必要 |
 | `SetPlaybackRange` | 再生範囲を設定 |
 | `FlushSequencerChanges` | 蓄積した変更通知を一括 Flush |
 | `GetAvailableSequencerTrackClasses` | このエディタが読み込み済みの `UMovieSceneTrack` サブクラスをすべて一覧表示（現在のセッションが追加できるかどうかに関わらず）。`SchemaVersion` は `2`。各エントリは `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持ち、応答には `TotalCount` / `ReturnedCount` / `Truncated` が付く。⚠️ **変更点** — 従来この一覧は `Deprecated`・`NewerVersionExists`・`HideDropDown` のクラスを黙って除外していたが、現在は `AddTrack` 自身が同じクラスに対して下す判定と一致する `Admission` を伴って一覧に含める |
@@ -3514,15 +3514,15 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 
 | コマンド | 説明 |
 |---|---|
-| `AddKeyframe` | チャンネルにキーフレームを追加。所属トラックのクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
-| `RemoveKeyframe` | FrameNumber 指定でキーフレームを削除。所属トラックのクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
-| `SetKeyframeValue` | キーフレームの値を更新。所属トラックのクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
+| `AddKeyframe` | チャンネルにキーフレームを追加。トラック・セクション・チャンネルを持つ部品が[独自の型](#専用コマンドと独自の型)である場合は `SequencerCustomTypeEdit` が必要 |
+| `RemoveKeyframe` | FrameNumber 指定でキーフレームを削除。`AddKeyframe` と同じ条件で `SequencerCustomTypeEdit` が必要 |
+| `SetKeyframeValue` | キーフレームの値を更新。`AddKeyframe` と同じ条件で `SequencerCustomTypeEdit` が必要 |
 | `SetKeyframeInterpolation` | キーフレームの補間モードを変更 |
 | `SetKeyframeTangents` | キーフレームの接線を設定 |
 | `OffsetKeyframes` | チャンネルの全キーフレームを時間オフセットで一括移動 |
 | `GetKeyframeTangents` | キーフレームの接線を取得（arrive / leave） |
 
-> これらの確認は `AddTrack` だけに限りません — 既存トラックのセクションやキーフレームの編集・削除でも同じ Capability があらためて確認されます。削除固有の破壊的変更を含め、詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。⚠️ **内部専用の 3 トラッククラスだけは例外**: `UMovieSceneSubTrack`・`UMovieSceneCinematicShotTrack`（それぞれ専用コマンドからのみ到達可能）・`UMovieSceneEventTrack`（このドメインには追加するコマンドが一切ない）は、どの Capability を保有していても `AddTrack` からは追加できませんが、`RemoveTrack` は信頼済みモジュール由来である限り、既にシーケンスにあるものを削除するのに Capability を一切要求しません — 削除は内容を持ち込まないため、汎用の追加経路を塞ぐ制限が撤去には引き継がれません。
+> これらの確認は `AddTrack` だけに限りません — 既存トラックのセクションやキーフレームの編集・削除でも同じ Capability があらためて確認されます。削除固有の破壊的変更を含め、詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。⚠️ **内部専用の 3 トラッククラスだけは例外**: `UMovieSceneSubTrack`・`UMovieSceneCinematicShotTrack`（それぞれ専用コマンドからのみ到達可能）・`UMovieSceneEventTrack`（このドメインには追加するコマンドが一切ない）は、どの Capability を保有していても `AddTrack` からは追加できませんが、`RemoveTrack` はそのものと中身がすべて信頼する型である限り、既にシーケンスにあるものを削除するのに Capability を一切要求しません — 削除は内容を持ち込まないため、汎用の追加経路を塞ぐ制限が撤去には引き継がれません。
 
 #### バインド（4）
 
@@ -3570,9 +3570,38 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | コマンド | 説明 |
 |---|---|
 | `GetSectionProperty` | UMovieSceneSection のプロパティ値を取得 `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。 秘密の配列への添字を含むプロパティのパス（`SecretList[5]`）は、書き込みと同じく 3 つの許可が要ります。定義がまだ解決できない値は伏せたままで、`UnverifiedMaskedFields` に載ります。 |
-| `SetSectionProperty` | UMovieSceneSection のプロパティを設定。値はエンジンテキストなら `PropertyValue`、JSON なら `ValueJson` で渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `SequencerPropertyEdit` と `SequencerStructureEdit` が必要です。独自のセクションのクラスや一部の設定にはさらに必要で、`SectionRange`・`Params` の中の `Weight`・`Decorations` はここでは書けません — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。 |
+| `SetSectionProperty` | UMovieSceneSection のプロパティを設定。値はエンジンテキストなら `PropertyValue`、JSON なら `ValueJson` で渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 `SequencerPropertyEdit` と `SequencerStructureEdit` が必要です。独自のセクションのクラスや一部の設定にはさらに必要で、`SectionRange` と `Params` の中の `Weight` はここでは書けず、`Decorations` の書き込みには固有の制限があります — [シーケンスの中の部品を書く](#シーケンスの中の部品を書く) を参照。 |
 | `GetSectionWeight` | セクションの重みを取得 |
 | `SetSectionWeight` | セクションの重みを設定 |
+
+#### 専用コマンドと独自の型
+
+⚠️ **2.0.0 で変わります。** シーケンスの中の部品を作る・変える・消す専用コマンドは、変わるものの中に独自の型があれば `SequencerCustomTypeEdit` を要求します。独自の型は、[信頼するモジュール](#シーケンスの中の部品を書く)の外のクラスのトラック・セクション・トランジション・Decoration・条件・イージング関数などです。**Control Rig・Niagara・Live Link など、一覧に無いエンジンのプラグインも含みます。** 信頼する型だけを変える呼び出しには、新しい Capability は要りません。
+
+**確認するコマンド。**
+
+- トラック・セクション・キー: `AddTrack`、`RemoveTrack`、`AddSection`、`RemoveSection`、`DuplicateSection`、`MoveSection`、`SetSectionRange`、`SetSectionActive`、`SetSectionWeight`、`SetTrackEnabled`、`AddKeyframe`、`RemoveKeyframe`、`SetKeyframeValue`、`SetKeyframeInterpolation`、`SetKeyframeTangents`、`OffsetKeyframes`、`AddCameraCut`、`UnbindActor`
+- [AnimMixer](#animmixer42オプショナル-moviesceneanimmixer): 書き込むコマンドのすべて（レイヤー・セクション・トランジション・子トラック・Decoration）
+- [Control Rig のトラック](#controlrig-トラック12): `FindOrCreateControlRigTrack`、`BakeToControlRig`、`KeyControls`、`KeyControlsAtFrames`、`SetControlsMask`、`ShowAllControls`、`HideAllControls`、`LoadAnimIntoRig`。Control Rig のトラックとセクションは独自の型なので、**Capability を付けるまで断られます**。Control Rig を使う `AddMixerChildTrack` も同じです
+
+`SetSectionProperty` は[プロパティの書き込み](#シーケンスの中の部品を書く)の規則に従います。
+
+**何を確認するか。**
+
+- 呼び出しで変わるもの全部。消す・複製する場合は、中に入っているもの（Decoration・条件・イージング関数など）も確認します。
+- 一緒に変わるもの。消えるトランジション、位置がずれるセクション、`UnbindActor` で割り当てを外すと消えるトラック、カメラカットのトラックの全セクション（`AddCameraCut`）、割り当ての Control Rig と骨格アニメーションのトラック（`BakeToControlRig`）などです。実際には変わらないものまで確認する場合があります。`InsertMixerLayer` は `InsertIndex` 以降の行だけを確認します。
+- トラックの構成（レイヤー・行・子トラック、セクションやトランジションの追加と削除、レイヤーの Decoration）を変えるときと、ミキサーのレイヤーの名前・重み・ミュートや有効を変えるときは、持ち主のトラック。
+- キーフレームのコマンド、`MoveSection`、`SetSectionWeight` は、キーを持つ部品（チャンネルの上書き、チャンネルを足す Decoration、再生速度）。
+- ⚠️ 独自のトラックの中の信頼するセクションは、セクションだけを変えるコマンドには Capability が要りませんが、`AddKeyframe`・`RemoveKeyframe`・`SetKeyframeValue` は `TrackClass` で指定したトラックも確認します。そのため、`SetSectionRange` は通り、キーの追加は断られます。
+- 同じ位置への `MoveMixerLayer`・`MoveMixerChildTrack` と、トラックが既にあるときの `FindOrCreateControlRigTrack` は何も変えないので、確認しません。ほかの呼び出しは、値が変わらない場合も確認します。
+
+**拒否。** `CapabilityNotAvailable` と `Result.MissingCapabilities`、運用者が拒否した Capability なら `PolicyViolation` と `Result.DeniedCapabilities` を返し、文に理由になったクラスの名前が出ます。呼び出し全体を断り、アセットも、未保存の印も、取り消しの履歴も変わりません。独自の型が関わる呼び出しには、セッションも要ります。対象が無い・範囲外・ロック中の場合は、通常は先にその理由で断ります（要求で独自の型を名指しした場合を除く）。チャンネルやキーの指定の誤りは、Capability の後に分かります。
+
+**公式ツール。**
+
+- AnimMixer のツール（名前で呼ぶものと、`Toolset.Editor.SequencerAnimMixer.*` のブリッジ）は、同じように確認し、同じ `Result` のキーを返します。ツールを実行する前に、何も指さない参照は `NotFound`、種類の違う参照は `InvalidParams` で断ります。
+- シーケンスへ書き込む Control Rig のツール（キー・アニメーションのレイヤー・スペース・FBX の取り込み・トゥイーン・スナップ・ミラー・ゼロ化など。名前で呼ぶものと `Toolset.Editor.SequencerControlRig.*`）は、対象によらず `SequencerCustomTypeEdit` を要求します。`bSetKey: false` でも同じです。文には足りない Capability の最初の 1 件だけが出て、`Result` のキーはありません。選択のコマンド（`SelectControl`・`SelectMirroredControls`・`ClearControlSelection`・`FrameControlSelection`）、Animation Mode の設定、FBX の書き出し、読み取りのツールには要りません（UE 5.9 のアニメーションのレイヤーを一覧するツールには要ります）。
+- ⚠️ **定義表に無い**ツールを[自分で許可した](safety.md#toolset)場合、独自の型は確認しません。
 
 #### シーケンスの中の部品を書く
 
@@ -3592,6 +3621,20 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 - **関数を選ぶ設定には、さらに `SequencerFunctionBindingEdit` が要ります。** Director Blueprint の条件の `DirectorBlueprintConditionData`、Director Blueprint で決めるスポーナブルと差し替え可能なバインディングの `DynamicBinding`、イベントのリピーターのセクションの `Event` が当たります。これらのオブジェクトのほかのプロパティには要りません。
 - **あるオブジェクトを通って中のオブジェクトを書くときは、それぞれに要るものが合わせて要ります。** セクションを通って条件を書くにはセクションの Capability も要ります。条件を直接指すなら、条件の分だけです。
 - レベルシーケンスの資産そのものが持つ設定と、ほかのオブジェクトのプロパティにレベルシーケンスを割り当てることには、ここの Capability は要りません。
+- ⚠️ **Decoration は、付いている場所でも見分けます。** Decoration としてシーケンスに付いている部品は、Decoration のインターフェースをどれも実装していないクラスでも `SequencerStructureEdit`（独自の型なら `SequencerCustomTypeEdit` も）が要ります。Decoration の一覧へ足す・一覧から抜く書き込みも同じです。
+- ⚠️ **Decoration の一覧（トラックやセクションなどの `Decorations`）は、プロパティのコマンドで書けます。** `SequencerStructureEdit` が要り、入る部品か外れる部品が独自の型なら `SequencerCustomTypeEdit` も、時間の伸縮の基準点（`MovieSceneScalingAnchors`）なら `SequencerKeyframeEdit` も要ります。
+  - 何を持っていても、空の要素、一覧を持つオブジェクトと互換でない部品、同じクラスの 2 つ目の部品、別のパッケージの部品を新しく入れる書き込みは `InvalidParams` です（`Result.Reason: PropertyHasDedicatedCommands`、`Result.SuggestedCommands` に `AddDecoration`）。一覧に前からある要素を理由に断ることはありません。
+  - 書き込みでできることは、エンジンの版で違います。UE 5.8 では、JSON の値で部品を抜く・並べ替える・既にある部品を足すことができます（使えないクラスの部品は、一覧に前からあっても、値に指定すると断ります）。UE 5.9 では、一覧を空にするか、末尾から減らすことだけができます。UE 5.7 では、このプロパティは編集できないので、どの書き込みも断ります。テキストの値は、どの版でも断ります。UE 5.9 では、一覧への書き込みを断る文は決まった文になり、詳しい理由は出ません。Capability の不足か明示的な拒否が理由のときは、その後に名前が付きます（`Missing capabilities: ...` / `Denied capabilities: ...`）。それを必要とするクラスの名前は出ません。UE 5.8 では通常の詳しい文になり、Capability の名前も出ます。新しい Decoration は `AddDecoration` で作ります。抜くのは `RemoveDecoration` でもできます（どちらも [AnimMixer のコマンド](#animmixer42オプショナル-moviesceneanimmixer)が使える環境）。
+  - 書き込みでは、エンジンで足したり抜いたりしたときと同じ後処理も行います。部品へ通知し、抜いた部品はミュートと無効の集合から取り除きます。抜いた部品に頼る別の部品をエンジンが一緒に外した場合は、書いた値にその部品があっても戻しません（専用コマンドと同じです）。
+- ⚠️ **独自の部品を外すときも Capability が要ります。** 独自の条件やイージング関数などの部品への参照を、空にする・差し替える書き込みには `SequencerCustomTypeEdit` が要ります。
+
+**確認の限界。** 次のものは、シーケンスの部品だと分からないので、Capability を要求しません。
+
+- Decoration のインターフェースを実装せず、MovieScene の外に保存された Decoration
+- 直接指定した、Decoration の内側のオブジェクト（条件やイージング関数のように、UAIP が種類で見分けるものを除く）
+- 独自のセクションの内側の、UAIP がシーケンスの部品として扱わないオブジェクト（消す場合も同じ。セクション自体は確認します）
+
+`WriteRequirements` は、渡す値で決まる Capability と、書き込みで外れるものに要る Capability を報告しません。書き込み自体は、何も変える前に断ります。
 
 **専用コマンドだけで書くプロパティ。** 次のプロパティは、どの Capability があってもプロパティのコマンドでは書けません。`InvalidParams` で断り、`Result.Reason` は `PropertyHasDedicatedCommands`、`Result.SuggestedCommands` に使うコマンドが入ります。コマンド自身が要求する Capability の確認は、これより先に行われます。
 
@@ -3599,7 +3642,6 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 |---|---|
 | セクションの `SectionRange` | `SetSectionRange`。AnimMixer のトラックのセクションには `SetMixerSectionRange` も使えます |
 | スケルタルアニメーションのセクションの `Params` の中の `Weight` | 既定値は `SetSectionWeight`、キーは `AddKeyframe`・`SetKeyframeValue`・`RemoveKeyframe`・`SetKeyframeInterpolation`・`SetKeyframeTangents`・`OffsetKeyframes` |
-| トラックやセクションなど、Decoration を持つオブジェクトの `Decorations` | `AddDecoration`・`RemoveDecoration`（[AnimMixer のコマンド](#animmixer42オプショナル-moviesceneanimmixer)が使える環境） |
 
 `Params` のほかのメンバーは書けます。読んだ `Params` の値をそのまま書き戻すと `Weight` を含むので断られます。`Weight` を除いて書いてください。
 
@@ -3609,7 +3651,7 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 - ここの Capability が要る書き込みを、セッションなしで送った場合も `CapabilityNotAvailable` で、文がセッションの無いことを伝えます。セッションを始めて送り直してください。
 - そのままでは使えない Decoration のクラス（抽象、非推奨、新しい版に置き換わったもの、特定の Outer に限るもの）を参照に入れると、何を持っていても `InvalidParams` です。`AddDecoration` と同じ確認です。
 - Sequencer の統合が答えられない間（読み込みの途中など）は、これらの書き込みを断り、`Result.Reason` に理由（`IntegrationLoading` など）が入ります。
-- `GetSectionProperty` と `GetAssetProperty` は、書き込みに要るものを [`WriteRequirements`](#書き込みに何が必要かを知る) で返します。上の 3 つのプロパティでは `IsWritable` が `false` になり、`SuggestedCommands` に専用コマンドが出ます。**参照に入れるオブジェクト**に要る Capability は渡す値で決まるので、この報告には出ません。上の表で確かめてください。
+- `GetSectionProperty` と `GetAssetProperty` は、書き込みに要るものを [`WriteRequirements`](#書き込みに何が必要かを知る) で返します。上の 2 つのプロパティでは `IsWritable` が `false` になり、`SuggestedCommands` に専用コマンドが出ます。**参照に入れるオブジェクト**に要る Capability は渡す値で決まるので、この報告には出ません。上の表で確かめてください。
 
 #### UI / 状態（10）
 
@@ -3671,12 +3713,12 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | `GetTransitionBetween` | 2 つのセクションインデックス間の Transition の基本情報（無ければ `NotFound`） |
 | `GetTransitionInfo` | 2 つのセクション間の Transition の詳細情報 |
 | `GetTransitionName` | 2 つのセクション間の Transition の表示名 |
-| `ChangeTransitionType` | Transition を `NewTransitionClass` のものへ差し替え（単一トランザクション内で作成→削除の順） |
+| `ChangeTransitionType` | Transition を `NewTransitionClass` のものへ差し替え（単一トランザクション内で作成→削除の順）。⚠️ **変更点** — 抽象・非推奨・新しい版に置き換わったもの・トランジションではないクラスは、何を持っていても `InvalidParams` |
 | `GetCompatibleDecorations` | レイヤーに適用可能な Decoration クラス一覧。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）でレイヤーか子トラックかを選択できる。⚠️ **変更点** — `CompatibleDecorations` の配列要素は単純なクラスパス文字列ではなく、`DecorationClass` と `Admission` / `RequiredCapabilities` / `MissingCapabilities` を持つオブジェクトになった |
 | `GetDecorations` | レイヤー上の既存 Decoration 一覧。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）でレイヤーか子トラックかを選択できる。⚠️ **変更点** — `Decorations` の配列要素は単純なクラスパス文字列ではなく、`DecorationClass` と `Admission` / `RequiredCapabilities` / `MissingCapabilities` を持つオブジェクトになった |
 | `FindDecoration` | レイヤー上の特定 Decoration を検索（無ければ `NotFound`）。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）でレイヤーか子トラックかを選択できる。`Target` が `"ChildTrack"` で子トラックが無い場合も `NotFound`。解決できない `DecorationClass` を強制ロードすることはない |
 | `AddDecoration` | レイヤーに Decoration を追加（既存があればそれを返す）。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）で解決先を選択でき、互換性判定は `Target` が解決した対象に対して行われる。`DecorationClass` がこのドメインが Decoration を出荷する 5 モジュールの外から来る場合、`SequencerStructureEdit` に加えて `SequencerCustomTypeEdit` が必要 — [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照。⚠️ **変更点** — `DecorationClass` はこのエディタが既に読み込み済みのものだけを対象に解決され、強制ロードされなくなった。解決できないパスは、従来のオンデマンドロードに代わり `NotFound` になる |
-| `RemoveDecoration` | レイヤーから Decoration を削除。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）でレイヤーか子トラックかを選択できる。`Target` が `"ChildTrack"` で子トラックが無い場合も `NotFound`。削除する Decoration のクラスが信頼できないものである場合は `SequencerCustomTypeEdit` が必要 |
+| `RemoveDecoration` | レイヤーから Decoration を削除。任意の `Target`（既定 `"Layer"` または `"ChildTrack"`）でレイヤーか子トラックかを選択できる。`Target` が `"ChildTrack"` で子トラックが無い場合も `NotFound`。消えるもの（指定したクラス、その派生クラス、それらの中身）に[独自の型](#専用コマンドと独自の型)があれば `SequencerCustomTypeEdit` が必要 |
 | `GetLayerBlendWeight` | レイヤーのブレンドウェイトを取得 |
 | `SetLayerBlendWeight` | レイヤーのブレンドウェイトを設定 |
 | `IsLayerMuted` | レイヤーのミュート状態を取得 |
@@ -3691,7 +3733,7 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | `RemoveMixerSection` | AnimMixer セクションを削除 |
 | `SetMixerSectionRange` | AnimMixer セクションのフレーム範囲を設定（生 FFrameNumber Tick 単位） |
 | `SetMixerSectionAnimation` | AnimMixer セクションのアニメーションを設定 |
-| `AddMixerTransition` | Transition を追加 |
+| `AddMixerTransition` | Transition を追加。⚠️ **変更点** — クラスは `ChangeTransitionType` と同じように確認する（`InvalidParams`） |
 | `RemoveMixerTransition` | Transition を削除 |
 | `GetMixerSectionInfo` | AnimMixer セクション情報を取得 |
 | `AddMixerChildTrack` | `LayerIndex` のレイヤーに紐づく子トラックとして ControlRig 子トラックを追加し、`ControlRigPath`（`UControlRig` 派生である必要がある）の ControlRig インスタンスを生成してパラメータセクションを紐づける。`LayerIndex` は現在のレイヤー数と同じ値を指定して末尾に新規行を追加できる。任意の `IsLayered`（既定 false）で新しい ControlRig を加算式に設定できる。対象レイヤーに既に子トラックまたはアニメーションセクションがある場合は副作用なしで `Conflict`。`ControlRigPath` はどちらの形式の Control Rig アセットも受け付ける（UE 5.8 ではアセット本体のパス。例: `/Game/X.X`。`/Game/X.X:X_EditorOnly` のような内部の部品のパスは見つからない扱い）。Control Rig ではないパスは `NotFound` |
@@ -3701,18 +3743,22 @@ LevelSequence 編集 — トラック・セクション・キーフレーム・�
 | `SetMixerSectionBlendType` | `LayerIndex` に紐づく子トラックの `SectionIndex` のアニメーションセクションのブレンドタイプを設定する。`BlendType` は Absolute / Additive / Relative / Override のいずれかと大文字小文字を区別せず照合され、対象セクションがサポートしている必要がある |
 | `GetMixerSectionBlendType` | `LayerIndex` に紐づく子トラックの `SectionIndex` のアニメーションセクションの現在のブレンドタイプと、サポートされているブレンドタイプの一覧を取得する |
 
+⚠️ **2.0.0 で変わります。** 一覧にはあるが中身の無いレイヤーの番号を指定すると、Capability の確認より先に `NotFound` を返します。カメラカットの追加と、レイヤーの重み・ミュート・有効の変更は、作ったものも含めて 1 回の取り消しで戻ります。
+
 #### ControlRig トラック（12）
 
 **LevelSequence 内**での ControlRig オーサリング。ControlRig アセット自体の編集は [`UAIP.Editor.ControlRig`](#uaipeditorcontrolrig) を参照してください。
+
+⚠️ **ここの書き込むコマンドは `SequencerCustomTypeEdit`（DefaultDenied）を要求します** — [専用コマンドと独自の型](#専用コマンドと独自の型) を参照。
 
 | コマンド | 説明 |
 |---|---|
 | `GetControlRigTracks` | LevelSequence 内の全 ControlRig パラメータトラック。各エントリは `IsChildTrack` を持ち、`true` のときのみ `LayerIndex` も含まれる |
 | `GetControlRigSectionInfo` | セクションのプロパティ — `IsInfinite`・`StartFrame`・`EndFrame`・`IsActive`・クラス名 |
 | `FindOrCreateControlRigTrack` | バインディングの ControlRig パラメータトラックを取得または作成し `TrackCreated` を返す。任意の `IsLayered`（既定 false）で新規作成する ControlRig を加算式に設定できる。既存トラックが見つかった場合は無視される。どちらの形式の Control Rig アセットも受け付ける（UE 5.8 では内部の部品のパスではなくアセット本体のパス、例: `/Game/X.X` を渡す）。Control Rig を指さないパスは `NotFound`。別の Control Rig のトラックを取り違えることはない |
-| `BakeToControlRig` | バインディングのアニメーションを ControlRig トラックへベイク（表示レートフレーム・`Tolerance` は 0.0〜1.0）。どちらの形式の Control Rig も受け付け、Control Rig を指さないパスは `NotFound`。**UE 5.8 の新形式（ランタイムアセット）の Control Rig ではキー削減が異なります。** `Tolerance` が 0 より大きければ削減する点は同じですが、古い形式のキー値の差そのものではなく値の幅に対する割合（`0.1` なら 10%）として扱われるため、既定の `0.1` はエンジンの画面の既定（5%）より強く削減します。削減にはそのシーケンスをレベルシーケンスエディタで開いておく必要があり、開いていない場合（別のシーケンスが開いている場合も含む）は `PreconditionFailed` で断り、トラックもキーも変更しません。シーケンスを開くか、削減しないなら `Tolerance: 0` を渡してください。ベイク後は、そのバインディングのアニメーショントラックをすべて無効にします（古い形式は 1 本目のみ） |
+| `BakeToControlRig` | バインディングのアニメーションを ControlRig トラックへベイク（表示レートフレーム・`Tolerance` は 0.0〜1.0）。どちらの形式の Control Rig も受け付け、Control Rig を指さないパスは `NotFound`。**UE 5.8 の新形式（ランタイムアセット）の Control Rig ではキー削減が異なります。** `Tolerance` が 0 より大きければ削減する点は同じですが、古い形式のキー値の差そのものではなく値の幅に対する割合（`0.1` なら 10%）として扱われるため、既定の `0.1` はエンジンの画面の既定（5%）より強く削減します。削減にはそのシーケンスをレベルシーケンスエディタで開いておく必要があり、開いていない場合（別のシーケンスが開いている場合も含む）は `PreconditionFailed` で断り、トラックもキーも変更しません。シーケンスを開くか、削減しないなら `Tolerance: 0` を渡してください。ベイク後は、そのバインディングのアニメーショントラックをすべて無効にします（古い形式は 1 本目のみ）。⚠️ **変更点** — シーケンスに無い `BindingGuid` は `NotFound`、全部 0 のものは `InvalidParams` |
 | `KeyControls` | 指定コントロールを 1 つの表示レートフレームでキー（`ControlNames` 省略時は表示中の全コントロール） |
-| `KeyControlsAtFrames` | 指定コントロールを複数の表示レートフレームでキー。UE 5.8+ 専用。UE 5.7 では `Available: false`（`UnavailableDetail: "EngineVersion"`） |
+| `KeyControlsAtFrames` | 指定コントロールを複数の表示レートフレームでキー。UE 5.8+ 専用。UE 5.7 では `Available: false`（`UnavailableDetail: "EngineVersion"`）。`SequencerCustomTypeEdit` が無ければ、UE 5.7 でも Capability の拒否が先に返る |
 | `GetControlsMask` | ControlRig セクションのコントロール別表示マスク |
 | `SetControlsMask` | 指定コントロールの表示状態を設定（未指定のコントロールは現状維持） |
 | `ShowAllControls` | セクション内の全コントロールを表示 |
@@ -3735,7 +3781,7 @@ Animation Mode ビューポートの旧トランスフォームギズモの大�
 
 > Sequencer モジュール実装のもう 1 つのブリッジプロバイダ `Toolset.Editor.SequencerControlRig.*`（63 件）は、コマンドの対象が ControlRig のコントロールであるため [`UAIP.Editor.ControlRig`](#uaipeditorcontrolrig) 側に掲載しています。
 
-> Decoration の変更系 2 コマンド（`AddDecoration` / `RemoveDecoration`）は、native 版とまったく同じ形で `SequencerCustomTypeEdit` によりゲートされています — native 側だけを塞いでも、同じクラスが bridge 経由でそのまま到達できてしまうためです。Decoration の一覧系 2 コマンド（`GetCompatibleDecorations` / `GetDecorations`）は、外部 Toolset レジストリの応答をそのまま通す passthrough 実装のため、native の一覧コマンドが返すようになった `Admission` / `RequiredCapabilities` / `MissingCapabilities` を持ちません。この情報が必要な場合は native コマンドを使用してください。
+> ミキサーのブリッジの書き込むコマンドは、native 版とまったく同じ形で `SequencerCustomTypeEdit` を要求します — [専用コマンドと独自の型](#専用コマンドと独自の型) を参照。Decoration の一覧系 2 コマンド（`GetCompatibleDecorations` / `GetDecorations`）は、外部 Toolset レジストリの応答をそのまま通す passthrough 実装のため、native の一覧コマンドが返すようになった `Admission` / `RequiredCapabilities` / `MissingCapabilities` を持ちません。この情報が必要な場合は native コマンドを使用してください。
 
 > **範囲・マーカー・ロックの引数は、Sequencer Toolset 自身の引数に揃えています。** 各コマンドは、対応する Toolset 関数が取る単位で受け付けます。ブリッジはフレームと秒の換算をしません（もう一方の単位やラベルが要るときは、ネイティブの `UAIP.Editor.Sequencer.*` コマンドを使ってください）。
 >
@@ -4331,6 +4377,8 @@ UE 5.8 の Control Rig アセットには 2 つの形式があります。ここ
 | アニメーションモード設定 | 12 | `AnimModeGizmoScale`（`Scale` は旧ギズモの大きさに足すオフセットで、倍率ではない。範囲 -10〜150、既定 0。0 と負の値は受け付け、150 超・数値でない値・無限大は拒否される。ブリッジは動作中のエディタだけを変えて何も保存せず、UE 5.8 の既定ギズモは読まない。保存したいときは[ギズモの大きさ](#ギズモの大きさ2)のネイティブ 2 本を、既定ギズモには [`UAIP.Editor.Level.SetTransformGizmoSize`](#uaipeditorlevel) を使う）・`AnimModeHierarchy`・`AnimModeNulls`・`AnimModeHideManips`・`AnimModeOnlyRigSel`・`AnimModeLocalSpaces` の `Get`/`Set` |
 
 > ⚠️ **Control Rig のブリッジコマンド 5 本が書き込みの扱いになりました。** `SelectControl`・`ClearControlSelection`・`FrameControlSelection`・`SelectMirroredControls` はエディタの表示を変えるので、`SequencerPlaybackControl` が必要になりました。`ExportFBXFromRig` はファイルを書くので `SequencerFBXExport`（DefaultDenied）が必要です。書き出すファイルは `.fbx` で終わり、プロジェクトの `Saved` の下に置きます（相対パスは `Saved` が起点）。`AdditionalWriteDirectories` で場所を広げられます。`ImportFBXToRig` はプロジェクトの下の `.fbx` を読み、`AdditionalReadDirectories` で広げられます。範囲の外は `NotAllowed` で断られます。以前は `EditorInspect` だけで動きました。5 本とも、安全ポリシーが `ReadOnly` のときは断り、`Experimental` です。選択の 4 本は PIE や Simulate の間も動きますが、`ExportFBXFromRig` はそのときも断ります。[Safety & Capabilities](safety.md) を参照。
+
+> ⚠️ **2.0.0 で変わります — `Toolset.Editor.SequencerControlRig.*` のうち、キー・レイヤー・スペース・値を書き込むコマンドは、対象によらず `SequencerCustomTypeEdit`（DefaultDenied）を要求します。** [専用コマンドと独自の型](#専用コマンドと独自の型) を参照。
 
 ---
 

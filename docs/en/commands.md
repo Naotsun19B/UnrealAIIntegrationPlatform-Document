@@ -429,7 +429,7 @@ Several domains only let a project- or plugin-defined type through once a capabi
 Component classes are gated the same way but by a rule of their own, described in [UAIP.Editor.Blueprint — Components — SCS](#components--scs-8): the capability is `ComponentCustomTypeEdit`, it is shared by every command that increases how many instances of a component class exist (`AddActorComponent`, `AddBlueprintComponent`, `DuplicateBlueprintComponent`), and — unlike the domains above — deleting, renaming or reparenting a component is **not** gated by it.
 
 - **The check runs on every operation that touches the type, not only `Add*`.** Once a node of a gated type exists in a graph, the same capability is re-evaluated whenever that node is edited, connected, disconnected, compiled, or deleted — and whenever its effective type is changed (reparenting) or a reference to it is created or replaced. Holding the capability when the node was added does not carry forward to later calls: if the session subsequently loses it (a role change, a narrower `AllowedCapabilities`), those later operations are refused too, exactly as `Add*` would have refused them.
-- **In `UAIP.Editor.Sequencer`, a property write is such an operation too.** Writing a part of a sequence with a property command, or placing one into a reference, asks for the capabilities of its class — see [Writing the parts of a sequence](#writing-the-parts-of-a-sequence).
+- **In `UAIP.Editor.Sequencer`, a property write is such an operation too.** Writing a part of a sequence with a property command, or placing one into a reference, asks for the capabilities of its class — see [Writing the parts of a sequence](#writing-the-parts-of-a-sequence). The dedicated commands check everything they change, not only the class the request names — see [Custom types in the dedicated commands](#custom-types-in-the-dedicated-commands).
 - **⚠️ Breaking change — delete and disconnect used to be ungated.** Before this change, only each domain's `Add*` command checked the type being added; deleting a node or disconnecting its pins went through unconditionally, whatever type the node was. That is no longer the case: deleting or disconnecting a node of a gated type now needs the same capability `Add*` would have required to create it in the first place.
 - **A type that can no longer be added can still be cleaned up.** A node whose class fails to load, or whose class an engine upgrade dropped support for, cannot be re-added — that is a structural refusal no capability grant changes. By itself, that is not a reason the existing node can't be deleted or disconnected: as long as the session holds whatever capability that type would require, removing it still works.
 - **Compiling checks only the dangerous kind, not "custom" by itself.** In a domain that separates "project-/plugin-defined" from "dangerous" (Material does; see its own note for a domain where the distinction doesn't exist), compiling an asset only requires a capability for the dangerous kinds of type it contains — an ordinary project-defined type that isn't also a dangerous kind does not block compilation. Otherwise, a project containing any custom type at all would never compile without a capability grant, for every session, every time.
@@ -3495,9 +3495,9 @@ LevelSequence editing — tracks, sections, keyframes, playback, bindings.
 | Command | Description |
 |---|---|
 | `AddTrack` | Add a track to a Level Sequence (TrackClass-specified). Requires `SequencerCustomTypeEdit` in addition to `SequencerStructureEdit` when `TrackClass` comes from outside the four modules this domain ships tracks from — see [Capability-gated custom types](#capability-gated-custom-types) |
-| `RemoveTrack` | Remove a track by TrackClass / BindingGuid. Requires `SequencerCustomTypeEdit` when the removed track's class is from outside the four trusted modules, **except** for `UMovieSceneSubTrack` / `UMovieSceneCinematicShotTrack` / `UMovieSceneEventTrack` — those three can never be added through `AddTrack`, but removing one already in the sequence needs no capability at all as long as it comes from a trusted module |
-| `AddSection` | Add a section to a track (StartFrame / EndFrame in DisplayRate). Requires `SequencerCustomTypeEdit` when the owning track's class is untrusted |
-| `RemoveSection` | Remove a section by SectionIndex. Requires `SequencerCustomTypeEdit` when the owning track's class is untrusted |
+| `RemoveTrack` | Remove a track by TrackClass / BindingGuid. Requires `SequencerCustomTypeEdit` when the removed track's class is from outside the four trusted modules, **except** for `UMovieSceneSubTrack` / `UMovieSceneCinematicShotTrack` / `UMovieSceneEventTrack` — those three can never be added through `AddTrack`, but removing one already in the sequence needs no capability at all as long as it and everything in it are trusted ([Custom types in the dedicated commands](#custom-types-in-the-dedicated-commands)) |
+| `AddSection` | Add a section to a track (StartFrame / EndFrame in DisplayRate). Requires `SequencerCustomTypeEdit` when it changes a [custom type](#custom-types-in-the-dedicated-commands), such as the owning track |
+| `RemoveSection` | Remove a section by SectionIndex. Requires `SequencerCustomTypeEdit` when it changes a [custom type](#custom-types-in-the-dedicated-commands), including one inside the section |
 | `SetPlaybackRange` | Set the sequence's playback range |
 | `FlushSequencerChanges` | Flush deferred change notifications |
 | `GetAvailableSequencerTrackClasses` | List every `UMovieSceneTrack` subclass this editor has loaded, whether or not this session may currently add one. `SchemaVersion` is `2`; each entry carries `Admission` (`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`) plus `RequiredCapabilities` / `MissingCapabilities`, and the response carries `TotalCount` / `ReturnedCount` / `Truncated`. ⚠️ **Changed** — the listing used to silently exclude every `Deprecated`, `NewerVersionExists` or `HideDropDown` class; it now includes them with `Admission` describing what each would take, matching what `AddTrack` itself would do with the same class |
@@ -3514,15 +3514,15 @@ LevelSequence editing — tracks, sections, keyframes, playback, bindings.
 
 | Command | Description |
 |---|---|
-| `AddKeyframe` | Add a keyframe to a channel. Requires `SequencerCustomTypeEdit` when the owning track's class is untrusted |
-| `RemoveKeyframe` | Remove a keyframe by FrameNumber. Requires `SequencerCustomTypeEdit` when the owning track's class is untrusted |
-| `SetKeyframeValue` | Update a keyframe's value. Requires `SequencerCustomTypeEdit` when the owning track's class is untrusted |
+| `AddKeyframe` | Add a keyframe to a channel. Requires `SequencerCustomTypeEdit` when the track, the section or the part that holds the channel is a [custom type](#custom-types-in-the-dedicated-commands) |
+| `RemoveKeyframe` | Remove a keyframe by FrameNumber. Requires `SequencerCustomTypeEdit` under the same condition as `AddKeyframe` |
+| `SetKeyframeValue` | Update a keyframe's value. Requires `SequencerCustomTypeEdit` under the same condition as `AddKeyframe` |
 | `SetKeyframeInterpolation` | Change a keyframe's interpolation mode |
 | `SetKeyframeTangents` | Set a keyframe's tangents |
 | `OffsetKeyframes` | Bulk-shift all keyframes on a channel by a time offset |
 | `GetKeyframeTangents` | Get a keyframe's tangents (arrive / leave) |
 
-> These checks are not limited to `AddTrack` — see [Capability-gated custom types](#capability-gated-custom-types) for how the same capability is re-checked when an existing track's section or keyframe is edited or removed, and for the breaking change on delete specifically. ⚠️ **The three internal-only track classes are the one exception**: `UMovieSceneSubTrack`, `UMovieSceneCinematicShotTrack` (each reachable only through its own dedicated command) and `UMovieSceneEventTrack` (which this domain has no command to add at all) can never be added through `AddTrack` regardless of any capability held, but `RemoveTrack` needs no capability at all to remove one already in the sequence, as long as it comes from a trusted module — removing authors no content, so the restriction that keeps the class off the generic add path does not carry over to taking an existing instance back out.
+> These checks are not limited to `AddTrack` — see [Capability-gated custom types](#capability-gated-custom-types) for how the same capability is re-checked when an existing track's section or keyframe is edited or removed, and for the breaking change on delete specifically. ⚠️ **The three internal-only track classes are the one exception**: `UMovieSceneSubTrack`, `UMovieSceneCinematicShotTrack` (each reachable only through its own dedicated command) and `UMovieSceneEventTrack` (which this domain has no command to add at all) can never be added through `AddTrack` regardless of any capability held, but `RemoveTrack` needs no capability at all to remove one already in the sequence, as long as it and everything in it are trusted — removing authors no content, so the restriction that keeps the class off the generic add path does not carry over to taking an existing instance back out.
 
 #### Bindings (4)
 
@@ -3570,9 +3570,38 @@ LevelSequence editing — tracks, sections, keyframes, playback, bindings.
 | Command | Description |
 |---|---|
 | `GetSectionProperty` | Get a UMovieSceneSection property value Takes `IncludeSecretValues`: a secret value is `***` with `IsMasked: true` unless all three layers allow the plain value in `Result.SecretFieldValues` — see [Reading secret values](#reading-secret-values). A property path that indexes a secret array (`SecretList[5]`) needs all three layers, as for a write. A value whose definition cannot be resolved yet stays masked and is listed in `UnverifiedMaskedFields`. |
-| `SetSectionProperty` | Set a UMovieSceneSection property value. The value goes in `PropertyValue` as engine text or in `ValueJson` as JSON, and `Operation` / `ElementIndex` / `ElementKeyJson` address a single container element — see [Writing references, structs and containers](#writing-references-structs-and-containers) Takes `IncludeSecretValues` as a permission only (it allows an element operation on a secret container and never returns a plain value). A secret target's response is masked and carries no `Changed` — see [Reading secret values](#reading-secret-values). Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). Requires `SequencerPropertyEdit` and `SequencerStructureEdit`; a custom section class and some settings need more, and `SectionRange`, `Weight` inside `Params` and `Decorations` are not writable here — see [Writing the parts of a sequence](#writing-the-parts-of-a-sequence). |
+| `SetSectionProperty` | Set a UMovieSceneSection property value. The value goes in `PropertyValue` as engine text or in `ValueJson` as JSON, and `Operation` / `ElementIndex` / `ElementKeyJson` address a single container element — see [Writing references, structs and containers](#writing-references-structs-and-containers) Takes `IncludeSecretValues` as a permission only (it allows an element operation on a secret container and never returns a plain value). A secret target's response is masked and carries no `Changed` — see [Reading secret values](#reading-secret-values). Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). Requires `SequencerPropertyEdit` and `SequencerStructureEdit`; a custom section class and some settings need more, `SectionRange` and `Weight` inside `Params` are not writable here, and writing `Decorations` has limits of its own — see [Writing the parts of a sequence](#writing-the-parts-of-a-sequence). |
 | `GetSectionWeight` | Get a section's weight |
 | `SetSectionWeight` | Set a section's weight |
+
+#### Custom types in the dedicated commands
+
+⚠️ **Changed in 2.0.0.** A dedicated command that creates, changes or removes parts of a sequence requires `SequencerCustomTypeEdit` when anything it changes is a custom type: a track, section, transition, decoration, condition, easing function and so on whose class is outside the [trusted modules](#writing-the-parts-of-a-sequence). **This includes engine plugins that are not listed, such as Control Rig, Niagara and Live Link.** A call that changes only trusted types needs no new capability.
+
+**Commands that check.**
+
+- Tracks, sections and keys: `AddTrack`, `RemoveTrack`, `AddSection`, `RemoveSection`, `DuplicateSection`, `MoveSection`, `SetSectionRange`, `SetSectionActive`, `SetSectionWeight`, `SetTrackEnabled`, `AddKeyframe`, `RemoveKeyframe`, `SetKeyframeValue`, `SetKeyframeInterpolation`, `SetKeyframeTangents`, `OffsetKeyframes`, `AddCameraCut`, `UnbindActor`
+- [AnimMixer](#animmixer-42-optional-moviesceneanimmixer): every command that writes (layers, sections, transitions, child tracks and decorations)
+- [Control Rig tracks](#controlrig-tracks-12): `FindOrCreateControlRigTrack`, `BakeToControlRig`, `KeyControls`, `KeyControlsAtFrames`, `SetControlsMask`, `ShowAllControls`, `HideAllControls`, `LoadAnimIntoRig`. Control Rig tracks and sections are custom types, so **these are refused until the capability is granted**, as is `AddMixerChildTrack` with a Control Rig
+
+`SetSectionProperty` follows the rules for [property writes](#writing-the-parts-of-a-sequence).
+
+**What is checked.**
+
+- Everything the call changes. Removing or duplicating checks what is inside as well (decorations, conditions, easing functions and so on).
+- Whatever else changes with it, such as transitions that disappear, sections that shift, the tracks that go when `UnbindActor` removes a binding, every section of the camera cut track (`AddCameraCut`), and the Control Rig and skeletal animation tracks of the binding (`BakeToControlRig`). In some cases objects that do not actually change are checked too. `InsertMixerLayer` checks only the rows from `InsertIndex` on.
+- The owning track, when the structure of a track changes (layers, rows, child tracks, adding or removing sections and transitions, decorations on a layer) and for the name, weight and mute or enabled state of a mixer layer.
+- The parts that hold the keys (channel overrides, decorations that add channels, play rate), for the keyframe commands, `MoveSection` and `SetSectionWeight`.
+- ⚠️ A command that changes only a section does not need the capability for a trusted section inside a custom track, but `AddKeyframe`, `RemoveKeyframe` and `SetKeyframeValue` also check the track named by `TrackClass`. So `SetSectionRange` succeeds where adding a key is refused.
+- `MoveMixerLayer` or `MoveMixerChildTrack` to the same position, and `FindOrCreateControlRigTrack` when the track already exists, change nothing and do not check. Other calls check even when the value does not change.
+
+**Refusals.** `CapabilityNotAvailable` with `Result.MissingCapabilities`, or `PolicyViolation` with `Result.DeniedCapabilities` when the operator denied it. The message names the classes that caused it. The whole call is refused and nothing changes: not the asset, its unsaved mark or the undo history. A call on custom types also needs a session. A target that does not exist, is out of range or is locked is normally reported first, except when the request itself names a custom type; a wrong channel or key is reported after the capability.
+
+**Official tools.**
+
+- The AnimMixer tools (by name, and the `Toolset.Editor.SequencerAnimMixer.*` bridges) check the same way and report the same `Result` keys. Before the tool runs, a reference that resolves to nothing is `NotFound` and one of the wrong type is `InvalidParams`.
+- The Control Rig tools that write to a sequence (keys, anim layers, spaces, FBX import, tween, snap, mirror, zero and so on, by name and as `Toolset.Editor.SequencerControlRig.*`) require `SequencerCustomTypeEdit` whatever they target, even with `bSetKey: false`. The message names only the first missing capability, and the response has no `Result` keys for it. The selection commands (`SelectControl`, `SelectMirroredControls`, `ClearControlSelection`, `FrameControlSelection`), the Animation Mode settings, the FBX export and the read tools do not require it (on UE 5.9 the tool that lists anim layers does).
+- ⚠️ A toolset tool that is **not in the definition table** and that you [allow yourself](safety.md#toolset) is not checked for custom types.
 
 #### Writing the parts of a sequence
 
@@ -3592,6 +3621,20 @@ The objects a sequence is made of can be written with the property commands: `Se
 - **Selecting a function needs `SequencerFunctionBindingEdit`** in addition: `DirectorBlueprintConditionData` of a Director Blueprint condition, `DynamicBinding` of a spawnable or replaceable Director Blueprint binding, and `Event` of an event repeater section. The other properties of those objects do not need it.
 - **A write that goes through one object into another needs what each of them needs.** Writing a condition through its section needs the section's capabilities as well; naming the condition directly needs only its own.
 - The settings of the Level Sequence asset itself, and assigning a Level Sequence to a property of another object, need none of these.
+- ⚠️ **A decoration is recognized by where it is attached, too.** A part attached to a sequence as a decoration needs `SequencerStructureEdit` (and `SequencerCustomTypeEdit` if custom) even if its class implements none of the decoration interfaces, and so does adding it to or removing it from a list of decorations.
+- ⚠️ **A list of decorations (`Decorations` of a track, a section and so on) can be written with the property commands.** It needs `SequencerStructureEdit`, and `SequencerCustomTypeEdit` when a part that comes in or goes out is a custom type. When that part is a set of scaling anchors (`MovieSceneScalingAnchors`), it also needs `SequencerKeyframeEdit`.
+  - Whatever is granted, a write that brings in an empty entry, a part that is not compatible with the object holding the list, a second part of the same class, or a part from another package is `InvalidParams` (`Result.Reason: PropertyHasDedicatedCommands`, with `AddDecoration` in `Result.SuggestedCommands`). Entries that were already in the list are not a reason to refuse.
+  - What a write can do depends on the engine version. On UE 5.8, a JSON value can remove parts, reorder them and add parts that already exist (a part whose class cannot be used is still refused when the value names it, even if the list already holds it). On UE 5.9, it can only empty the list or drop parts from its end. On UE 5.7, the property is not editable, so every write is refused. A text value is refused on every version. On UE 5.9, the message of a refused write to the list is a fixed sentence that does not give the detailed reason. When a capability is missing or explicitly denied, the names follow it (`Missing capabilities: ...` / `Denied capabilities: ...`), but the class that needs them is not named. On UE 5.8, the message is the usual detailed one and also names the capabilities. Create new decorations with `AddDecoration`, and remove one with `RemoveDecoration` (available where the [AnimMixer commands](#animmixer-42-optional-moviesceneanimmixer) are).
+  - The write also does what adding and removing do in the engine: the parts are notified, and removed parts are dropped from the muted and disabled sets. When the engine removes a part along with another because it depends on it, the part stays removed even if the value you wrote holds it, as with the dedicated commands.
+- ⚠️ **Taking a custom part out needs the capability.** Emptying or replacing a reference to a custom condition, easing function or other part requires `SequencerCustomTypeEdit`.
+
+**Limits of the check.** UAIP cannot tell that these are parts of a sequence, so it does not ask for the capability:
+
+- a decoration that implements no decoration interface and is stored outside the MovieScene;
+- an object inside a decoration, named directly, unless its kind is one UAIP recognizes (a condition or easing function, for example);
+- an object inside a custom section that UAIP does not treat as a part of a sequence, also when it is removed (the section itself is still checked).
+
+`WriteRequirements` does not list capabilities that depend on the value you pass or on what the write takes out; the write itself is still refused before anything changes.
 
 **Properties written by dedicated commands only.** No capability makes a property command write the following. The write is refused with `InvalidParams`, `Result.Reason` is `PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names the commands to use. The command's own required capabilities are still checked first.
 
@@ -3599,7 +3642,6 @@ The objects a sequence is made of can be written with the property commands: `Se
 |---|---|
 | `SectionRange` of a section | `SetSectionRange`, or `SetMixerSectionRange` for a section on an AnimMixer track |
 | `Weight` inside `Params` of a skeletal animation section | `SetSectionWeight` for the default value; `AddKeyframe`, `SetKeyframeValue`, `RemoveKeyframe`, `SetKeyframeInterpolation`, `SetKeyframeTangents`, `OffsetKeyframes` for its keys |
-| `Decorations` of a track, a section or another object that holds decorations | `AddDecoration`, `RemoveDecoration` (available where the [AnimMixer commands](#animmixer-42-optional-moviesceneanimmixer) are) |
 
 The other members of `Params` can be written. A whole `Params` value written back as it was read contains `Weight` and is refused, so leave `Weight` out.
 
@@ -3609,7 +3651,7 @@ The other members of `Params` can be written. A whole `Params` value written bac
 - A write that needs one of these capabilities, sent without a session, is `CapabilityNotAvailable` too, and the message says that there is no session. Start a session and send it again.
 - A decoration class that cannot be used (abstract, deprecated, replaced by a newer version, or limited to a particular outer) is `InvalidParams` when it is placed into a reference, whatever the session holds. This is the check `AddDecoration` makes.
 - While the Sequencer integration cannot answer (while it is loading, for example), these writes are refused and `Result.Reason` says why (`IntegrationLoading` and so on).
-- `GetSectionProperty` and `GetAssetProperty` report what a write would take in [`WriteRequirements`](#finding-out-what-a-write-needs). For the three properties above, `IsWritable` is `false` and `SuggestedCommands` names the dedicated commands. The capabilities that the **object you put into a reference** needs depend on the value you pass, so the report does not list them; take them from the table above.
+- `GetSectionProperty` and `GetAssetProperty` report what a write would take in [`WriteRequirements`](#finding-out-what-a-write-needs). For the two properties above, `IsWritable` is `false` and `SuggestedCommands` names the dedicated commands. The capabilities that the **object you put into a reference** needs depend on the value you pass, so the report does not list them; take them from the table above.
 
 #### UI / state (10)
 
@@ -3671,12 +3713,12 @@ The other members of `Params` can be written. A whole `Params` value written bac
 | `GetTransitionBetween` | Basic info for the transition between two section indices (`NotFound` if absent) |
 | `GetTransitionInfo` | Detailed info for the transition between two sections |
 | `GetTransitionName` | Display name of the transition between two sections |
-| `ChangeTransitionType` | Replace a transition with one of `NewTransitionClass` (create-then-delete in one transaction) |
+| `ChangeTransitionType` | Replace a transition with one of `NewTransitionClass` (create-then-delete in one transaction). ⚠️ **Changed** — a class that is abstract, deprecated, replaced by a newer version or not a transition is `InvalidParams`, whatever is granted |
 | `GetCompatibleDecorations` | Decoration classes compatible with a layer. Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the layer or its child track. ⚠️ **Changed** — `CompatibleDecorations` array elements are now objects (`DecorationClass` plus `Admission` / `RequiredCapabilities` / `MissingCapabilities`), not plain class-path strings |
 | `GetDecorations` | Existing decorations on a layer. Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the layer or its child track. ⚠️ **Changed** — `Decorations` array elements are now objects (`DecorationClass` plus `Admission` / `RequiredCapabilities` / `MissingCapabilities`), not plain class-path strings |
 | `FindDecoration` | Find one decoration on a layer (`NotFound` if absent). Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the layer or its child track; `NotFound` is also returned when `Target` is `"ChildTrack"` but the layer has no child track. An unresolvable `DecorationClass` is never force loaded |
 | `AddDecoration` | Add (or retrieve an existing) decoration on a layer. Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the resolution target; the compatibility check runs against whichever container `Target` resolves to. Requires `SequencerCustomTypeEdit` in addition to `SequencerStructureEdit` when `DecorationClass` comes from outside the five modules this domain ships decorations from — see [Capability-gated custom types](#capability-gated-custom-types). ⚠️ **Changed** — `DecorationClass` is resolved against what this editor already has loaded and is never force loaded; an unresolvable path is `NotFound` where it used to be loaded on demand |
-| `RemoveDecoration` | Remove a decoration from a layer. Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the layer or its child track; `NotFound` is also returned when `Target` is `"ChildTrack"` but the layer has no child track. Requires `SequencerCustomTypeEdit` when the removed decoration's class is untrusted |
+| `RemoveDecoration` | Remove a decoration from a layer. Optional `Target` (`"Layer"` default or `"ChildTrack"`) selects the layer or its child track; `NotFound` is also returned when `Target` is `"ChildTrack"` but the layer has no child track. Requires `SequencerCustomTypeEdit` when anything removed (the class named, its subclasses and what is inside them) is a [custom type](#custom-types-in-the-dedicated-commands) |
 | `GetLayerBlendWeight` | Get a layer's blend weight |
 | `SetLayerBlendWeight` | Set a layer's blend weight |
 | `IsLayerMuted` | Get a layer's mute state |
@@ -3691,7 +3733,7 @@ The other members of `Params` can be written. A whole `Params` value written bac
 | `RemoveMixerSection` | Remove an AnimMixer section |
 | `SetMixerSectionRange` | Set an AnimMixer section's frame range (raw FFrameNumber ticks) |
 | `SetMixerSectionAnimation` | Set an AnimMixer section's animation |
-| `AddMixerTransition` | Add a transition |
+| `AddMixerTransition` | Add a transition. ⚠️ **Changed** — the class is checked as for `ChangeTransitionType` (`InvalidParams`) |
 | `RemoveMixerTransition` | Remove a transition |
 | `GetMixerSectionInfo` | Get AnimMixer section info |
 | `AddMixerChildTrack` | Add a ControlRig child track parented to the layer at `LayerIndex`, creating a ControlRig instance of `ControlRigPath` (must derive from `UControlRig`) and attaching its parameter section. `LayerIndex` may equal the current layer count to append a new row. Optional `IsLayered` (default false) configures the new ControlRig as additive. Fails with `Conflict` (no side effects) when the target layer already has a child track or animation sections. `ControlRigPath` accepts a Control Rig asset in either format (on UE 5.8, the asset itself, e.g. `/Game/X.X`; an inner part path such as `/Game/X.X:X_EditorOnly` is not found); a path that is not a Control Rig is `NotFound` |
@@ -3701,18 +3743,22 @@ The other members of `Params` can be written. A whole `Params` value written bac
 | `SetMixerSectionBlendType` | Set the blend type of the animation section at `SectionIndex` on the child track parented to `LayerIndex`. `BlendType` is matched case-insensitively against Absolute / Additive / Relative / Override and must be supported by the target section |
 | `GetMixerSectionBlendType` | Get the current blend type and the set of supported blend types of the animation section at `SectionIndex` on the child track parented to `LayerIndex` |
 
+⚠️ **Changed in 2.0.0.** A layer index that is in the list but holds no layer is `NotFound`, before any capability check. Adding a camera cut and setting a layer's blend weight, mute or enabled state undo in one step, including anything they created.
+
 #### ControlRig tracks (12)
 
 ControlRig authoring **inside a LevelSequence**. For editing a ControlRig asset itself see [`UAIP.Editor.ControlRig`](#uaipeditorcontrolrig).
+
+⚠️ **The commands here that write require `SequencerCustomTypeEdit`** (denied by default) — see [Custom types in the dedicated commands](#custom-types-in-the-dedicated-commands).
 
 | Command | Description |
 |---|---|
 | `GetControlRigTracks` | All ControlRig parameter tracks in a LevelSequence. Each entry now carries `IsChildTrack`, with `LayerIndex` present only when it is `true` |
 | `GetControlRigSectionInfo` | Section properties — `IsInfinite`, `StartFrame`, `EndFrame`, `IsActive`, class name |
 | `FindOrCreateControlRigTrack` | Find or create a ControlRig parameter track for a binding; reports `TrackCreated`. Optional `IsLayered` (default false) configures a newly created ControlRig as additive; ignored when an existing track is found. Accepts a Control Rig asset in either format (on UE 5.8, pass the asset itself, e.g. `/Game/X.X`, not an inner part path); a path that does not name a Control Rig is `NotFound`, and a track of a different Control Rig is never mistaken for the requested one |
-| `BakeToControlRig` | Bake a binding's animation onto a ControlRig track (display-rate frames, `Tolerance` 0.0–1.0). Accepts either Control Rig format; a path that does not name a Control Rig is `NotFound`. **Key reduction differs for a UE 5.8 runtime-asset Control Rig:** `Tolerance` greater than 0 still turns reduction on, but it is read as a fraction of the value range (`0.1` = 10%) instead of the absolute value difference the legacy format uses, so the default `0.1` reduces more strongly than the engine's own UI default (5%). Reduction requires the sequence to be open in the Level Sequence editor; if it is not (another sequence being open does not count), the call is refused with `PreconditionFailed` and the tracks and keys are left unchanged — open the sequence, or pass `Tolerance: 0` to bake without reduction. After the bake, every animation track of the binding is disabled (the legacy format disables only the first) |
+| `BakeToControlRig` | Bake a binding's animation onto a ControlRig track (display-rate frames, `Tolerance` 0.0–1.0). Accepts either Control Rig format; a path that does not name a Control Rig is `NotFound`. **Key reduction differs for a UE 5.8 runtime-asset Control Rig:** `Tolerance` greater than 0 still turns reduction on, but it is read as a fraction of the value range (`0.1` = 10%) instead of the absolute value difference the legacy format uses, so the default `0.1` reduces more strongly than the engine's own UI default (5%). Reduction requires the sequence to be open in the Level Sequence editor; if it is not (another sequence being open does not count), the call is refused with `PreconditionFailed` and the tracks and keys are left unchanged — open the sequence, or pass `Tolerance: 0` to bake without reduction. After the bake, every animation track of the binding is disabled (the legacy format disables only the first). ⚠️ **Changed** — a `BindingGuid` that is not in the sequence is `NotFound` and an all-zero one is `InvalidParams` |
 | `KeyControls` | Key the given controls at one display-rate frame (all visible controls when `ControlNames` is empty) |
-| `KeyControlsAtFrames` | Key the given controls at multiple display-rate frames. UE 5.8+ only; reports `Available: false` on UE 5.7 (`UnavailableDetail: "EngineVersion"`) |
+| `KeyControlsAtFrames` | Key the given controls at multiple display-rate frames. UE 5.8+ only; reports `Available: false` on UE 5.7 (`UnavailableDetail: "EngineVersion"`). Without `SequencerCustomTypeEdit` the refusal for the capability comes first, also on UE 5.7 |
 | `GetControlsMask` | Per-control visibility mask of a ControlRig section |
 | `SetControlsMask` | Set visibility for named controls; unnamed controls keep their state |
 | `ShowAllControls` | Make every control in the section visible |
@@ -3735,7 +3781,7 @@ Provider: `Toolset.Editor.AnimationAssistant.*` (41 commands — Lifecycle 6, Pl
 
 > A third Sequencer-module bridge provider, `Toolset.Editor.SequencerControlRig.*` (63 commands), is documented under [`UAIP.Editor.ControlRig`](#uaipeditorcontrolrig) because its commands operate on ControlRig controls.
 
-> The two Decorations mutating commands (`AddDecoration` / `RemoveDecoration`) are gated by `SequencerCustomTypeEdit` exactly the same way their native counterparts are — closing only the native route would leave the identical class reachable through the bridge. The two Decorations listing commands (`GetCompatibleDecorations` / `GetDecorations`) pass the external Toolset registry's response through unchanged, so they do not carry the `Admission` / `RequiredCapabilities` / `MissingCapabilities` fields the native listing commands now report; use the native commands when that information is needed.
+> The mixer bridge commands that write require `SequencerCustomTypeEdit` exactly the same way their native counterparts do — see [Custom types in the dedicated commands](#custom-types-in-the-dedicated-commands). The two Decorations listing commands (`GetCompatibleDecorations` / `GetDecorations`) pass the external Toolset registry's response through unchanged, so they do not carry the `Admission` / `RequiredCapabilities` / `MissingCapabilities` fields the native listing commands now report; use the native commands when that information is needed.
 
 > **Range, marker and lock arguments follow the Sequencer toolset's own.** Each command takes the unit its toolset function takes; the bridge does not convert between frames and seconds (use the native `UAIP.Editor.Sequencer.*` command when you need the other unit or a label).
 >
@@ -4331,6 +4377,8 @@ Two bridge providers, both delegating to `AnimationAssistantToolset` (UE 5.8+).
 | Anim mode settings | 12 | `Get`/`Set` for `AnimModeGizmoScale` (`Scale` is the offset added to the size of the legacy gizmo, -10 to 150, default 0, not a multiplier; 0 and negative values are accepted and anything above 150, a non-number or an infinity is refused. The bridge changes the running editor only and saves nothing, and the UE 5.8 default gizmo does not read it. For a saved value use the native pair under [Gizmo size](#gizmo-size-2), and for the default gizmo use [`UAIP.Editor.Level.SetTransformGizmoSize`](#uaipeditorlevel)), `AnimModeHierarchy`, `AnimModeNulls`, `AnimModeHideManips`, `AnimModeOnlyRigSel`, `AnimModeLocalSpaces` |
 
 > ⚠️ **Five Control Rig bridge commands now count as writes.** `SelectControl`, `ClearControlSelection`, `FrameControlSelection` and `SelectMirroredControls` change what the editor shows and now need `SequencerPlaybackControl`; `ExportFBXFromRig` writes a file and needs `SequencerFBXExport` (DefaultDenied). The file must end in `.fbx` and lie under the project's `Saved` directory (a relative path starts at `Saved`); `AdditionalWriteDirectories` allows more. `ImportFBXToRig` reads a `.fbx` under the project directory; `AdditionalReadDirectories` allows more. Anything else is refused with `NotAllowed`. They used to run with `EditorInspect` alone. All five are refused when the safety policy is `ReadOnly`, and all five are `Experimental`. The four selection commands keep working while PIE or Simulate runs; `ExportFBXFromRig` is refused then too. See [Safety & Capabilities](safety.md).
+
+> ⚠️ **Changed in 2.0.0 — the `Toolset.Editor.SequencerControlRig.*` commands that write keys, layers, spaces or values require `SequencerCustomTypeEdit`** (denied by default), whatever they target. See [Custom types in the dedicated commands](#custom-types-in-the-dedicated-commands).
 
 ---
 
