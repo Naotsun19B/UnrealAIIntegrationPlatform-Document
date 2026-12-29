@@ -27,6 +27,7 @@ Everything here already works in 1.3.0.
 - Read `IsMasked` and `MaskedFields` in the responses that already return them. Read `Result.Reason` in the responses that already return it. Responses that do not return them yet gain them in 2.0.0.
 - Pass `SessionId` to `GET /uaip/artifacts/:id`, and read `ActiveAssetPath` instead of `ActiveTabId` in the artifact of `OpenAsset` and `NormalizeEditorLayout`. To try the 2.0.0 behavior, start the editor with `-uaip-require-artifact-session-id` and `-uaip-active-tab-id-as-layout-id`. Both switches are removed in 2.0.0.
 - For HTTP commands whose results you need later, supply an ordinary `SessionId` such as `build-review` from the start.
+- If you use the `Toolset.*` commands listed under "a tool whose input UAIP cannot check is refused by default", move to the `UAIP.*` commands in that table. Apart from those marked added in 2.0.0, they work in 1.3.0 and do not need the new setting.
 
 ## Toolset entry point
 
@@ -40,19 +41,63 @@ Everything here already works in 1.3.0.
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** There is no generic entry point yet, so this applies only from 2.0.0.
 - **2.0.0:** Unlisted tools are refused with `PolicyViolation` and `Reason: ToolNotInDefinitionTable`. `AllowUnlistedToolsetTools=True` applies only to built-ins. External tools require an individual grant and host attestation of the connection. The stock MCP client alone cannot provide it. If the source changes or cannot be verified, access remains revoked until restart.
-- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute.
+- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute. A tool that UAIP has not examined, and every tool from an external MCP server, your project or another plugin, also needs an `AllowedUncheckedTextToolsetTools` line (see "a tool whose input UAIP cannot check is refused by default").
 
 ### Toolset access is granted in three capabilities (added in 2.0.0)
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** The capabilities of the `UAIP.*` commands apply to the `Toolset.*` commands.
 - **2.0.0:** `ToolsetRead` and `ToolsetEdit` are allowed by default, and `ToolsetExecute`, for tools that run code, is `DefaultDenied` and has to be granted. A tool that does what a `UAIP.*` command does needs the same capabilities as that command.
-- **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0.
+- **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0. Some of them also need an `AllowedUncheckedTextToolsetTools` line (see "a tool whose input UAIP cannot check is refused by default").
 
 
 ### Discover and call each official tool by name
 - **Now:** A tool of an official Toolset is called as its own `Toolset.*` command.
 - **2.0.0:** Use `UAIP.Core.ListCommands` and `UAIP.Core.DescribeCommand` for `Toolset.<Toolset>.<Tool>`. Use the qualified name from `Candidates` on collision. The naming rule, `Params.Arguments`, UAIP options, `Result.Toolset`, `Result.Tool`, `Result.Result`, refusal codes and `Reason` are Stable. Upstream names, parameters and return types can vary by engine version.
-- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute`. On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
+- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute` and an `AllowedUncheckedTextToolsetTools` line. Some other tools need such a line too (see the next item). On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
+
+### ⚠️ Breaking: a tool whose input UAIP cannot check is refused by default
+- **Now:** The `Toolset.*` commands in the table below (the second name in a row) run with the capabilities they require. The other tools in the table have no command in 1.3.0.
+- **2.0.0:** Some tools take in text from outside their parameters that UAIP cannot check before they run. Such a tool is refused by default with `PolicyViolation` and `Result.Reason: ToolTextIntakeUnchecked`, and the message shows the line to add. `Toolset.Editor.PCG.DrawSpline` is the exception: the call succeeds and returns an `InteractionId`, and that interaction then becomes `Failed`, with the line to add in its `Reason`. This covers the official tools in the table below, tools UAIP has not examined (such as official tools added by an engine update), and every tool from an external MCP server, your project or another plugin. A new setting in `[UAIP.SafetyPolicy]`, `AllowedUncheckedTextToolsetTools`, allows one tool per line. It is read only at startup, has no entry that allows every tool, and does not stand in for any other condition: capabilities, the tier (including `AllowedUnlistedToolsetTools`), safety flags and Play restrictions still apply.
+- **Migrate:** For each tool you use, move to the native command in the table, which does not need this setting (its own requirements apply), or add the line below to `Config/DefaultUAIP.ini` when you move to 2.0.0 and restart the editor. The value is the first name in the table without the leading `Toolset.`, with its last `.` replaced by `/`. A tool of this kind that you allow with `AllowedUnlistedToolsetTools` needs this line as well. UE 5.7 is not affected: it has no official tools.
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+The table lists the official tools that can be used without `AllowedUnlistedToolsetTools` and need this line: 13 on UE 5.8 and 27 on UE 5.9. The first name in a row is the call name added in 2.0.0; a second name is the 1.3.0 command for the same tool.
+
+| Call name | UE | Native alternative |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8, 5.9 | `UAIP.Editor.Fab.InstallPlugin` (added in 2.0.0; covers part of it) |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8, 5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8, 5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8, 5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8, 5.9 | `UAIP.Editor.PCG.ExecutePCGGraph` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.PressKey` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.InputText` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search` (covers part of it) |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | None |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | None |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty` (covers part of it) |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
 
 ### You write `refPath` yourself
 - **Now:** The bridges for Niagara, PCG, Control Rig and the Sequencer Control Rig wrap an object argument for you.
@@ -1114,6 +1159,10 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - **1.3.0 said:** `MaskedDueToPolicy` is removed from the StateTree responses, and you read `IsMasked` in its place.
 - **Now:** `GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks` and `GetStateTreeEvaluators` return neither key in 2.0.0, because they no longer mask anything. See "Secret values".
 
+### A tool in the definition table does not always run with the existing permissions
+- **1.3.0 said:** Among the official tools that no `UAIP.*` command matches, reading and writing tools can be used by default.
+- **Now:** A tool whose input UAIP cannot check before it runs is refused until `[UAIP.SafetyPolicy]` allows it by name. See "Toolset entry point".
+
 ## Update history
 
 - 2026-11-27: This page was created.
@@ -1151,5 +1200,6 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-25: Added the changes to generic property writes to Material Instance settings that get their own commands: the new `ErrorCode`, the refusal of struct and array values that contain them, and the refusal of replacements that would lose a selected curve.
 - 2026-12-26: Added that `SetAnimNotifyProperty` copies the object given to an `Instanced` property.
 - 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
+- 2026-12-27: Added that a tool whose input UAIP cannot check is refused by default, with the `AllowedUncheckedTextToolsetTools` setting that allows it, and corrected the 1.3.0 notice about which official tools can be used by default.
 - 2026-12-28: Added the CSV that `ImportDataTableFromCSV` will refuse, and the change to its Merge mode and `ImportedRowCount`.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.

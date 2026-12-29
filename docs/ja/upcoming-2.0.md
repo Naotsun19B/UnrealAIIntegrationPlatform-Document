@@ -27,6 +27,7 @@
 - すでに `IsMasked` と `MaskedFields` を返している応答では、それを読んでください。すでに `Result.Reason` を返している応答では、それを読んでください。まだ返していない応答には、2.0.0 で加わります。
 - `GET /uaip/artifacts/:id` に `SessionId` を渡し、`OpenAsset` と `NormalizeEditorLayout` の成果物では `ActiveTabId` ではなく `ActiveAssetPath` を読んでください。2.0.0 の動作を試すには、エディタを `-uaip-require-artifact-session-id` と `-uaip-active-tab-id-as-layout-id` で起動します。どちらのスイッチも 2.0.0 で削除します。
 - 後で結果を照会する HTTP コマンドでは、最初から `build-review` などの通常名を `SessionId` に指定してください。
+- 「UAIP が入力を確かめられないツールは、既定で拒否します」の表にある `Toolset.*` コマンドを使っているなら、同じ表の `UAIP.*` コマンドに移ってください。「2.0.0 で追加」と書いたもの以外は 1.3.0 で使え、新しい設定も要りません。
 
 ## Toolset の入口
 
@@ -40,18 +41,62 @@
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 汎用の入口はまだないので、これは 2.0.0 からの話です。
 - **2.0.0:** 表外のツールは `PolicyViolation` と `Reason: ToolNotInDefinitionTable` を返します。`AllowUnlistedToolsetTools=True` は組み込みだけが対象です。外部ツールには個別許可とホストによる接続元の証明が必要で、標準 MCP クライアント単体では証明できません。登録元が変わるか確認できなくなると再起動まで失効します。
-- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。
+- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。UAIP が調べていないツールと、外部の MCP サーバー・プロジェクト・別のプラグインのすべてのツールには、`AllowedUncheckedTextToolsetTools` の行も必要です（「UAIP が入力を確かめられないツールは、既定で拒否します」を参照）。
 
 ### Toolset へのアクセスは 3 つの Capability で付与します（2.0.0 で追加）
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `UAIP.*` コマンドの Capability が、`Toolset.*` コマンドにも適用されます。
 - **2.0.0:** `ToolsetRead` と `ToolsetEdit` は既定で許可され、コードを実行するツール向けの `ToolsetExecute` は `DefaultDenied` なので、付与が必要です。`UAIP.*` コマンドと同じことをするツールには、そのコマンドと同じ Capability が要ります。
-- **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。
+- **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。そのうち一部のツールには、`AllowedUncheckedTextToolsetTools` の行も必要です（「UAIP が入力を確かめられないツールは、既定で拒否します」を参照）。
 
 ### 公式ツールを名前で検索して実行します
 - **現在:** 公式 Toolset のツールは、それぞれ専用の `Toolset.*` コマンドとして呼びます。
 - **2.0.0:** `UAIP.Core.ListCommands` と `UAIP.Core.DescribeCommand` で `Toolset.<Toolset>.<Tool>` を調べます。衝突時は `Candidates` の識別子付きの名前を使います。命名規則、`Params.Arguments`、UAIP の補助引数、`Result.Toolset`、`Result.Tool`、`Result.Result`、拒否コードと `Reason` は Stable です。上流の名前・引数・戻り値の型はエンジンの版で変わります。
-- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` も必要です。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
+- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` と `AllowedUncheckedTextToolsetTools` の行も必要です。ほかにもこの行が要るツールがあります（次の項目を参照）。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
+
+### ⚠️ 破壊的変更: UAIP が入力を確かめられないツールは、既定で拒否します
+- **現在:** 下の表の `Toolset.*` コマンド（同じ行の 2 つ目の名前）は、それぞれが要求する Capability で実行できます。表のほかのツールには、1.3.0 にコマンドがありません。
+- **2.0.0:** 引数の外から取り込む文字列を、UAIP が実行前に確かめられないツールがあります。そうしたツールは既定で拒否し、`PolicyViolation` と `Result.Reason: ToolTextIntakeUnchecked` を返して、メッセージに追加する行を示します。`Toolset.Editor.PCG.DrawSpline` だけは例外で、呼び出しは成功して `InteractionId` を返し、その対話がすぐに `Failed` になります。追加する行は対話の `Reason` に示します。対象は、下の表の公式ツール、UAIP が調べていないツール（エンジンの更新で増えた公式ツールなど）、外部の MCP サーバー・プロジェクト・別のプラグインのすべてのツールです。`[UAIP.SafetyPolicy]` に追加する設定 `AllowedUncheckedTextToolsetTools` で、1 行に 1 つずつツールを許します。この設定は起動時にだけ読み、すべてのツールをまとめて許す指定はなく、ほかの条件の代わりにもなりません。Capability、レベル（`AllowedUnlistedToolsetTools` を含む）、安全フラグ、プレイ中の制限はそのまま必要です。
+- **移行:** 使っているツールごとに、表の native コマンドに移るか（この設定は要りません。そのコマンドの要件は適用されます）、2.0.0 へ移るときに `Config/DefaultUAIP.ini` に下の行を追加してエディタを再起動します。値は、表の 1 つ目の名前から先頭の `Toolset.` を除き、最後の `.` を `/` に置き換えたものです。`AllowedUnlistedToolsetTools` で許すこの種のツールにも、この行が要ります。UE 5.7 には公式ツールがないので、影響はありません。
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+次の表は、`AllowedUnlistedToolsetTools` なしで使えて、この行が必要な公式ツールです。UE 5.8 で 13 件、UE 5.9 で 27 件です。同じ行の 1 つ目の名前は 2.0.0 で追加する呼び出し名で、2 つ目の名前は同じツールの 1.3.0 のコマンドです。
+
+| 呼び出し名 | UE | 代わりの native |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8、5.9 | `UAIP.Editor.Fab.InstallPlugin`（2.0.0 で追加。一部のみ） |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8、5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8、5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8、5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8、5.9 | `UAIP.Editor.PCG.ExecutePCGGraph`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8、5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8、5.9 | `UAIP.Editor.UIAutomation.PressKey`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8、5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8、5.9 | `UAIP.Editor.UIAutomation.InputText`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search`（一部のみ） |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | なし |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | なし |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty`（一部のみ） |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
 
 ### `refPath` は自分で書きます
 - **現在:** Niagara・PCG・Control Rig・Sequencer Control Rig のブリッジが、オブジェクトの引数を代わりに包みます。
@@ -1112,6 +1157,10 @@
 - **1.3.0 の記述:** StateTree の応答から `MaskedDueToPolicy` を削除するので、代わりに `IsMasked` を読んでください。
 - **現在:** `GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators` は、何も伏せなくなるため、2.0.0 ではどちらのキーも返しません。「秘密の値」を参照してください。
 
+### 定義表に載ったツールでも、これまでの権限だけで動くとは限りません
+- **1.3.0 の記述:** 対応する `UAIP.*` コマンドがない公式ツールのうち、読み取りと書き込みのツールは既定で使えます。
+- **現在:** UAIP が実行前に入力を確かめられないツールは、`[UAIP.SafetyPolicy]` で名前を指定して許すまで拒否します。「Toolset の入口」を参照してください。
+
 ## 更新履歴
 
 - 2026-11-27: このページを作成しました。
@@ -1149,5 +1198,6 @@
 - 2026-12-25: 専用コマンドが加わる Material Instance の設定への汎用のプロパティ書き込みの変更を追加しました。`ErrorCode` の変更、それらを含む構造体と配列の値の拒否、選んだカーブが失われる置き換えの拒否です。
 - 2026-12-26: `SetAnimNotifyProperty` が `Instanced` のプロパティに指定されたオブジェクトを複製することを追加しました。
 - 2026-12-27: 秘密のキーに対する `SetConfigValue` の応答の変更を追加しました。
+- 2026-12-27: UAIP が入力を確かめられないツールを既定で拒否することと、それを許す `AllowedUncheckedTextToolsetTools` の設定を追加しました。既定で使える公式ツールについての 1.3.0 の告知も直しました。
 - 2026-12-28: `ImportDataTableFromCSV` が断るようになる CSV と、Merge モード・`ImportedRowCount` の変更を追加。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
