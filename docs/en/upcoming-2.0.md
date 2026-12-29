@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-25 (see "Update history" at the end)
+> Last updated: 2026-12-29 (see "Update history" at the end)
 
 ## About this page
 
@@ -414,6 +414,11 @@ Everything here already works in 1.3.0.
 - **Now:** `DumpMassEntityConfig` returns `Properties` in `OwnTraits[]` as a map, and puts `IsMasked: true` and `MaskedFields` beside it when something is masked. `GetWidgetProperties` (`Properties`), `SetWidgetProperties` (`PreviousValues`) and `GetSlotProperties` return only `MaskedFields`.
 - **2.0.0:** The map has a shape that lets each value carry `IsMasked`. The input of a write, `InitialProperties` and the `Properties` of `SetWidgetProperties`, takes the same shape, so what you read can be passed to a write.
 - **Migrate:** Read `MaskedFields` in the UMG responses now.
+
+### ⚠️ Breaking: Conversation and PCG nodes reject `***` for secret properties
+- **Now:** The 1.x documentation excludes Conversation and PCG node properties from the rules for writing back masked values.
+- **2.0.0:** `SetConversationNodeProperty` (including text properties), `SetPCGNodeProperty`, `SetCustomCppPCGNodeProperty` and `SetCustomBlueprintPCGNodeProperty` reject `***` for a secret property before type conversion, even for numbers and Booleans. They return `InvalidParams` with `Result.Reason: MaskPlaceholderValue`.
+- **Migrate:** Omit the field to keep its value, or send the actual value to change it. Set `AllowMaskPlaceholderValue: true` only to store the literal `***` in a string. Type constraints still apply.
 
 ## Edit transactions, compile and save
 
@@ -1060,3 +1065,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
 - 2026-12-23: Added the values that cannot be written back as they were read.
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
+- 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.

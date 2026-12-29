@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-25（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-29（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -412,6 +412,11 @@
 - **現在:** `DumpMassEntityConfig` は `OwnTraits[]` の `Properties` を対応表で返し、何かをマスクしたときは、その隣に `IsMasked: true` と `MaskedFields` を置きます。`GetWidgetProperties`（`Properties`）・`SetWidgetProperties`（`PreviousValues`）・`GetSlotProperties` は `MaskedFields` だけを返します。
 - **2.0.0:** 対応表は、各値が `IsMasked` を持てる形になります。書き込みの入力である `InitialProperties` と `SetWidgetProperties` の `Properties` も同じ形を取るので、読んだものをそのまま書き込みに渡せます。
 - **移行:** UMG の応答では、今は `MaskedFields` を読んでください。
+
+### ⚠️ 破壊的変更: Conversation と PCG のノードで秘密のプロパティへの `***` を拒否します
+- **現在:** 1.x の公開文書では、Conversation と PCG のノードのプロパティは、マスクされた値の書き戻しの対象外です。
+- **2.0.0:** `SetConversationNodeProperty`（テキストのプロパティを含む）・`SetPCGNodeProperty`・`SetCustomCppPCGNodeProperty`・`SetCustomBlueprintPCGNodeProperty` は、秘密のプロパティに `***` を送ると、数値や真偽値の欄でも型変換の前に拒否します。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` です。
+- **移行:** 値を残すにはその欄を省き、変更するには実際の値を送ってください。文字列に `***` そのものを保存するときだけ `AllowMaskPlaceholderValue: true` を指定してください。型の制約は残ります。
 
 ## 編集のトランザクション・コンパイル・保存
 
@@ -1058,3 +1063,4 @@
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
 - 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
+- 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
