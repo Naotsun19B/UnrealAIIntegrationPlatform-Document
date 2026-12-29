@@ -232,6 +232,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** These keys are removed. The reads give the same response during a Play session as outside it.
 - **Migrate:** Stop reading these keys. A secret value is marked with `IsMasked`.
 
+### `ImportDataTableFromCSV` in Merge mode changes only the rows you send
+- **Now:** Merge rebuilds every row of the table from text, so rows that were not sent can change too (a value with a line break, a small decimal, a row name with a space). `ImportedRowCount` counts the rows written in `CsvContent`.
+- **2.0.0:** Rows that are not sent keep their values, names and order. `ImportedRowCount` of a Merge counts the rows that went into the table, so a row written twice counts once. A row struct with its own import code sees a temporary table that holds only the rows of the request.
+- **Migrate:** Do not use `ImportedRowCount` as the number of rows you wrote. If your row struct implements `OnPostDataImport` or `OnDataTableChanged`, check that it does not depend on the other rows.
+
 ## ErrorCode and refusals
 
 ### ⚠️ Breaking: some existing commands return a different `ErrorCode`, and a few calls that succeed now are refused
@@ -378,6 +383,11 @@ Everything here already works in 1.3.0.
 - **Now:** `UAIP.Editor.Niagara.ApplyStackIssueFix` succeeds with `Applied: false` when the asset does not exist or is not a NiagaraSystem, the same way as for a fix that does not apply.
 - **2.0.0:** It returns `NotFound` when the asset does not exist or is not a NiagaraSystem. When the NiagaraSystem exists and the fix does not apply, it still succeeds with `Applied: false`.
 - **Migrate:** Treat `NotFound` as a wrong asset path or asset type.
+
+### ⚠️ Breaking: `ImportDataTableFromCSV` refuses CSV that it accepts now
+- **Now:** Importing into a `CompositeDataTable` succeeds and empties its list of parent tables. Importing into a table whose CSV has no column besides the row name succeeds and deletes every row. A column that names no member, or repeats one, is accepted and its values are lost or end up elsewhere. A table keyed by a row member (`ImportKeyField`) expects one column more than `ExportDataTableToCSV` writes.
+- **2.0.0:** The first two return `InvalidParams`. So does a column that names no member, repeats one or names the key member, in Merge mode and in Replace mode of a table keyed by a row member. So does a Merge whose rows would get the same name when imported, or that names an existing row whose name is only spaces or commas. A table keyed by a row member takes exactly the exported columns, and one column more is `ExecutionFailed`.
+- **Migrate:** Import into a parent table instead of the composite table, use `AddDataTableRow` for a table with no CSV column, send only columns that name members, and for a table keyed by a row member send the columns the export writes.
 
 ### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses a value that the input does not accept
 - **Now:** A value of a kind that the data type of the input does not accept, such as a `String` for a `Float` input, is written and the call succeeds, but the engine does not use it.
@@ -1141,4 +1151,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-25: Added the changes to generic property writes to Material Instance settings that get their own commands: the new `ErrorCode`, the refusal of struct and array values that contain them, and the refusal of replacements that would lose a selected curve.
 - 2026-12-26: Added that `SetAnimNotifyProperty` copies the object given to an `Instanced` property.
 - 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
+- 2026-12-28: Added the CSV that `ImportDataTableFromCSV` will refuse, and the change to its Merge mode and `ImportedRowCount`.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
