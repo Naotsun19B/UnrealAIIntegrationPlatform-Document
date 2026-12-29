@@ -1366,7 +1366,9 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 - 任意のコードを実行するコマンド（`RunEditorPythonScript`、`UAIP.Editor.Python.*`、`RunNamedEditorCommand`、`ExecuteConsoleCommand`）は、伏せ字では防げません。どれも DefaultDenied の Capability が要り、それを付与した時点で、秘密値の読み取りより強い権限を与えています。
 - UI 系の経路（`SnapshotUI` の入力欄の値、`DumpSlateTree` の文字列、画面キャプチャ）は、入力欄がどのプロパティかを特定できません。自作の秘密の設定を守るには、そのプロパティに `meta=(PasswordField=true)` を付けてください。エンジンがパスワード欄として描くので、既存のパスワード欄の扱いで伏せられます（**エディタ操作** の `AllowPasswordFieldRead` と `EditorWidgetPasswordTextRead` を参照）。
 - メタデータも、秘密らしい名前も、パスの型も、固定の一覧への登録も無い秘密は、秘密と判定されません。自作の設定には `PasswordField=true` を付けてください。
-- `SetConfigValue` で書き込む値は、監査ログでは伏せられません。伏せるのは応答の `OldValue` だけです。
+- `SetConsoleVariable` の結果の artifact には、新旧の値が残ります。コマンドの記録を伏せる規則は、エンジン自身のログや、拡張が自分で書くログと artifact には及びません。MCP ブリッジのログは別途確認してください。
+
+**コマンドの記録に残る書き込み値。** `DescribeCommand` の `SensitiveParams` と `ConditionallySensitiveParams` を確認してください。前者は常に伏せます。後者は秘密か未確認の値が 1 つでもあれば、完了通知と入力の監査 artifact で、一覧のうち一緒に送った値をすべて `<redacted>` にします。完了通知ではさらに結果の各欄を `<redacted>` にし、エラー文を固定の文にします。たとえば `SetConfigValue` はセクションに対応する設定クラスが見つからないと、呼び出し元に `NewValue` を返しても記録では伏せます。秘密のキーでは `IncludeSecretValues` を指定しても、応答の `NewValue` 自体が `***` です。
 
 #### プラグイン管理
 
