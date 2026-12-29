@@ -228,6 +228,62 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 定義表にないツールの引数と結果は記録上すべてマスクされます。対応する読み取りで明示要求・専用権限・起動設定がすべて揃った場合に限り、平文を `SecretFieldValues` に分けて返します。書き込み時のエコーバック（返却値）はマスクされたままです。
 
+#### UAIP が入力を確かめられないツール
+
+引数の外から取り込む文字列を、UAIP が実行前に確かめられないツールがあります（[コマンド — 引数の外から取り込む文字列](commands.md#引数の外から取り込む文字列)）。そうしたツールは既定で断ります。許すには、`Config/DefaultUAIP.ini` にツールの名前を追加して、エディタを再起動します。
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+- 1 行に `<Toolset>/<Tool>` を 1 つ書きます。すべてのツールをまとめて許す指定と、コマンドラインのフラグはありません。`:` や `*` を含む行など、ほかの形の行は警告を出して無視します。同じ行が重複しても警告を出します。
+- この設定は起動時にだけ読みます。権限の再読み込みでは変わりません。
+- この設定は、ほかの条件の代わりにはなりません。Capability、レベル（`AllowedUnlistedToolsetTools` を含む）、安全フラグ、プレイ中の制限はそのまま必要で、引数の確認も行います。
+- 対象は、UAIP が入力を確かめられないツールだけです。UAIP が確かめた文字列の拒否は、この設定では外れません。
+
+この形で断るのは次のツールです。
+
+- 下の表の公式ツール
+- UAIP が調べていないツール（エンジンの更新で増えた公式ツールなど）
+- 外部の MCP サーバー、プロジェクト、別のプラグインのすべてのツール
+
+断った呼び出しは `PolicyViolation` と `Result.Reason: ToolTextIntakeUnchecked` を返し、メッセージに追加する行を示します。そのコマンドは通常の `ListCommands` の応答には載らず、`HiddenReasons.DeniedCommand` に数えます。`IncludeUnavailable=true` を指定すると一覧に出ます。`DescribeCommand` は `UnavailableReason: "DeniedCommand"` と `Result.Reason: ToolTextIntakeUnchecked` を返し、メッセージは `UnavailableDetailMessage` に入ります。`Toolset.Editor.PCG.DrawSpline` だけは例外で、呼び出しは成功して `InteractionId` を返し、その対話がすぐに `Failed` になります。追加する行は対話の `Reason` に示します。
+
+次の公式ツールは、`AllowedUnlistedToolsetTools` なしで使えましたが、今後は行の追加が必要です。UE 5.8 で 13 件、UE 5.9 で 27 件です。UE 5.7 には公式ツールがありません。同じ行の 2 つ目の名前は、同じツールの旧ブリッジコマンドです。追加する値は、上の例のように、1 つ目の名前から先頭の `Toolset.` を除き、最後の `.` を `/` に置き換えたものです。右の列の native コマンドにはこの設定は要りません（そのコマンドの要件は適用されます）。
+
+| 呼び出し名 | UE | 代わりの native |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8、5.9 | `UAIP.Editor.Fab.InstallPlugin`（一部のみ） |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8、5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8、5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8、5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8、5.9 | `UAIP.Editor.PCG.ExecutePCGGraph`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8、5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8、5.9 | `UAIP.Editor.UIAutomation.PressKey`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8、5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8、5.9 | `UAIP.Editor.UIAutomation.InputText`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search`（一部のみ） |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | なし |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | なし |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty`（一部のみ） |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
+
 ### 統合が使えない型が関わる書き込み
 
 一部の型は、その分野を受け持つ UAIP の統合が判定します。書き込みに要る Capability は、その統合が決めます。統合が使えない間は、汎用のプロパティ書き込みがそれを確かめられないため、書き込みを断り、何も変えません。対象は次の型と、その派生クラス（Blueprint で作ったものを含む）です。
@@ -487,7 +543,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 | `FabSessionControl` 🧩 | ブラウザーでのログイン開始（[設定](#fab-へのサインイン)も必要）。公式の Fab ツールによる保存済みサインインの復元も許可します。 |
 | `FabAssetCreate` | 各導入と状況照会。認証付き導入には `FabLibraryRead` も必要です。照会では本人と元の全権限を再確認します。 |
 | `FabPluginExecute` 🧩 | プラグイン導入に伴うコードの実行。`FabAssetCreate` と `FabLibraryRead` も必要です。公式ツールでの導入は、すべてこの権限が必要です。 |
-| `FabUnisolatedAssetCreate` 🧩 | 公式の Fab ツールでの**隔離されない**導入。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute` も必要です。 |
+| `FabUnisolatedAssetCreate` 🧩 | 公式の Fab ツールでの**隔離されない**導入。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute` と、[`AllowedUncheckedTextToolsetTools`](#uaip-が入力を確かめられないツール) の行も必要です。 |
 
 #### Fab へのサインイン
 
@@ -497,7 +553,7 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 
 #### 公式の Fab ツールでの導入
 
-[`InstallFabListing`](commands.md#公式の-fab-ツール) は、出品者のファイルを**開いているプロジェクトへ直接書き込みます**。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute`・`FabUnisolatedAssetCreate` と、設定 [`AllowToolsetSignedUrlLogging`](config.md#公式の-fab-ツールのログ設定) が必要です。次を受け入れられる場合だけ許可してください。
+[`InstallFabListing`](commands.md#公式の-fab-ツール) は、出品者のファイルを**開いているプロジェクトへ直接書き込みます**。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute`・`FabUnisolatedAssetCreate` と、設定 [`AllowToolsetSignedUrlLogging`](config.md#公式の-fab-ツールのログ設定)、行 `+AllowedUncheckedTextToolsetTools=FabToolset.FabToolset/InstallFabListing`（[UAIP が入力を確かめられないツール](#uaip-が入力を確かめられないツール)）が必要です。次を受け入れられる場合だけ許可してください。
 
 - **プロジェクトのフォルダー全体に書き込まれることがあります。** `Config/`（UAIP の安全設定を含む）、`Source/`、`Plugins/`、AI エージェントや IDE の設定も含みます。UE 5.9 では、素材パックだけでもこれらすべてに届きます。
 - **素材パックだけでもコードが動くことがあります。** UE 5.8 でも同じです（`Content/Python/` の起動スクリプトなど）。
@@ -1720,6 +1776,9 @@ AllowProjectNetDriverNetModeQuery=False
 
 ; 特定のコマンドをブロック（完全修飾名）：
 ; +DeniedCommands=UAIP.Editor.Level.PlaceActorInLevel
+
+; UAIP が入力を確かめられないツールを実行する（「UAIP が入力を確かめられないツール」を参照）：
+; +AllowedUncheckedTextToolsetTools=<Toolset>/<Tool>
 
 ; 再起動なしで Capability 設定を再読み込み可能にする：
 ; AllowCapabilityReload=True
