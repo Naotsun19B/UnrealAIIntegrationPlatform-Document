@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-23 (see "Update history" at the end)
+> Last updated: 2026-12-29 (see "Update history" at the end)
 
 ## About this page
 
@@ -27,6 +27,7 @@ Everything here already works in 1.3.0.
 - Read `IsMasked` and `MaskedFields` in the responses that already return them. Read `Result.Reason` in the responses that already return it. Responses that do not return them yet gain them in 2.0.0.
 - Pass `SessionId` to `GET /uaip/artifacts/:id`, and read `ActiveAssetPath` instead of `ActiveTabId` in the artifact of `OpenAsset` and `NormalizeEditorLayout`. To try the 2.0.0 behavior, start the editor with `-uaip-require-artifact-session-id` and `-uaip-active-tab-id-as-layout-id`. Both switches are removed in 2.0.0.
 - For HTTP commands whose results you need later, supply an ordinary `SessionId` such as `build-review` from the start.
+- If you use the `Toolset.*` commands listed under "a tool whose input UAIP cannot check is refused by default", move to the `UAIP.*` commands in that table. Apart from those marked added in 2.0.0, they work in 1.3.0 and do not need the new setting.
 
 ## Toolset entry point
 
@@ -40,19 +41,63 @@ Everything here already works in 1.3.0.
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** There is no generic entry point yet, so this applies only from 2.0.0.
 - **2.0.0:** Unlisted tools are refused with `PolicyViolation` and `Reason: ToolNotInDefinitionTable`. `AllowUnlistedToolsetTools=True` applies only to built-ins. External tools require an individual grant and host attestation of the connection. The stock MCP client alone cannot provide it. If the source changes or cannot be verified, access remains revoked until restart.
-- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute.
+- **Migrate:** Review each tool and add `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` to `[UAIP.SafetyPolicy]`, then restart. Omitting the tier selects Execute. A tool that UAIP has not examined, and every tool from an external MCP server, your project or another plugin, also needs an `AllowedUncheckedTextToolsetTools` line (see "a tool whose input UAIP cannot check is refused by default").
 
 ### Toolset access is granted in three capabilities (added in 2.0.0)
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** The capabilities of the `UAIP.*` commands apply to the `Toolset.*` commands.
 - **2.0.0:** `ToolsetRead` and `ToolsetEdit` are allowed by default, and `ToolsetExecute`, for tools that run code, is `DefaultDenied` and has to be granted. A tool that does what a `UAIP.*` command does needs the same capabilities as that command.
-- **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0.
+- **Migrate:** If you call tools that run code, grant `ToolsetExecute` when you move to 2.0.0. Some of them also need an `AllowedUncheckedTextToolsetTools` line (see "a tool whose input UAIP cannot check is refused by default").
 
 
 ### Discover and call each official tool by name
 - **Now:** A tool of an official Toolset is called as its own `Toolset.*` command.
 - **2.0.0:** Use `UAIP.Core.ListCommands` and `UAIP.Core.DescribeCommand` for `Toolset.<Toolset>.<Tool>`. Use the qualified name from `Candidates` on collision. The naming rule, `Params.Arguments`, UAIP options, `Result.Toolset`, `Result.Tool`, `Result.Result`, refusal codes and `Reason` are Stable. Upstream names, parameters and return types can vary by engine version.
-- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute`. On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
+- **Migrate:** Preserve upstream nesting and send `{"Arguments":{}}` in `Params` for a tool with no inputs. Check the requirements before calling. Live Coding also needs `ToolsetExecute` and an `AllowedUncheckedTextToolsetTools` line. Some other tools need such a line too (see the next item). On 5.8, `read_graph_dsl` cannot run during PIE. The seven new 5.9 Blueprint DSL tools remain unlisted.
+
+### ⚠️ Breaking: a tool whose input UAIP cannot check is refused by default
+- **Now:** The `Toolset.*` commands in the table below (the second name in a row) run with the capabilities they require. The other tools in the table have no command in 1.3.0.
+- **2.0.0:** Some tools take in text from outside their parameters that UAIP cannot check before they run. Such a tool is refused by default with `PolicyViolation` and `Result.Reason: ToolTextIntakeUnchecked`, and the message shows the line to add. `Toolset.Editor.PCG.DrawSpline` is the exception: the call succeeds and returns an `InteractionId`, and that interaction then becomes `Failed`, with the line to add in its `Reason`. This covers the official tools in the table below, tools UAIP has not examined (such as official tools added by an engine update), and every tool from an external MCP server, your project or another plugin. A new setting in `[UAIP.SafetyPolicy]`, `AllowedUncheckedTextToolsetTools`, allows one tool per line. It is read only at startup, has no entry that allows every tool, and does not stand in for any other condition: capabilities, the tier (including `AllowedUnlistedToolsetTools`), safety flags and Play restrictions still apply.
+- **Migrate:** For each tool you use, move to the native command in the table, which does not need this setting (its own requirements apply), or add the line below to `Config/DefaultUAIP.ini` when you move to 2.0.0 and restart the editor. The value is the first name in the table without the leading `Toolset.`, with its last `.` replaced by `/`. A tool of this kind that you allow with `AllowedUnlistedToolsetTools` needs this line as well. UE 5.7 is not affected: it has no official tools.
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+The table lists the official tools that can be used without `AllowedUnlistedToolsetTools` and need this line: 13 on UE 5.8 and 27 on UE 5.9. The first name in a row is the call name added in 2.0.0; a second name is the 1.3.0 command for the same tool.
+
+| Call name | UE | Native alternative |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8, 5.9 | `UAIP.Editor.Fab.InstallPlugin` (added in 2.0.0; covers part of it) |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8, 5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8, 5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8, 5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8, 5.9 | `UAIP.Editor.PCG.ExecutePCGGraph` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.PressKey` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.InputText` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search` (covers part of it) |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | None |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | None |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty` (covers part of it) |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
 
 ### You write `refPath` yourself
 - **Now:** The bridges for Niagara, PCG, Control Rig and the Sequencer Control Rig wrap an object argument for you.
@@ -167,10 +212,10 @@ Everything here already works in 1.3.0.
 - **2.0.0:** The response carries `Changed` and other values observed from what the write did.
 - **Migrate:** Do not treat these marks as proof that something changed; read `Changed` once it is returned.
 
-### ⚠️ Breaking: "no value" is no longer an empty string, `null` or `Unknown`
-- **Now:** A response writes an empty string for "none" (for example `ActiveTabId` in the editor state) and `null` or `Unknown` for a value it cannot determine. For example, this includes the `Value: null` of the Chooser cell commands and the `Content: null` of Control Rig.
-- **2.0.0:** The key is left out.
-- **Migrate:** Treat a missing key as "none" or "unknown".
+### ⚠️ Breaking: "none" is `null`, and a value that cannot be determined is left out
+- **Now:** Responses do not write "none" and "cannot determine" in one consistent way. For example, `ActiveTabId` in the editor state is an empty string when there is no active tab. A Chooser cell that cannot be read has `Value: null` (`GetChooserTableRow`), and `GetComponent` of Control Rig returns `Content: null` when it cannot turn the content into JSON. Some responses write `Unknown` for a value they cannot determine.
+- **2.0.0:** The two are written differently. For "none", a single value is `null`, a list is an empty array and a count is `0`; an empty string no longer means "none". When a read cannot determine a value, it leaves the key out, returns `IsDegraded: true` and names the key in `Limitations[].Fields`; `null` and `Unknown` no longer stand for "cannot determine". When a command cannot determine the whole result, it fails instead of returning an empty success. The keys in "counts that say nothing are no longer returned" below are an exception: they are left out when they carry no information.
+- **Migrate:** Read `null`, an empty array and `0` as "none". Read a key that is named in `Limitations[].Fields` as "cannot determine", not as "none".
 
 ### ⚠️ Breaking: the `Warnings` of Insights change shape
 - **Now:** The Insights commands, such as `StartTrace`, return `Warnings` as an array of `{Code, Message}`.
@@ -226,6 +271,16 @@ Everything here already works in 1.3.0.
 - **Now:** The body of an artifact has `b`-prefixed keys and some keys in camelCase (four places, such as `GetAllCachedItems`). A mark of change in a body is spelled differently from `Changed`, and a time is given under one of five names.
 - **2.0.0:** The keys follow the same spelling as responses, a change is `Changed`, and each time has one name. For example, `PropertyMutationParams` returns `Changed`.
 - **Migrate:** Update code that reads artifact bodies when you move to 2.0.0.
+
+### ⚠️ Breaking: `IsDegraded`, `IsRedacted` and `Degraded` are removed from the StateTree and WorldConditions reads
+- **Now:** The StateTree reads that run in a degraded mode during a Play session return `IsDegraded`. `GetWorldConditionInfo` returns `IsRedacted` and `Degraded`.
+- **2.0.0:** These keys are removed. The reads give the same response during a Play session as outside it.
+- **Migrate:** Stop reading these keys. A secret value is marked with `IsMasked`.
+
+### `ImportDataTableFromCSV` in Merge mode changes only the rows you send
+- **Now:** Merge rebuilds every row of the table from text, so rows that were not sent can change too (a value with a line break, a small decimal, a row name with a space). `ImportedRowCount` counts the rows written in `CsvContent`.
+- **2.0.0:** Rows that are not sent keep their values, names and order. `ImportedRowCount` of a Merge counts the rows that went into the table, so a row written twice counts once. A row struct with its own import code sees a temporary table that holds only the rows of the request.
+- **Migrate:** Do not use `ImportedRowCount` as the number of rows you wrote. If your row struct implements `OnPostDataImport` or `OnDataTableChanged`, check that it does not depend on the other rows.
 
 ## ErrorCode and refusals
 
@@ -289,6 +344,16 @@ Everything here already works in 1.3.0.
 - **2.0.0:** A call that a closed safety flag refuses returns `PolicyViolation` before any of those. A missing capability is still reported before the flag.
 - **Migrate:** On `PolicyViolation`, open the flag that the message names, or stop making the call. If you branch on the `ErrorCode` of a call that a flag refuses, check it.
 
+### ⚠️ Breaking: `DisableSave=True` refuses more commands that write to disk
+- **Now:** Commands that write to disk in ways other than saving, deleting, moving or renaming do not check `DisableSave`. For example, the Gameplay Tag and Primary Asset Type commands write settings files, `CommitSandboxChanges` writes the sandbox changes to disk, and some commands save the asset they create.
+- **2.0.0:** With `DisableSave=True`, the following commands, and the `Toolset.` commands and official tools that do the same thing, return `PolicyViolation`: `AddGameplayTag`, `RemoveGameplayTag`, `RenameGameplayTag`, `AddRestrictedGameplayTag`, `AddCueTag`, `RemoveCueTag`, `AddPrimaryAssetType`, `RemovePrimaryAssetType`, `CommitSandboxChanges`, `CreateWidgetBlueprint`, `CreatePhysicsAsset`, `ConstructNiagaraBPWrapperFromSystem`, `ConstructNiagaraBPWrapperFromComponent`, `CreateGroomBinding`, `CreateGeometryCacheGroomBinding`, `BakeGroomRBFDeformation`, `GenerateGroomFollicleMaskTexture` and `GenerateGroomStrandsTextures`. With the default `DisableSave=False`, they work as before.
+- **Migrate:** If you run with `DisableSave=True` and call these commands, take the calls out, or start the editor without `DisableSave`.
+
+### ⚠️ Breaking: with `DisableSave=True`, commands that run arbitrary code are refused
+- **Now:** `RunEditorPythonScript`, `ExecuteConsoleCommand`, `RunNamedEditorCommand`, `RunEditorUtilityBlueprint`, `ReloadPythonCommands` and the commands your project defines in Python do not check `DisableSave`.
+- **2.0.0:** With `DisableSave=True`, these commands and their `Toolset.` versions return `PolicyViolation` whatever they would do, including read-only scripts and console commands. Granting a capability does not lift the refusal. With the default `DisableSave=False`, they work as before.
+- **Migrate:** Use named query commands to read, or start the editor without `DisableSave`.
+
 ### ⚠️ Breaking: some writes to a sequence are refused whatever is granted
 - **Now:** `SetSectionRange` can report success without changing the range. `SetSectionProperty` and the generic property commands write structs and containers.
 - **2.0.0:** The following are refused, and granting a capability does not change that.
@@ -302,6 +367,11 @@ Everything here already works in 1.3.0.
 - **Now:** A property command that writes `SectionRange` is refused with `PolicyViolation`.
 - **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetSectionRange` and `SetMixerSectionRange`.
 - **Migrate:** Use those commands. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams` when you move to 2.0.0.
+
+### ⚠️ Breaking: a property command that writes a Material Instance setting with its own command returns `InvalidParams`
+- **Now:** A generic property command, such as `SetAssetProperty`, that names one of these settings of a Material Instance is refused with `PolicyViolation`: `NaniteOverrideMaterial.bEnableOverride`; `EmissiveBoost`, `bOverrideEmissiveBoost`, `bOverrideDiffuseBoost`, `bOverrideExportResolutionScale` and `bOverrideCastShadowAsMasked` in `LightmassSettings`; `EnumerationObjects`; `SpecularProfileOverride`; `ToonProfileOverride` (UE 5.8 only); and `AtlasData` in `ScalarParameterValues`.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetMaterialInstanceOverrides`, or `SetMaterialInstanceCurveAtlasParameter` for `AtlasData` (both added in 2.0.0).
+- **Migrate:** Use those commands when you move to 2.0.0. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams`.
 
 ### ⚠️ Breaking: an unavailable GameFeature operation in a commandlet is `AbilityUnavailable`
 - **Now:** `CreateGameFeaturePlugin` and `DeleteGameFeaturePlugin` return `NotAllowed` in a commandlet.
@@ -359,6 +429,21 @@ Everything here already works in 1.3.0.
 - **2.0.0:** It returns `NotFound` when the asset does not exist or is not a NiagaraSystem. When the NiagaraSystem exists and the fix does not apply, it still succeeds with `Applied: false`.
 - **Migrate:** Treat `NotFound` as a wrong asset path or asset type.
 
+### ⚠️ Breaking: `ImportDataTableFromCSV` refuses CSV that it accepts now
+- **Now:** Importing into a `CompositeDataTable` succeeds and empties its list of parent tables. Importing into a table whose CSV has no column besides the row name succeeds and deletes every row. A column that names no member, or repeats one, is accepted and its values are lost or end up elsewhere. A table keyed by a row member (`ImportKeyField`) expects one column more than `ExportDataTableToCSV` writes.
+- **2.0.0:** The first two return `InvalidParams`. So does a column that names no member, repeats one or names the key member, in Merge mode and in Replace mode of a table keyed by a row member. So does a Merge whose rows would get the same name when imported, or that names an existing row whose name is only spaces or commas. A table keyed by a row member takes exactly the exported columns, and one column more is `ExecutionFailed`.
+- **Migrate:** Import into a parent table instead of the composite table, use `AddDataTableRow` for a table with no CSV column, send only columns that name members, and for a table keyed by a row member send the columns the export writes.
+
+### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses a value that the input does not accept
+- **Now:** A value of a kind that the data type of the input does not accept, such as a `String` for a `Float` input, is written and the call succeeds, but the engine does not use it.
+- **2.0.0:** The call is refused with `InvalidParams` before anything is written. `Bool`, `Int32` and `Float` inputs accept `Bool`, `Int` and `Float`; a `Time` input accepts only `Float`; a `Trigger` input accepts `Bool` and `Int`; a `String` input accepts only `String`; an enum input accepts all four (`Int` is preferred). `WaveAsset` and array inputs cannot be written with this command, and an `Audio` input receives its value through a connection.
+- **Migrate:** Send a kind that the input accepts. Set asset and array inputs in the MetaSound editor, or connect a node output to them.
+
+### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses the string `***` for every input
+- **Now:** A value that holds `***` is refused when the target is secret or cannot be shown not to be. Other targets are written.
+- **2.0.0:** A `StringValue` that is `***`, or holds it as a value such as `(Address=***)`, is refused with `Result.Reason: MaskPlaceholderValue`, whatever the data type and name of the input. `AllowMaskPlaceholderValue` stores it only in an input that accepts `String`.
+- **Migrate:** Leave the write out to keep the value. If you mean to store the text itself in a string input, set `AllowMaskPlaceholderValue`.
+
 ## Identifiers and references
 
 ### ⚠️ Breaking: identifiers in a response take the same form and key name as in a parameter
@@ -404,16 +489,31 @@ Everything here already works in 1.3.0.
 
 ## Secret values
 
+### `SetConfigValue` masks the new value of a secret key
+- **Now:** `SetConfigValue` masks only `OldValue` for a secret key.
+- **2.0.0:** It also returns `***` for `NewValue`, even for a new key. `IsMasked` is `true` and `MaskedFields` lists the masked fields. A successful `DryRun` always lists one masked entry in `WouldChange` for a secret key, even when the values match.
+- **Migrate:** Keep the value you sent if you need it. Check `MaskedFields` before reading the response. For a secret key, the entry in `WouldChange` does not tell you whether the value differs.
+
 ### ⚠️ Breaking: three older secret-mask keys are removed
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** `SetSettingsValues` returns `MaskedReason` on the change entries, four StateTree commands (`GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks`, `GetStateTreeEvaluators`) return `MaskedDueToPolicy` (always `false`), and DataRegistry's `GetItems`, `GetAllCachedItems` and `AcquireItems` return `MaskedFieldCount`.
-- **2.0.0:** The three keys are removed, with no period in which both are returned. The marks are `IsMasked`, `MaskedFields` and `UnverifiedMaskedFields`. The DataRegistry commands and the change entries of `SetSettingsValues` gain `IsMasked` and `MaskedFields`.
-- **Migrate:** Read `IsMasked` and `MaskedFields` where they are returned now. Ignore `MaskedDueToPolicy`.
+- **2.0.0:** The three keys are removed, with no period in which both are returned. The marks are `IsMasked`, `MaskedFields` and `UnverifiedMaskedFields`. The DataRegistry commands and the change entries of `SetSettingsValues` gain `IsMasked` and `MaskedFields`. The four StateTree commands are different: they no longer mask the class name, so they return neither `MaskedDueToPolicy` nor `IsMasked`. `GetStateNodeProperty` and `GetStateTreeParameters` keep `IsMasked`.
+- **Migrate:** Read `IsMasked` and `MaskedFields` where they are returned now, except in the four StateTree commands, where a class name is always readable and `null` means that the node has no class. Ignore `MaskedDueToPolicy`.
+
+### ⚠️ Breaking: the MetaSound, StateTree and WorldConditions reads no longer return `<redacted>`
+- **Now:** `GetMetaSoundInfo` returns `"<redacted>"` for a string or object input. The StateTree reads put `"<redacted>"` in place of class names and leave out target state ids during a Play session. `GetWorldConditionInfo` redacts the value of a `FWorldConditionContextDataRef` property.
+- **2.0.0:** Values that are not secret are returned, and the string `<redacted>` appears in none of these responses or artifacts. A MetaSound `DefaultValue` is a string, `null` or an array: an asset is its path, an empty or missing reference is `null`, and an array is a JSON array. A secret value, which includes every string, is `"***"` with `IsMasked: true`, and `IncludeSecretValues` returns the plain value under the usual three permissions. A StateTree read returns the same response during a Play session as outside it, and a class name is a string, or `null` for a node with no class. A context data reference is text such as `(Name="Actor",Index=255)`. The `<redacted>` that hides values in logs and audit records does not change.
+- **Migrate:** Remove comparisons with `<redacted>`. Test `IsMasked` for a hidden value, and accept `null` and arrays.
 
 ### ⚠️ Breaking: a value in a name-to-value map gets its own `IsMasked`
 - **Now:** `DumpMassEntityConfig` returns `Properties` in `OwnTraits[]` as a map, and puts `IsMasked: true` and `MaskedFields` beside it when something is masked. `GetWidgetProperties` (`Properties`), `SetWidgetProperties` (`PreviousValues`) and `GetSlotProperties` return only `MaskedFields`.
 - **2.0.0:** The map has a shape that lets each value carry `IsMasked`. The input of a write, `InitialProperties` and the `Properties` of `SetWidgetProperties`, takes the same shape, so what you read can be passed to a write.
 - **Migrate:** Read `MaskedFields` in the UMG responses now.
+
+### ⚠️ Breaking: Conversation and PCG nodes reject `***` for secret properties
+- **Now:** The 1.x documentation excludes Conversation and PCG node properties from the rules for writing back masked values.
+- **2.0.0:** `SetConversationNodeProperty` (including text properties), `SetPCGNodeProperty`, `SetCustomCppPCGNodeProperty` and `SetCustomBlueprintPCGNodeProperty` reject `***` for a secret property before type conversion, even for numbers and Booleans. They return `InvalidParams` with `Result.Reason: MaskPlaceholderValue`.
+- **Migrate:** Omit the field to keep its value, or send the actual value to change it. Set `AllowMaskPlaceholderValue: true` only to store the literal `***` in a string. Type constraints still apply.
 
 ## Edit transactions, compile and save
 
@@ -428,6 +528,11 @@ Everything here already works in 1.3.0.
 - **Now:** Many writes compile the asset they changed, by default (turned off with `SkipCompile` / `bSkipCompile`) or always. `ApplyBlueprintGraphEdit` and `SetPinDefaultValue` undo the write when the compile reports new errors. `CompileMaterial`, `CompileWidgetBlueprint`, `CompileMetaSound` and `CompileNiagaraSystem` report a failed compile in the artifact and still succeed, and `CompileControlRig` and `CompileSoundCue` always report success.
 - **2.0.0:** A write only edits the asset, and every write to an asset that has a compile step carries `Result.RequiresFollowupCompile`. Only the compile commands compile. A compile command that finds errors returns `ExecutionFailed` with `Result.CompileErrors`. What happens to `SkipCompile` is announced with 2.0.0.
 - **Migrate:** Call the compile command, such as `CompileBlueprint`, yourself after a write, and check its result.
+
+### A compile that UAIP runs no longer saves the asset
+- **Now:** When "Save on Compile" is enabled in the editor preferences, a compile that a UAIP command runs can save the asset, as a compile by a person does.
+- **2.0.0:** A compile that UAIP runs, for example by `CompileBlueprint`, leaves the asset unsaved even when "Save on Compile" is enabled. This applies with default settings too. Compiles by a person still follow that setting. Saves made inside `ApplyValidationFix` or official tools can still happen.
+- **Migrate:** If you relied on "Save on Compile", call `SaveAsset` or `SaveAllPackages` after editing.
 
 ### ⚠️ Breaking: a command that creates an asset no longer saves it
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -516,6 +621,11 @@ Everything here already works in 1.3.0.
 - **Now:** `AddState` of StateTree adds the state first when `AfterStateId` is left out.
 - **2.0.0:** It adds the state last among its siblings. The call still succeeds and the keys do not change; only the resulting order does.
 - **Migrate:** Pass `AfterStateId` to keep the position you want.
+
+### `RemovePCGGraphParams` also deletes the nodes that read the removed parameters
+- **Now:** The Get Parameter nodes that read a removed parameter stay in the graph.
+- **2.0.0:** They are deleted from the graph together with the parameter, and the generated PCG components that use the graph are regenerated.
+- **Migrate:** If you add a parameter with the same name again, add its Get Parameter nodes and connections again too.
 
 ### `DragGraphNode` and `ConnectGraphPins` are Deprecated
 - **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab. From 1.3.1 they need `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`; granting it allows arbitrary code to run.
@@ -613,6 +723,21 @@ Everything here already works in 1.3.0.
 - **Now:** This refusal is new in 2.0.0.
 - **2.0.0:** A write that binds a delegate asks for the capability that the type of the bound object requires. It is refused without it, and also while the integration that judges that type is not available.
 - **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
+
+### ⚠️ Breaking: `SetAnimNotifyProperty` copies the object given to an `Instanced` property
+- **Now:** A path in `Value` given to a property that is itself an `Instanced` object reference can put the object itself into the notify, so that it is shared with its original owner. A class path is refused.
+- **2.0.0:** An object path is copied into the notify, a class path creates a new object, and `None` or an empty string clears the property. A path to a class default object or an archetype, which includes a non-`None` `DefaultValueText` of such a property, returns `InvalidParams`.
+- **Migrate:** When you move to 2.0.0, pass the class path where you write back such a `DefaultValueText`, and do not rely on the property pointing at the object you named.
+
+### ⚠️ Breaking: a property write that passes some Material Instance settings inside a struct or an array is refused
+- **Now:** A generic property command, such as `SetAssetProperty`, that passes a `NaniteOverrideMaterial`, `LightmassSettings` or `ScalarParameterValues` value containing one of the settings listed in the Material Instance item under "ErrorCode and refusals" succeeds.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`. A struct given as a string counts as containing every member. A JSON object with only other members, such as `DiffuseBoost` of `LightmassSettings`, is still accepted.
+- **Migrate:** When you move to 2.0.0, use `SetMaterialInstanceOverrides` (added in 2.0.0), or leave those members out and pass the struct as a JSON object. A `ScalarParameterValues` value read back with `AtlasData` in it is refused too: leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+
+### ⚠️ Breaking: replacing `ScalarParameterValues` of a Material Instance is refused when a selected curve would be lost
+- **Now:** A write that replaces the array succeeds even when a curve selected for a curve atlas parameter is dropped or moves to another parameter, for example when elements are reordered, removed from the middle or added at the front.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: CurveSelectionWouldBeLost`, and `Result.SuggestedCommands` names `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+- **Migrate:** When you move to 2.0.0, keep the position and `ParameterInfo` of each element and leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter`.
 
 ## Waiting, jobs and scenarios
 
@@ -973,14 +1098,28 @@ Old and new names:
 - **Try it now:** A release candidate works with UAIP 1.3.0 and later. Install it into a separate folder so that the Python bridge stays; the steps and limits are in the [bridge's repository](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge#readme). UAIP 2.0.0 refuses release candidates, so install the official version when you move.
 
 ### ⚠️ Breaking: a refused `uaip_reload_config` because of the launch arguments returns `PolicyViolation`
-- **Now:** When `uaip_reload_config` refuses the extra launch arguments (`EditorExtraArgs`) that the screening does not allow, it returns `InvalidParams`.
-- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument is never shown. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file is refused the same way, with `DeclineReason: CmdMetacharacter`. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now.
-- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument refusals.
+- **Now:** When `uaip_reload_config` refuses extra launch arguments (`EditorExtraArgs`) that lift UAIP's own restrictions or make it read its settings from another file (flags starting with `-uaip-`, `-ini:UAIP:` and the like), or a `UProjectPath` that carries one of these, it returns `InvalidParams`. Refusals such as those of arguments that make the engine run something, or of a `UProjectPath` that could be read that way, already return `PolicyViolation`, but without `Result.DeclineReason`.
+- **2.0.0:** It returns `PolicyViolation`, and `Result.DeclineReason` names the kind of refusal. The value of the argument and the path are never shown. The refusal of a `UProjectPath` with a `-` or `/` right after whitespace, however, has no `Result.DeclineReason`. Empty elements, elements with control characters, `-unattended`, `-nopause`, and a `UProjectPath` with a control character or a double quote still return `InvalidParams`, as they do now. A reload that contains a change that `allow_reload_*` does not allow also returns `PolicyViolation`, as it does now. An argument that would be split by `cmd` metacharacters when the editor is started through a `.bat` or `.cmd` file does not show up in the reload answer: the reload does not refuse it for that reason, and the tool call that starts the editor refuses it with `PolicyViolation` and `Result.DeclineReason: CmdMetacharacter` (1.3.x also refuses such an argument when it starts the editor, but answers with an error text that has no `ErrorCode`).
+- **Migrate:** If your client branches on the `ErrorCode` of a refused reload, accept `PolicyViolation` for the launch-argument and `UProjectPath` refusals.
+
+### ⚠️ Breaking: a refused `uaip_reload_config` because of an unusable configuration returns `ConfigValidationError`
+- **Now:** When `uaip_reload_config` cannot use the configuration it reads from `config.json` and the environment variables, it keeps the configuration in effect and returns `InvalidParams`. Examples are broken JSON, an invalid encoding, a file over 1 MiB, content that is not an object, a bool key with a value other than `true` / `false`, and a required value (`editor_path` / `uproject_path`) that is set nowhere.
+- **2.0.0:** The same cases return `ConfigValidationError`. The configuration in effect is unchanged. Refusals because of the value of an argument of the call (`UProjectPath`, `EditorExtraArgs`) do not get this code.
+- **Migrate:** If your client detects a configuration mistake by `InvalidParams`, accept `ConfigValidationError` when you move to 2.0.0.
 
 ### A reload while the editor is starting is refused
-- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason.
+- **Now:** A `uaip_reload_config` call that arrives while the bridge is launching or restarting the editor is not refused for that reason (it can still get `PreconditionFailed` because other work is running; see the next item).
 - **2.0.0:** The bridge refuses it, changing nothing, and records nothing in `LastReloadError`. While the launch or restart is in progress, the answer is `TooManyRequests` with `Result.DeclineReason: EditorLaunchInProgress`; try again after it finishes. When the wait for the launch has run out and the editor is still not verified, the answer is `NotAllowed` with `Result.DeclineReason: EditorLaunchUnverified`; wait for the editor to answer, or close it, then try again.
 - **Migrate:** If your client calls `uaip_reload_config` right after a tool call that starts the editor, retry on `TooManyRequests`.
+
+### ⚠️ Breaking: a `uaip_reload_config` that was refused with `PreconditionFailed` returns `NotAllowed` or `TooManyRequests`
+- **Now:** `uaip_reload_config` returns `PreconditionFailed`, changing nothing, in these cases: an editor that the bridge did not launch is running (whether it answers or not), something the bridge is not connected to answers on the port, the editor is in the middle of a restart and its successor is not confirmed yet, the editor process was reported as replaced and is not verified yet, or other work (a command, or an editor launch or switch) is running. The refusal because the bridge's own files changed after it started is `PolicyViolation` (`PreconditionFailed` when `allow_reload_bridge_code` is `true`).
+- **2.0.0:** The code is one of two. In 2.0.0, the bridge's own files above are its executable.
+  - `NotAllowed`: an editor that the bridge did not launch is running, something the bridge is not connected to answers on the port, the replaced editor process is not verified yet, or the bridge executable was replaced after the bridge started.
+  - `TooManyRequests`: the editor is in the middle of a restart and its successor is not confirmed yet, or other work is running (while the editor is starting or restarting, the answer carries the `Result.DeclineReason` of the item above).
+
+  The texts of the refusals about the state of the editor do not change. The texts for running work and for a replaced executable change slightly. The answer when the editor itself refuses to exit does not change.
+- **Migrate:** If your client branches on `PreconditionFailed` from a reload, change it. For `TooManyRequests`, wait and try again (during a restart, first send one command that reaches the restarted editor). For `NotAllowed`, do what the refusal text says (close the editor, send one command so that it gets verified, or reconnect the AI client), then try again.
 
 ### The usage guides are no longer deployed; the AI reads them through `uaip_read_guide`
 - **Now:** The installer and `check-guides` copy the usage guides into `~/.claude/` (or another place) for the AI client to load.
@@ -1016,6 +1155,14 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - **1.3.0 said:** `UAIP.Core.ListPlugins` is deprecated and will be removed in a future release.
 - **Now:** The command stays in 2.0.0 in its 1.x form, and its `DeprecationWarning` only names `UAIP.Runtime.Engine.Plugin.ListPlugins` as the replacement. No removal is announced. See the [Deprecation policy](changelog.md#deprecation-policy-rarely-removed).
 
+### The StateTree node listings lose `IsMasked` together with `MaskedDueToPolicy`
+- **1.3.0 said:** `MaskedDueToPolicy` is removed from the StateTree responses, and you read `IsMasked` in its place.
+- **Now:** `GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks` and `GetStateTreeEvaluators` return neither key in 2.0.0, because they no longer mask anything. See "Secret values".
+
+### A tool in the definition table does not always run with the existing permissions
+- **1.3.0 said:** Among the official tools that no `UAIP.*` command matches, reading and writing tools can be used by default.
+- **Now:** A tool whose input UAIP cannot check before it runs is refused until `[UAIP.SafetyPolicy]` allows it by name. See "Toolset entry point".
+
 ## Update history
 
 - 2026-11-27: This page was created.
@@ -1045,3 +1192,14 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-22: Added the refusal of writes to an object whose type cannot be judged because an integration is not available, and the capabilities asked for by writes that copy an object or bind a delegate.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
 - 2026-12-23: Added the values that cannot be written back as they were read.
+- 2026-12-23: Added what changes in the MetaSound, StateTree and WorldConditions reads (no more `<redacted>`, new value shapes, removed keys) and in the writes of `SetMetaSoundNodeProperty`, and that the four StateTree node listings lose `IsMasked`.
+- 2026-12-23: Corrected the item on "none": it now separates "none" (`null`, an empty array or `0`) from a value that cannot be determined (the key is left out).
+- 2026-12-24: Added the commands that `DisableSave=True` newly refuses, and that a compile that UAIP runs no longer saves the asset.
+- 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
+- 2026-12-25: Added that `RemovePCGGraphParams` also deletes the nodes that read the removed parameters.
+- 2026-12-25: Added the changes to generic property writes to Material Instance settings that get their own commands: the new `ErrorCode`, the refusal of struct and array values that contain them, and the refusal of replacements that would lose a selected curve.
+- 2026-12-26: Added that `SetAnimNotifyProperty` copies the object given to an `Instanced` property.
+- 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
+- 2026-12-27: Added that a tool whose input UAIP cannot check is refused by default, with the `AllowedUncheckedTextToolsetTools` setting that allows it, and corrected the 1.3.0 notice about which official tools can be used by default.
+- 2026-12-28: Added the CSV that `ImportDataTableFromCSV` will refuse, and the change to its Merge mode and `ImportedRowCount`.
+- 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.

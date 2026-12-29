@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-23（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-29（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -27,6 +27,7 @@
 - すでに `IsMasked` と `MaskedFields` を返している応答では、それを読んでください。すでに `Result.Reason` を返している応答では、それを読んでください。まだ返していない応答には、2.0.0 で加わります。
 - `GET /uaip/artifacts/:id` に `SessionId` を渡し、`OpenAsset` と `NormalizeEditorLayout` の成果物では `ActiveTabId` ではなく `ActiveAssetPath` を読んでください。2.0.0 の動作を試すには、エディタを `-uaip-require-artifact-session-id` と `-uaip-active-tab-id-as-layout-id` で起動します。どちらのスイッチも 2.0.0 で削除します。
 - 後で結果を照会する HTTP コマンドでは、最初から `build-review` などの通常名を `SessionId` に指定してください。
+- 「UAIP が入力を確かめられないツールは、既定で拒否します」の表にある `Toolset.*` コマンドを使っているなら、同じ表の `UAIP.*` コマンドに移ってください。「2.0.0 で追加」と書いたもの以外は 1.3.0 で使え、新しい設定も要りません。
 
 ## Toolset の入口
 
@@ -40,18 +41,62 @@
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** 汎用の入口はまだないので、これは 2.0.0 からの話です。
 - **2.0.0:** 表外のツールは `PolicyViolation` と `Reason: ToolNotInDefinitionTable` を返します。`AllowUnlistedToolsetTools=True` は組み込みだけが対象です。外部ツールには個別許可とホストによる接続元の証明が必要で、標準 MCP クライアント単体では証明できません。登録元が変わるか確認できなくなると再起動まで失効します。
-- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。
+- **移行:** 各ツールを確認し、`[UAIP.SafetyPolicy]` に `+AllowedUnlistedToolsetTools=<Toolset>/<Tool>[:Read|Write|Execute]` を追加して再起動します。段を省くと Execute です。UAIP が調べていないツールと、外部の MCP サーバー・プロジェクト・別のプラグインのすべてのツールには、`AllowedUncheckedTextToolsetTools` の行も必要です（「UAIP が入力を確かめられないツールは、既定で拒否します」を参照）。
 
 ### Toolset へのアクセスは 3 つの Capability で付与します（2.0.0 で追加）
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `UAIP.*` コマンドの Capability が、`Toolset.*` コマンドにも適用されます。
 - **2.0.0:** `ToolsetRead` と `ToolsetEdit` は既定で許可され、コードを実行するツール向けの `ToolsetExecute` は `DefaultDenied` なので、付与が必要です。`UAIP.*` コマンドと同じことをするツールには、そのコマンドと同じ Capability が要ります。
-- **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。
+- **移行:** コードを実行するツールを呼ぶなら、2.0.0 へ移るときに `ToolsetExecute` を付与してください。そのうち一部のツールには、`AllowedUncheckedTextToolsetTools` の行も必要です（「UAIP が入力を確かめられないツールは、既定で拒否します」を参照）。
 
 ### 公式ツールを名前で検索して実行します
 - **現在:** 公式 Toolset のツールは、それぞれ専用の `Toolset.*` コマンドとして呼びます。
 - **2.0.0:** `UAIP.Core.ListCommands` と `UAIP.Core.DescribeCommand` で `Toolset.<Toolset>.<Tool>` を調べます。衝突時は `Candidates` の識別子付きの名前を使います。命名規則、`Params.Arguments`、UAIP の補助引数、`Result.Toolset`、`Result.Tool`、`Result.Result`、拒否コードと `Reason` は Stable です。上流の名前・引数・戻り値の型はエンジンの版で変わります。
-- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` も必要です。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
+- **移行:** 上流の入れ子を保ち、引数なしなら `Params` に `{"Arguments":{}}` を渡します。実行前に要求を確認してください。Live Coding には `ToolsetExecute` と `AllowedUncheckedTextToolsetTools` の行も必要です。ほかにもこの行が要るツールがあります（次の項目を参照）。5.8 の `read_graph_dsl` は PIE 中に使えません。5.9 新設の Blueprint DSL 7 件は表外です。
+
+### ⚠️ 破壊的変更: UAIP が入力を確かめられないツールは、既定で拒否します
+- **現在:** 下の表の `Toolset.*` コマンド（同じ行の 2 つ目の名前）は、それぞれが要求する Capability で実行できます。表のほかのツールには、1.3.0 にコマンドがありません。
+- **2.0.0:** 引数の外から取り込む文字列を、UAIP が実行前に確かめられないツールがあります。そうしたツールは既定で拒否し、`PolicyViolation` と `Result.Reason: ToolTextIntakeUnchecked` を返して、メッセージに追加する行を示します。`Toolset.Editor.PCG.DrawSpline` だけは例外で、呼び出しは成功して `InteractionId` を返し、その対話がすぐに `Failed` になります。追加する行は対話の `Reason` に示します。対象は、下の表の公式ツール、UAIP が調べていないツール（エンジンの更新で増えた公式ツールなど）、外部の MCP サーバー・プロジェクト・別のプラグインのすべてのツールです。`[UAIP.SafetyPolicy]` に追加する設定 `AllowedUncheckedTextToolsetTools` で、1 行に 1 つずつツールを許します。この設定は起動時にだけ読み、すべてのツールをまとめて許す指定はなく、ほかの条件の代わりにもなりません。Capability、レベル（`AllowedUnlistedToolsetTools` を含む）、安全フラグ、プレイ中の制限はそのまま必要です。
+- **移行:** 使っているツールごとに、表の native コマンドに移るか（この設定は要りません。そのコマンドの要件は適用されます）、2.0.0 へ移るときに `Config/DefaultUAIP.ini` に下の行を追加してエディタを再起動します。値は、表の 1 つ目の名前から先頭の `Toolset.` を除き、最後の `.` を `/` に置き換えたものです。`AllowedUnlistedToolsetTools` で許すこの種のツールにも、この行が要ります。UE 5.7 には公式ツールがないので、影響はありません。
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+次の表は、`AllowedUnlistedToolsetTools` なしで使えて、この行が必要な公式ツールです。UE 5.8 で 13 件、UE 5.9 で 27 件です。同じ行の 1 つ目の名前は 2.0.0 で追加する呼び出し名で、2 つ目の名前は同じツールの 1.3.0 のコマンドです。
+
+| 呼び出し名 | UE | 代わりの native |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8、5.9 | `UAIP.Editor.Fab.InstallPlugin`（2.0.0 で追加。一部のみ） |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8、5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8、5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8、5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8、5.9 | `UAIP.Editor.PCG.ExecutePCGGraph`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8、5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8、5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8、5.9 | `UAIP.Editor.UIAutomation.PressKey`（一部のみ） |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8、5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8、5.9 | `UAIP.Editor.UIAutomation.InputText`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar`（一部のみ） |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search`（一部のみ） |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | なし |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | なし |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | なし |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams`（一部のみ） |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty`（一部のみ） |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand`（一部のみ） |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | なし |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript`（一部のみ） |
 
 ### `refPath` は自分で書きます
 - **現在:** Niagara・PCG・Control Rig・Sequencer Control Rig のブリッジが、オブジェクトの引数を代わりに包みます。
@@ -165,10 +210,10 @@
 - **2.0.0:** 応答は、書き込みが実際にしたことから観測した `Changed` などの値を持ちます。
 - **移行:** これらの印を、何かが変わった証拠として扱わないでください。`Changed` が返るようになったら、それを読んでください。
 
-### ⚠️ 破壊的変更: 「値がない」ことを、空文字列・`null`・`Unknown` で表さなくなります
-- **現在:** 応答は、「なし」を空文字列（例: エディタの状態の `ActiveTabId`）で、判定できない値を `null` や `Unknown` で書きます。例: Chooser のセルのコマンドの `Value: null` や、Control Rig の `Content: null` が含まれます。
-- **2.0.0:** そのキーを省きます。
-- **移行:** キーがないことを「なし」または「不明」として扱ってください。
+### ⚠️ 破壊的変更: 「値がない」は `null` で表し、判定できない値はキーを省きます
+- **現在:** 応答の「なし」と「判定できない」の書き方がそろっていません。例: エディタの状態の `ActiveTabId` は、アクティブなタブがないと空文字列です。読み取れない Chooser のセルは `Value: null` になり（`GetChooserTableRow`）、Control Rig の `GetComponent` は内容を JSON にできないと `Content: null` を返します。判定できない値を `Unknown` と書く応答もあります。
+- **2.0.0:** 2 つを別の書き方にします。「なし」は、単数の値なら `null`、一覧なら空の配列、件数なら `0` です。空文字列は「なし」を表さなくなります。読み取りで値を判定できないときは、そのキーを省き、`IsDegraded: true` を返して、キーの名前を `Limitations[].Fields` に載せます。`null` や `Unknown` で「判定できない」を表すことはなくなります。結果の全体を判定できないときは、空の成功を返さず、コマンドが失敗します。下の「意味のない件数を返さなくなります」のキーは例外で、情報を持たないときは省きます。
+- **移行:** `null`・空の配列・`0` は「なし」として読んでください。`Limitations[].Fields` に名前があるキーは、「なし」ではなく「判定できない」として扱ってください。
 
 ### ⚠️ 破壊的変更: Insights の `Warnings` の形が変わります
 - **現在:** `StartTrace` などの Insights のコマンドは、`Warnings` を `{Code, Message}` の配列で返します。
@@ -224,6 +269,16 @@
 - **現在:** 成果物の本体には `b` の接頭辞付きのキーや、キャメルケースのキー（`GetAllCachedItems` など 4 か所）があります。本体の変更の印は `Changed` と綴りが違い、時間は 5 つの名前のいずれかで返ります。
 - **2.0.0:** キーは応答と同じ綴りに従い、変更の印は `Changed`、時間はそれぞれ 1 つの名前になります。例: `PropertyMutationParams` は `Changed` を返します。
 - **移行:** 2.0.0 へ移るときに、成果物の本体を読むコードを更新してください。
+
+### ⚠️ 破壊的変更: StateTree と WorldConditions の読み取りから `IsDegraded`・`IsRedacted`・`Degraded` を削除します
+- **現在:** Play セッション中に縮退モードで動く StateTree の読み取りは `IsDegraded` を返します。`GetWorldConditionInfo` は `IsRedacted` と `Degraded` を返します。
+- **2.0.0:** これらのキーを削除します。読み取りは、Play セッション中もその外と同じ応答になります。
+- **移行:** これらのキーを読むのをやめてください。秘密の値には `IsMasked` が付きます。
+
+### `ImportDataTableFromCSV` の Merge は送った行だけを変える
+- **現在:** Merge は表の全部の行を文字列から作り直すため、送っていない行も変わることがあります（改行を含む値、小さい小数、空白を含む行名）。`ImportedRowCount` は `CsvContent` に書いた行の数です。
+- **2.0.0:** 送っていない行は、値・名前・順番を保ちます。Merge の `ImportedRowCount` は表に入った行の数で、2 回書いた行は 1 と数えます。独自の取り込み処理を持つ行の構造体には、要求の行だけを持つ一時的な表が渡ります。
+- **移行:** `ImportedRowCount` を、書いた行の数として使わないでください。行の構造体が `OnPostDataImport` や `OnDataTableChanged` を実装している場合は、ほかの行に依存していないことを確かめてください。
 
 ## ErrorCode と拒否
 
@@ -287,6 +342,16 @@
 - **2.0.0:** 閉じた安全フラグに当たる呼び出しは、それらより先に `PolicyViolation` を返します。Capability の不足は、今までどおりフラグより先に返します。
 - **移行:** `PolicyViolation` が返ったら、メッセージが示すフラグを開くか、その呼び出しをやめてください。フラグで断られる呼び出しの `ErrorCode` で分岐しているなら、確かめてください。
 
+### ⚠️ 破壊的変更: `DisableSave=True` で、ディスクに書くコマンドをより多く断ります
+- **現在:** 保存・削除・移動・リネーム以外の方法でディスクに書くコマンドは、`DisableSave` を確認しません。たとえば、Gameplay Tag と Primary Asset Type のコマンドは設定ファイルを書き、`CommitSandboxChanges` はサンドボックスの変更をディスクに書き、一部のコマンドは作ったアセットを保存します。
+- **2.0.0:** `DisableSave=True` のとき、次のコマンドと、同じことをする `Toolset.` コマンドと公式ツールは `PolicyViolation` を返します: `AddGameplayTag`・`RemoveGameplayTag`・`RenameGameplayTag`・`AddRestrictedGameplayTag`・`AddCueTag`・`RemoveCueTag`・`AddPrimaryAssetType`・`RemovePrimaryAssetType`・`CommitSandboxChanges`・`CreateWidgetBlueprint`・`CreatePhysicsAsset`・`ConstructNiagaraBPWrapperFromSystem`・`ConstructNiagaraBPWrapperFromComponent`・`CreateGroomBinding`・`CreateGeometryCacheGroomBinding`・`BakeGroomRBFDeformation`・`GenerateGroomFollicleMaskTexture`・`GenerateGroomStrandsTextures`。既定の `DisableSave=False` では、今までどおり動きます。
+- **移行:** `DisableSave=True` で動かしていてこれらを呼んでいるなら、その呼び出しを外すか、`DisableSave` を外してエディタを起動してください。
+
+### ⚠️ 破壊的変更: `DisableSave=True` では、任意のコードを実行するコマンドを断ります
+- **現在:** `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands` と、プロジェクトが Python で定義したコマンドは、`DisableSave` を確認しません。
+- **2.0.0:** `DisableSave=True` のとき、これらのコマンドとその `Toolset.` 版は、処理の中身にかかわらず `PolicyViolation` を返します。読み取りだけのスクリプトやコンソールコマンドも断ります。Capability を付与しても解除されません。既定の `DisableSave=False` では、今までどおり動きます。
+- **移行:** 読み取りには名前付きの照会コマンドを使うか、`DisableSave` を外してエディタを起動してください。
+
 ### ⚠️ 破壊的変更: 一部のシーケンスへの書き込みは、何を付与しても断ります
 - **現在:** `SetSectionRange` は、範囲を変えないまま成功を返すことがあります。`SetSectionProperty` と汎用のプロパティのコマンドは、構造体やコンテナを書けます。
 - **2.0.0:** 次の呼び出しは断ります。Capability を付与しても変わりません。
@@ -300,6 +365,11 @@
 - **現在:** プロパティのコマンドで `SectionRange` を書くと、`PolicyViolation` で断ります。
 - **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetSectionRange` と `SetMixerSectionRange` が入ります。
 - **移行:** これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、2.0.0 へ移るときに `InvalidParams` を受け付けてください。
+
+### ⚠️ 破壊的変更: 専用コマンドを持つ Material Instance の設定をプロパティのコマンドで書くと `InvalidParams` を返します
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで Material Instance の次の設定を指定すると、`PolicyViolation` で断ります。`NaniteOverrideMaterial.bEnableOverride`、`LightmassSettings` の `EmissiveBoost`・`bOverrideEmissiveBoost`・`bOverrideDiffuseBoost`・`bOverrideExportResolutionScale`・`bOverrideCastShadowAsMasked`、`EnumerationObjects`、`SpecularProfileOverride`、`ToonProfileOverride`（UE 5.8 だけ）、`ScalarParameterValues` の `AtlasData` です。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceOverrides`、`AtlasData` では `SetMaterialInstanceCurveAtlasParameter` が入ります（どちらも 2.0.0 で追加）。
+- **移行:** 2.0.0 へ移るときに、これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、`InvalidParams` を受け付けてください。
 
 ### ⚠️ 破壊的変更: コマンドレットで使えない GameFeature の操作は `AbilityUnavailable` です
 - **現在:** `CreateGameFeaturePlugin` と `DeleteGameFeaturePlugin` は、コマンドレットで `NotAllowed` を返します。
@@ -357,6 +427,21 @@
 - **2.0.0:** アセットが無いか、NiagaraSystem ではないときは `NotFound` を返します。NiagaraSystem があって修正が当たらないときは、従来どおり成功で `Applied: false` を返します。
 - **移行:** `NotFound` はアセットのパスか種類の誤りとして扱ってください。
 
+### ⚠️ 破壊的変更: `ImportDataTableFromCSV` は、今は受け付ける CSV の一部を断る
+- **現在:** `CompositeDataTable` への取り込みは成功し、束ねた表の一覧が空になります。行名のほかに CSV の列が無い表への取り込みは成功し、全部の行が消えます。どのメンバーも指さない列や、同じメンバーを繰り返す列も受け付け、値は失われるか別の場所に入ります。行のメンバーをキーに使う表（`ImportKeyField`）は、`ExportDataTableToCSV` が書き出すより 1 列多い CSV を求めます。
+- **2.0.0:** 前の 2 つは `InvalidParams` です。Merge と、行のメンバーをキーに使う表の Replace では、どのメンバーも指さない列・同じメンバーを繰り返す列・キーのメンバーを指す列も同じです。取り込むと同じ名前になる行を含む Merge と、空白やカンマだけの名前の既存の行を指定する Merge も同じです。行のメンバーをキーに使う表は、書き出した列そのものを受け付け、1 列多いと `ExecutionFailed` です。
+- **移行:** 合成テーブルではなく元の表へ取り込み、CSV の列が無い表には `AddDataTableRow` を使い、メンバーを指す列だけを送り、行のメンバーをキーに使う表には書き出した列のまま送ってください。
+
+### ⚠️ 破壊的変更: `SetMetaSoundNodeProperty` は、入力が受け付けない値を拒否します
+- **現在:** 入力のデータ型が受け付けない種類の値（`Float` の入力への `String` など）は書き込まれて成功しますが、エンジンはその値を使いません。
+- **2.0.0:** 何も書かずに `InvalidParams` で拒否します。`Bool`・`Int32`・`Float` の入力は `Bool`・`Int`・`Float`、`Time` は `Float` だけ、`Trigger` は `Bool` と `Int`、`String` は `String` だけ、列挙型は 4 種類すべて（望ましいのは `Int`）を受け付けます。`WaveAsset` と配列の入力は、このコマンドでは書けません。`Audio` の入力は接続で値を受け取ります。
+- **移行:** 入力が受け付ける種類を送ってください。アセットと配列の入力は、MetaSound エディタで設定するか、ノードの出力を接続してください。
+
+### ⚠️ 破壊的変更: `SetMetaSoundNodeProperty` は、すべての入力で文字列 `***` を拒否します
+- **現在:** `***` を含む値は、書き込み先が秘密、または秘密でないと判定できないときに拒否します。ほかの書き込み先には書き込みます。
+- **2.0.0:** `***` そのもの、または `(Address=***)` のように `***` を値として含む `StringValue` は、入力のデータ型や名前に関わらず `Result.Reason: MaskPlaceholderValue` で拒否します。`AllowMaskPlaceholderValue` で保存できるのは、`String` を受け付ける入力だけです。
+- **移行:** 値を変えないなら書き込みを省いてください。文字列の入力にその文字列自体を保存するときは、`AllowMaskPlaceholderValue` を付けてください。
+
 ## 識別子と参照
 
 ### ⚠️ 破壊的変更: 応答の識別子は、パラメータと同じ形・同じキー名になります
@@ -402,16 +487,31 @@
 
 ## 秘密の値
 
+### `SetConfigValue` が秘密のキーの新しい値も伏せます
+- **現在:** `SetConfigValue` が秘密のキーで伏せるのは `OldValue` だけです。
+- **2.0.0:** 新しいキーでも `NewValue` を `***` で返します。`IsMasked` は `true` になり、`MaskedFields` に伏せた欄が並びます。秘密のキーで `DryRun` が成功すると、値が同じでも `WouldChange` に値を伏せた項目が必ず 1 件入ります。
+- **移行:** 新しい値が必要なら、送った値を手元で保持してください。応答を読む前に `MaskedFields` を確認してください。秘密のキーでは `WouldChange` の件数から値が変わるかどうかは分かりません。
+
 ### ⚠️ 破壊的変更: 旧い秘密マスクのキー 3 種を削除します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `SetSettingsValues` は変更のエントリに `MaskedReason` を返し、4 つの StateTree コマンド（`GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators`）は `MaskedDueToPolicy`（常に `false`）を返し、DataRegistry の `GetItems`・`GetAllCachedItems`・`AcquireItems` は `MaskedFieldCount` を返します。
-- **2.0.0:** 3 つのキーを削除し、両方を返す期間は設けません。印は `IsMasked`・`MaskedFields`・`UnverifiedMaskedFields` です。DataRegistry のコマンドと `SetSettingsValues` の変更のエントリに、`IsMasked` と `MaskedFields` が加わります。
-- **移行:** 今返っているところでは `IsMasked` と `MaskedFields` を読んでください。`MaskedDueToPolicy` は無視してください。
+- **2.0.0:** 3 つのキーを削除し、両方を返す期間は設けません。印は `IsMasked`・`MaskedFields`・`UnverifiedMaskedFields` です。DataRegistry のコマンドと `SetSettingsValues` の変更のエントリに、`IsMasked` と `MaskedFields` が加わります。4 つの StateTree コマンドは扱いが違います。クラス名を伏せなくなるので、`MaskedDueToPolicy` も `IsMasked` も返しません。`GetStateNodeProperty` と `GetStateTreeParameters` の `IsMasked` は残ります。
+- **移行:** 今返っているところでは `IsMasked` と `MaskedFields` を読んでください。ただし 4 つの StateTree コマンドでは、クラス名はいつでも読めて、`null` はノードにクラスが無いことを表します。`MaskedDueToPolicy` は無視してください。
+
+### ⚠️ 破壊的変更: MetaSound・StateTree・WorldConditions の読み取りは `<redacted>` を返さなくなります
+- **現在:** `GetMetaSoundInfo` は、文字列とオブジェクトの入力に `"<redacted>"` を返します。StateTree の読み取りは、Play セッション中はクラス名を `"<redacted>"` に置き換え、遷移先のステートの id を省きます。`GetWorldConditionInfo` は、`FWorldConditionContextDataRef` のプロパティの値を伏せます。
+- **2.0.0:** 秘密でない値を返し、これらの応答と成果物に `<redacted>` という文字列は出なくなります。MetaSound の `DefaultValue` は、文字列・`null`・配列のどれかです。アセットはパス、空の参照や失われた参照は `null`、配列は JSON の配列になります。秘密の値（すべての文字列を含みます）は `"***"` と `IsMasked: true` になり、平文は通常の 3 つの許可がそろえば `IncludeSecretValues` で返ります。StateTree の読み取りは、Play セッション中もその外と同じ応答になり、クラス名は文字列か、クラスの無いノードでは `null` です。コンテキストデータの参照は `(Name="Actor",Index=255)` のような文字列です。ログや監査記録で値を隠す `<redacted>` は変わりません。
+- **移行:** `<redacted>` との比較をやめてください。伏せた値は `IsMasked` で見分け、`null` と配列を受け付けてください。
 
 ### ⚠️ 破壊的変更: 名前と値の対応表の中の値が、それぞれ `IsMasked` を持ちます
 - **現在:** `DumpMassEntityConfig` は `OwnTraits[]` の `Properties` を対応表で返し、何かをマスクしたときは、その隣に `IsMasked: true` と `MaskedFields` を置きます。`GetWidgetProperties`（`Properties`）・`SetWidgetProperties`（`PreviousValues`）・`GetSlotProperties` は `MaskedFields` だけを返します。
 - **2.0.0:** 対応表は、各値が `IsMasked` を持てる形になります。書き込みの入力である `InitialProperties` と `SetWidgetProperties` の `Properties` も同じ形を取るので、読んだものをそのまま書き込みに渡せます。
 - **移行:** UMG の応答では、今は `MaskedFields` を読んでください。
+
+### ⚠️ 破壊的変更: Conversation と PCG のノードで秘密のプロパティへの `***` を拒否します
+- **現在:** 1.x の公開文書では、Conversation と PCG のノードのプロパティは、マスクされた値の書き戻しの対象外です。
+- **2.0.0:** `SetConversationNodeProperty`（テキストのプロパティを含む）・`SetPCGNodeProperty`・`SetCustomCppPCGNodeProperty`・`SetCustomBlueprintPCGNodeProperty` は、秘密のプロパティに `***` を送ると、数値や真偽値の欄でも型変換の前に拒否します。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` です。
+- **移行:** 値を残すにはその欄を省き、変更するには実際の値を送ってください。文字列に `***` そのものを保存するときだけ `AllowMaskPlaceholderValue: true` を指定してください。型の制約は残ります。
 
 ## 編集のトランザクション・コンパイル・保存
 
@@ -426,6 +526,11 @@
 - **現在:** 多くの書き込みは、変更したアセットを、既定で（`SkipCompile` / `bSkipCompile` で切れます）または常にコンパイルします。`ApplyBlueprintGraphEdit` と `SetPinDefaultValue` は、コンパイルが新しいエラーを報告すると、書き込みを元に戻します。`CompileMaterial`・`CompileWidgetBlueprint`・`CompileMetaSound`・`CompileNiagaraSystem` は、コンパイルの失敗を成果物で報告しつつ成功を返し、`CompileControlRig` と `CompileSoundCue` は常に成功を報告します。
 - **2.0.0:** 書き込みはアセットを編集するだけで、コンパイルの手順があるアセットへのすべての書き込みが `Result.RequiresFollowupCompile` を持ちます。コンパイルするのはコンパイルのコマンドだけです。エラーを見つけたコンパイルのコマンドは、`Result.CompileErrors` を伴う `ExecutionFailed` を返します。`SkipCompile` をどうするかは、2.0.0 とともに告知します。
 - **移行:** 書き込みのあとに、`CompileBlueprint` などのコンパイルのコマンドを自分で呼び、その結果を確かめてください。
+
+### UAIP が行うコンパイルで、アセットが保存されなくなります
+- **現在:** エディタの設定で「コンパイル時に保存」を有効にしていると、UAIP のコマンドが行うコンパイルでも、人が行うコンパイルと同じようにアセットが保存されることがあります。
+- **2.0.0:** `CompileBlueprint` などで UAIP が行うコンパイルは、「コンパイル時に保存」を有効にしていても、アセットを未保存のまま残します。既定の設定でも変わります。人が行うコンパイルは、今までどおりこの設定に従います。`ApplyValidationFix` や公式ツールの中で行う保存は起きることがあります。
+- **移行:** 「コンパイル時に保存」に頼っていた場合は、編集の後に `SaveAsset` か `SaveAllPackages` を呼んでください。
 
 ### ⚠️ 破壊的変更: アセットを作るコマンドは、保存しなくなります
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
@@ -514,6 +619,11 @@
 - **現在:** StateTree の `AddState` は、`AfterStateId` を省くと、ステートを先頭に追加します。
 - **2.0.0:** 兄弟の中で最後にステートを追加します。呼び出しはこれまでどおり成功し、キーも変わりません。変わるのは結果の順序だけです。
 - **移行:** 位置を保ちたいときは `AfterStateId` を渡してください。
+
+### `RemovePCGGraphParams` が、消したパラメータを読むノードも消します
+- **現在:** 消したパラメータを読む Get Parameter ノードは、グラフに残ります。
+- **2.0.0:** パラメータと一緒にグラフから消え、そのグラフを使う生成済みの PCG コンポーネントは生成し直されます。
+- **移行:** 同じ名前のパラメータを足し直す場合は、Get Parameter ノードと接続も足し直してください。
 
 ### `DragGraphNode` と `ConnectGraphPins` は非推奨です
 - **現在:** `DragGraphNode` はグラフのノードをピクセルの差分で動かし、`ConnectGraphPins` はグラフエディタのタブで 2 つのピンを接続します。1.3.1 から、`EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）も要ります。付与すると任意の処理の実行を許すことになります。
@@ -611,6 +721,21 @@
 - **現在:** この拒否は 2.0.0 で加わります。
 - **2.0.0:** デリゲートを束縛する書き込みは、束縛先のオブジェクトの型が求める Capability を要求します。無いと断り、その型を判定する統合が使えない間も断ります。
 - **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。
+
+### ⚠️ 破壊的変更: `SetAnimNotifyProperty` は `Instanced` のプロパティに指定されたオブジェクトを複製します
+- **現在:** プロパティ自体が `Instanced` のオブジェクト参照であるものに `Value` でパスを渡すと、そのオブジェクトがそのまま通知に入り、元の持ち主と共有されることがあります。クラスのパスは拒否します。
+- **2.0.0:** オブジェクトのパスは通知の中へ複製し、クラスのパスは新しいオブジェクトを作り、`None` と空文字列はプロパティを空にします。クラスの既定のオブジェクトやアーキタイプのパス（このようなプロパティの `None` 以外の `DefaultValueText` を含む）は `InvalidParams` を返します。
+- **移行:** 2.0.0 へ移るときに、このような `DefaultValueText` を書き戻している箇所ではクラスのパスを渡し、指定したオブジェクトをプロパティが指すことを前提にしないでください。
+
+### ⚠️ 破壊的変更: 一部の Material Instance の設定を構造体や配列の中に含めて渡すプロパティ書き込みは断ります
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで、「ErrorCode と拒否」の Material Instance の項目に挙げた設定のどれかを含む `NaniteOverrideMaterial`・`LightmassSettings`・`ScalarParameterValues` の値を渡すと成功します。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断ります。文字列で渡した構造体は、全メンバーを含むものとして扱います。`LightmassSettings` の `DiffuseBoost` のように、ほかのメンバーだけを持つ JSON オブジェクトは引き続き受け付けます。
+- **移行:** 2.0.0 へ移るときに、`SetMaterialInstanceOverrides`（2.0.0 で追加）を使うか、対象のメンバーを外した構造体を JSON オブジェクトで渡してください。読み取った `AtlasData` を含む `ScalarParameterValues` の値も断るので、`AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）でカーブを選んでください。
+
+### ⚠️ 破壊的変更: 選んだカーブが失われる Material Instance の `ScalarParameterValues` の置き換えは断ります
+- **現在:** 配列を置き換える書き込みは、カーブアトラスのパラメーターで選んだカーブが消えたり別のパラメーターに移ったりする場合も成功します。要素を並べ替える、途中の要素を抜く、先頭に足す場合などです。
+- **2.0.0:** `InvalidParams` と `Result.Reason: CurveSelectionWouldBeLost` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）が入ります。
+- **移行:** 2.0.0 へ移るときに、各要素の位置と `ParameterInfo` を保って `AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter` でカーブを選んでください。
 
 ## 待機・ジョブ・シナリオ
 
@@ -971,14 +1096,28 @@
 - **今すぐ試す:** 試験版（リリース候補）を UAIP 1.3.0 以降で使えます。Python 版が残るように、別のフォルダへ入れてください。手順と制限は [Bridge のリポジトリ](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/overview.md) にあります。UAIP 2.0.0 は試験版を断るので、移るときに正式版を入れてください。
 
 ### ⚠️ 破壊的変更: 起動引数を理由に拒否された `uaip_reload_config` は `PolicyViolation` を返します
-- **現在:** `uaip_reload_config` が、審査で許されない追加の起動引数（`EditorExtraArgs`）を断るときは `InvalidParams` を返します。
-- **2.0.0:** `PolicyViolation` を返し、`Result.DeclineReason` に拒否の区分を入れます。引数の値は出しません。`.bat` / `.cmd` 経由でエディタを起動するときに、`cmd` のメタ文字で要素が割れる引数も同じ扱いで、`DeclineReason: CmdMetacharacter` になります。`allow_reload_*` が許さない変更を含む reload は、今と同じく `PolicyViolation` です。
-- **移行:** 拒否された reload の `ErrorCode` で分岐しているクライアントは、起動引数の拒否に `PolicyViolation` を受け付けてください。
+- **現在:** `uaip_reload_config` が、UAIP 自身の制限を外したり、別のファイルから UAIP の設定を読ませたりする追加の起動引数（`EditorExtraArgs`。`-uaip-` で始まるフラグや `-ini:UAIP:` など）か、そうした指定を含む `UProjectPath` を断るときは `InvalidParams` を返します。エンジンに何かを実行させる引数や、そう読まれうる `UProjectPath` などの拒否は、すでに `PolicyViolation` ですが、`Result.DeclineReason` はありません。
+- **2.0.0:** `PolicyViolation` を返し、`Result.DeclineReason` に拒否の区分を入れます。引数の値とパスは出しません。ただし、空白の直後に `-` か `/` がある `UProjectPath` の拒否には `Result.DeclineReason` がありません。空の要素、制御文字を含む要素、`-unattended`、`-nopause`、制御文字かダブルクォートを含む `UProjectPath` は、今と同じく `InvalidParams` です。`allow_reload_*` が許さない変更を含む reload は、今と同じく `PolicyViolation` です。`.bat` / `.cmd` 経由でエディタを起動するときに `cmd` のメタ文字で要素が割れる引数は、reload の応答には出ません。reload はこの理由では断らず、エディタを起動するツール呼び出しが `PolicyViolation` と `Result.DeclineReason: CmdMetacharacter` で断ります（1.3.x もこの引数を起動の時点で断りますが、`ErrorCode` の無いエラー文を返します）。
+- **移行:** 拒否された reload の `ErrorCode` で分岐しているクライアントは、起動引数と `UProjectPath` の拒否に `PolicyViolation` を受け付けてください。
+
+### ⚠️ 破壊的変更: 使えない設定を理由に拒否された `uaip_reload_config` は `ConfigValidationError` を返します
+- **現在:** `uaip_reload_config` は、`config.json` と環境変数から読んだ設定を使えないとき、今の設定を変えずに `InvalidParams` を返します。たとえば、JSON が壊れている、エンコーディングが不正、ファイルが 1 MiB を超える、中身がオブジェクトでない、bool 型のキーに `true` / `false` 以外の値がある、必須の値（`editor_path` / `uproject_path`）がどこにも設定されていない場合です。
+- **2.0.0:** 同じ場合に `ConfigValidationError` を返します。今の設定は変わりません。呼び出しの引数（`UProjectPath`・`EditorExtraArgs`）の値を理由にした拒否は、このコードにはなりません。
+- **移行:** 設定の誤りを `InvalidParams` で見分けているクライアントは、2.0.0 へ移るときに `ConfigValidationError` を受け付けてください。
 
 ### エディタの起動中の reload は断られます
-- **現在:** Bridge がエディタを起動中または再起動中に届いた `uaip_reload_config` は、そのことを理由には断られません。
+- **現在:** Bridge がエディタを起動中または再起動中に届いた `uaip_reload_config` は、そのことを理由には断られません（ほかの処理が実行中という理由で `PreconditionFailed` になることはあります。次の項目を参照）。
 - **2.0.0:** Bridge は何も変えずに断り、`LastReloadError` にも記録しません。起動や再起動が進行中なら `TooManyRequests` と `Result.DeclineReason: EditorLaunchInProgress` で、終わってからやり直します。起動の待ちが時間切れになってもエディタが未検証のままなら `NotAllowed` と `Result.DeclineReason: EditorLaunchUnverified` で、エディタが応答するのを待つか閉じてからやり直します。
 - **移行:** エディタを起動するツール呼び出しの直後に `uaip_reload_config` を呼ぶクライアントは、`TooManyRequests` でやり直してください。
+
+### ⚠️ 破壊的変更: `PreconditionFailed` で断られていた `uaip_reload_config` は `NotAllowed` か `TooManyRequests` を返します
+- **現在:** `uaip_reload_config` は、次のときに何も変えずに `PreconditionFailed` を返します。Bridge が起動していないエディタが動いている（応答の有無を問いません）、Bridge がつながっていないものがポートで応答している、エディタの再起動の途中で後継をまだ確認できていない、エディタのプロセスが入れ替わったと報告されていて未確認、ほかの処理（コマンド、エディタの起動や切り替え）が実行中。起動後に Bridge 自身のファイルが変わったときの拒否は `PolicyViolation` です（`allow_reload_bridge_code` が `true` の場合は `PreconditionFailed`）。
+- **2.0.0:** 次の 2 つに分かれます。上の「Bridge 自身のファイル」にあたるのは、2.0.0 では実行ファイルです。
+  - `NotAllowed`: Bridge が起動していないエディタが動いている、Bridge がつながっていないものがポートで応答している、エディタのプロセスが入れ替わって未確認、起動後に Bridge の実行ファイルが差し替えられた
+  - `TooManyRequests`: エディタの再起動の途中で後継をまだ確認できていない、ほかの処理が実行中（エディタの起動中や再起動中は、上の項目の `Result.DeclineReason` が付きます）
+
+  エディタの状態を理由にした拒否の文は変わりません。ほかの処理が実行中の場合と、実行ファイルが差し替えられた場合の文は、少し変わります。エディタ自身が終了を断ったときの応答は変わりません。
+- **移行:** reload の `PreconditionFailed` で分岐しているクライアントは、書き換えてください。`TooManyRequests` は、待ってからやり直します（再起動の途中なら、先にコマンドを 1 つ、再起動後のエディタに届けます）。`NotAllowed` は、拒否の文が案内する操作（エディタを閉じる、コマンドを 1 つ送って確認させる、AI クライアントを再接続する）をしてからやり直します。
 
 ### 利用ガイドは配置されなくなり、AI は `uaip_read_guide` で読みます
 - **現在:** インストーラと `check-guides` が、利用ガイドを `~/.claude/`（など）へコピーし、AI クライアントに読み込ませます。
@@ -1014,6 +1153,14 @@
 - **1.3.0 の告知:** `UAIP.Core.ListPlugins` は非推奨で、将来のリリースで削除される予定です。
 - **現在:** このコマンドは 2.0.0 でも 1.x の形のまま残ります。`DeprecationWarning` は、代わりに使う `UAIP.Runtime.Engine.Plugin.ListPlugins` を示すだけになります。削除の告知はしません。[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
 
+### StateTree のノード一覧は `MaskedDueToPolicy` と一緒に `IsMasked` も無くなります
+- **1.3.0 の記述:** StateTree の応答から `MaskedDueToPolicy` を削除するので、代わりに `IsMasked` を読んでください。
+- **現在:** `GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators` は、何も伏せなくなるため、2.0.0 ではどちらのキーも返しません。「秘密の値」を参照してください。
+
+### 定義表に載ったツールでも、これまでの権限だけで動くとは限りません
+- **1.3.0 の記述:** 対応する `UAIP.*` コマンドがない公式ツールのうち、読み取りと書き込みのツールは既定で使えます。
+- **現在:** UAIP が実行前に入力を確かめられないツールは、`[UAIP.SafetyPolicy]` で名前を指定して許すまで拒否します。「Toolset の入口」を参照してください。
+
 ## 更新履歴
 
 - 2026-11-27: このページを作成しました。
@@ -1043,3 +1190,14 @@
 - 2026-12-22: 統合が使えないために型を判定できないオブジェクトへの書き込みの拒否と、オブジェクトの複製やデリゲートの束縛をする書き込みに求める Capability を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
+- 2026-12-23: MetaSound・StateTree・WorldConditions の読み取りの変更（`<redacted>` の廃止、値の形の変化、削除するキー）と、`SetMetaSoundNodeProperty` の書き込みの変更、StateTree の 4 つのノード一覧から `IsMasked` が無くなることを追加しました。
+- 2026-12-23: 「値がない」の項目を直し、「なし」（`null`・空の配列・`0`）と判定できない値（キーを省く）を分けて書きました。
+- 2026-12-24: `DisableSave=True` で新しく断るコマンドと、UAIP が行うコンパイルでアセットが保存されなくなることを追加しました。
+- 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
+- 2026-12-25: `RemovePCGGraphParams` が、消したパラメータを読むノードも消すようになることを追加しました。
+- 2026-12-25: 専用コマンドが加わる Material Instance の設定への汎用のプロパティ書き込みの変更を追加しました。`ErrorCode` の変更、それらを含む構造体と配列の値の拒否、選んだカーブが失われる置き換えの拒否です。
+- 2026-12-26: `SetAnimNotifyProperty` が `Instanced` のプロパティに指定されたオブジェクトを複製することを追加しました。
+- 2026-12-27: 秘密のキーに対する `SetConfigValue` の応答の変更を追加しました。
+- 2026-12-27: UAIP が入力を確かめられないツールを既定で拒否することと、それを許す `AllowedUncheckedTextToolsetTools` の設定を追加しました。既定で使える公式ツールについての 1.3.0 の告知も直しました。
+- 2026-12-28: `ImportDataTableFromCSV` が断るようになる CSV と、Merge モード・`ImportedRowCount` の変更を追加。
+- 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
