@@ -320,7 +320,8 @@ A write checks both the types in the new value and the structs it edits, includi
 - **Soft references.** If a domain must judge the target type and that type is unloaded, load it first even if you have the capability. The asset itself can remain unloaded when its type is known. A path to an ordinary asset that does not exist yet can be stored. A later asset at that path can have a different type. UAIP checks only what it can resolve at write time.
 - **Copies.** An undetermined soft reference in the source normally blocks a copy. See `AllowUndeterminedReferencesInCopies` below. This exception does not authorize a known type, resolve an unavailable integration or waive the need to load a type that a domain must check.
 - **Loading.** UAIP does not load assets solely to identify the type. A command that loads references as part of the write, such as a Blueprint object pin or a hard reference in CSV, can load a target before refusing the write.
-- **Limits.** These checks do not cover every custom PCG node setting, dedicated commands that name a class directly, direct calls to official tools or arbitrary script execution. MetaSound's namespace and registering module are supplied by the registrant. They cannot authenticate the source.
+- When you invoke `AddSetParameterEntry`, `AddSetParametersModule`, `AddUserVariables`, `SetStackInputData`, `SetRendererData`, `SetSystemData`, or `SetEmitterData` through `Toolset.*`, UAIP applies the same type checks as the corresponding Niagara command before calling the tool.
+- **Limits.** These checks do not cover every custom PCG node setting, dedicated commands that name a class directly, other direct calls to official tools or arbitrary script execution. MetaSound's namespace and registering module are supplied by the registrant. They cannot authenticate the source.
 
 ### Properties written through dedicated commands
 
