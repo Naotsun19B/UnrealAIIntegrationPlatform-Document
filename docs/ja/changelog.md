@@ -130,6 +130,11 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
   - 値にそうしたメンバーが含まれる `AddChooserTableRow`・`SetChooserColumnInput`・`SetChooserFallbackResult`・`SetChooserTableCell`・`SetChooserTableResult`。
   - 内容にそうしたメンバーが含まれる、Control Rig のコンポーネントの内容を書くコマンド（`AddComponent`・`SetComponentContent`・Dynamics と Physics のコマンド）。`ContentText` では、値が変わるメンバーだけを数えます。
 - ⚠️ **`SetSubsonicEventActionProperty`・`SetSubsonicActionModifierProperty`・`SetSubsonicParameterValue` は、参照の書き込みで、実際に足りない Capability を伝えるようになりました。** 参照に入れるオブジェクトの型が別の Capability を求めていて、セッションがそれを持っていないとき、`CapabilityNotAvailable`（運用者が拒否していれば `PolicyViolation`）を返し、その名前を文に出します。以前は `InvalidParams` を返し、足りないものではない `SubsonicEventEdit` を案内していました。**対処:** 文に出る Capability を付与してください。ここで `InvalidParams` を想定しているスクリプトは直してください。
+- **PCG のパラメータを変えるコマンドが、変更をエンジンへ知らせるようになりました**（`UAIP.Editor.PCG` の `SetPCGGraphParams`・`SetPCGGraphInstanceParams`・`ResetPCGGraphInstanceParams`・`RemovePCGGraphParams`。[コマンド](commands.md#uaipeditorpcg-)）。公式ツールとそのブリッジコマンド（`Toolset.Editor.PCG.*`）の動きは変わりません。
+  - 値を変えると、そのグラフを使う生成済みの PCG コンポーネントが生成し直されます。以前は古い結果のままでした。グラフにファイルを書き出すノードがあれば、そのノードも動きます。
+  - `SetPCGGraphInstanceParams` で設定した値は、そのインスタンスの上書きとして残ります。以前は、レベルを開き直すか元のグラフの値が変わると失われることがありました。
+  - `ResetPCGGraphInstanceParams` は上書きをやめて、元のグラフの値に従う状態へ戻します。
+  - `RemovePCGGraphParams` は、消したパラメータを読む Get Parameter ノードもグラフから消します。
 - ⚠️ **シーケンスの中の部品をプロパティのコマンドで書くには、Sequencer の Capability が必要になりました。** 対象は `SetSectionProperty`、共有のプロパティ経路を通って書くコマンド（`SetAssetProperty`・`SetBlueprintDefault` など）、そうしたオブジェクトを参照や instanced subobject プロパティに入れる書き込みです。Capability を付与するまで、これらの呼び出しは `CapabilityNotAvailable` で断られます。**対処:** 文に出る名前を `AllowedCapabilities` に追加します。必要な Capability は [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) にあります。
   - `SetSectionProperty` は、`SequencerPropertyEdit` に加えて `SequencerStructureEdit` が必要です。
   - セクションは `SequencerPropertyEdit` と `SequencerStructureEdit`、トラック・フォルダー・レイヤー・MovieScene とその時計・条件・イージング関数・Decoration は `SequencerStructureEdit`、タイムワープや再生速度のカーブ・チャンネルの上書きとその入れ物は `SequencerStructureEdit` と `SequencerKeyframeEdit`、キーの代理は `SequencerKeyframeEdit`、カスタムバインディングは `SequencerBindingEdit` が必要です。
@@ -154,6 +159,9 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ 修正: `LoadAnimIntoRig` は、アニメーションの読み込みに成功したら成功を返すようになりました。以前は、成功しても `ExecutionFailed` を返していました。
 - **102 個の Capability を改名しました。** 名前は、機能、対象、動詞の型にそろえています（[旧名と新名の一覧](safety.md#200-で改名した-capability)）。旧名は別名として `AllowedCapabilities`・`DeniedCapabilities`・ロールで引き続き効き、既定は変わらず、拒否はどちらの名前で書いても勝ちます。応答、拒否文、一覧に出るのは新名だけです。エディタは起動時に、設定に残っている旧名を警告し、`QueryCapabilities` と `ReloadCapabilities` は新しい `DeprecatedCapabilityNames` フィールドでそれらを返します。**対処:** ini を新名に書き換えてください（すべての ini の層を同時に）。1.x に戻す可能性がある場合は、1.x が新名を無視するため、両方の名前を書いてください。
 - ⚠️ **省略の理由の値 `BlackboardValueReadRequired` は `RuntimeBlackboardValueReadRequired` に変わります。** `DumpBehaviorTreeState` などが、Behavior Tree のノードの説明や判定を省いた理由として `DescriptionOmittedReason` / `VerdictUnknownReason` で返す値です。旧い値は返しません。値には別名の仕組みがありません。**対処:** この値で分岐するスクリプトやコードは、新しい値と比べるように直してください。
+- ⚠️ **`DisableSave=True` で断るコマンドが増えました。** Gameplay Tag と Primary Asset Type の設定ファイルの書き込み（`AddGameplayTag`・`AddPrimaryAssetType` など）、`CommitSandboxChanges`、アセットを作ると同時に保存するコマンド（Widget Blueprint、物理アセット、Niagara のラッパー）、Groom の作成とテクスチャ生成、およびそれらの Toolset ブリッジと公式ツール版が `PolicyViolation` を返します。既定の `DisableSave=False` では、これらの呼び出しは今までどおりです。**対処:** [DisableSave と、ディスクに書くコマンド](safety.md#disablesave-と削除移動リネームのコマンド)で呼び出しを確かめてください。
+- ⚠️ **`DisableSave=True` では、任意のコードを実行するコマンドは、処理の中身にかかわらず断ります。** `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands`、プロジェクトが Python で定義したコマンド、およびそれらの Toolset 版です。読み取りだけのスクリプトやコンソールコマンドも断り、Capability を付与しても解除されません。**対処:** 名前付きの照会コマンドを使うか、`DisableSave` を外してエディタを起動してください。
+- ⚠️ **UAIP の編集に伴うコンパイルで、アセットが保存されなくなりました（既定の設定でも変わります）。**「コンパイル時に保存」を有効にしていても、アセットは未保存のまま残ります。人が行うコンパイルは、今までどおりこの設定に従います。`ApplyValidationFix` や公式ツールの中で行う保存は起きることがあります。**対処:** 「コンパイル時に保存」に頼っていた場合は、編集の後に `SaveAsset` か `SaveAllPackages` を呼んでください。
 
 **開発者向け**（UAIP を拡張する C++ プラグイン）:
 
