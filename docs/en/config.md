@@ -387,7 +387,7 @@ CLI equivalents (a one-shot opt-in without editing the ini): `-uaip-auto-start-m
 
 A value outside the documented range is **not clamped** — it is rejected with a startup warning and the key keeps its default (same "warn and leave unchanged" behavior as every other ranged ini key UAIP reads). If `-uaip-mcp-enable` or `-uaip-http-enable` is present on the command line, this section is not read at all — an explicit flag always wins over auto-start.
 
-This section is ignored in the demo build; the demo already starts MCPOnly unconditionally regardless of any ini setting here.
+The demo build ignores this section and starts MCPOnly automatically on a normal editor launch. It does not start the transport in a Commandlet or on a DedicatedServer.
 
 > **Security note**: `Config/DefaultUAIP.ini` is committed to source control and the editor has no per-user override layer. Enabling `AutoStartMCP=True` there means every developer who opens the project gets a listening MCP endpoint on every normal launch, with no per-developer opt-out — see [Security → Operational security notes](security.md#operational-security-notes).
 
@@ -407,6 +407,39 @@ Whenever the HTTP transport actually starts — whether from `AutoStartMCP`, `-u
 - Capped at 1024 bytes on read — anything larger is ignored rather than parsed
 - **Not an input to any permission decision.** It only tells a would-be guest connection which port to try; it carries no role name, no auth token, and no process id. A reader still has to pass the normal `HealthCheck`-based project-identity check before treating the port as the right editor
 - If the editor exits abnormally, a stale descriptor can be left behind. A reader that finds one probes the port before trusting it, and falls back to the configured port when nothing is listening there
+
+#### HTTP access and request body limits
+
+For FullHTTP and MCPOnly on Win64, **use a trusted host and connect from that host whenever possible**. UE's built-in HTTP server finishes reading the body before UAIP checks authentication, the source address, Origin, execution slots and body size. These checks cannot limit memory use during reception. Local processes and browsers responding to external content can bypass a proxy. If you cannot trust that traffic, isolate the environment before connecting directly.
+
+**Check on every launch**
+
+1. If the listening scope is uncertain, block direct external access to UE before startup, including the first launch and automatic starts. Keep the block in place while you check the actual port after port discovery and the bound address in the Windows list of listening sockets.
+2. Check which UE services share that port and which routes they register. Trace the address from the default `localhost` through `DefaultBindAddress` in `[HTTPServer.Listeners]` to `BindAddress` in the first `ListenerOverrides` entry matching the port. `any` means all interfaces. On UE 5.9, `SetListenerBindAddress` can take precedence for a new listener.
+3. Verify from another machine that it cannot connect directly to UE. Settings alone or removing UAIP routes cannot establish whether the shared listener is reachable. Keep external access blocked until you can verify the scope.
+
+**POST body limits**
+
+When a request reaches a size check, UAIP compares the byte count of the entire body. A body exactly at the limit passes that check. Authentication and other input checks still apply.
+
+| Mode and route | Check order |
+|---|---|
+| FullHTTP `/uaip/commands` | Compare the first `Content-Length` value if present, then the actual body length, each against 64 KiB (65,536 bytes) |
+| FullHTTP `/uaip/scenarios` | Compare the first `Content-Length` value if present, then the actual body length, each against 1 MiB (1,048,576 bytes) |
+| MCPOnly `/mcp` | Check actual length against 1 MiB → read JSON → check actual length against 64 KiB unless this is a `tools/call` for `uaip_run_scenario` → validate `id` and other fields |
+
+When UAIP rejects a body for size, it returns HTTP 413 (`InvalidParams`) without executing the request. This response gives no bound on memory used to receive it. For example, reduce an 80 KiB body for `/uaip/commands` to 64 KiB or less, counting the entire JSON payload including arguments. On `/mcp`, if reading JSON fails for a body over 64 KiB and at most 1 MiB, UAIP returns a JSON-RPC error with `id` set to `null` before the 64 KiB check.
+
+**Requirements for external FullHTTP access**
+
+Keep direct external access to UE blocked and continue to control local traffic. You must supply a proxy that meets all the requirements below. UAIP does not provide the proxy or enforce these conditions automatically. **If any requirement cannot be met, keep the service private.**
+
+1. Encrypt external traffic and authenticate users at the proxy. Allow only the necessary path and method pairs on FullHTTP with Bearer authentication enabled. Keep services with authentication disabled, MCPOnly, `/mcp` and other services sharing the port private.
+2. Limit both the declared length and the bytes read on every path and method. Cap each request body at 1 MiB on both receipt and forwarding. Send no part of the body to UE until the proxy has checked the whole body and established a single unambiguous length to forward. Reject oversized bodies, conflicting lengths and uncertain message boundaries. Set separate limits for headers, concurrent connections, time spent connected and total memory.
+3. Before sending credentials or user payloads, have the proxy itself verify the response to `GET /uaip/instance-proof` using the target project's trusted verification secret and a fresh challenge each time. Follow [Instance proof](security.md#instance-proof) to check `Proof`, the algorithm and version, the actual connected port, `Mode=FullHTTP` and `AuthRequired=true`. Forward only on that same verified connection.
+4. On a mismatch, inability to verify, restart, connection error, reconnect or HTTP 401, clear the verification result and outgoing credentials. Stop forwarding. Check which project is running and how authentication is configured, then verify the connection again before resuming. After changes to UE, the port, configuration or body limits, suspend forwarding until you check the connection requirements (including the listening scope) and per-route body limits against this guide and the proxy settings.
+
+A proxy rejection or a disconnect by UE may yield no UAIP response. Check the reason and lengths without logging secrets, credentials or bodies. Do not retry through a direct connection or automatically replay a request whose outcome is unknown.
 
 ### `[UAIP.Transport]` — Passive-wait concurrency (off by default)
 
