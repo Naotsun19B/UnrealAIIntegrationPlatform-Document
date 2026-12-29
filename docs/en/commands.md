@@ -1060,7 +1060,7 @@ The commands that take `IncludeSecretValues` are `Toolset.ConfigSettings.GetSect
 
 A read returns a secret as `***` (see [Reading secret values](#reading-secret-values)). If an AI sends that `***` straight back, the real value is replaced by the three characters, the write succeeds, and the response masks the value again, so nothing shows that the secret was destroyed. A write now refuses it before anything is stored.
 
-**When it is refused.** The target is a secret, or UAIP cannot show that it is not, and the value is exactly `***`, or holds exactly `***` as one separate value: a string inside a struct, array, set or map, or a value written in text form such as `(User="bob",Password="***")`, `(Password=***)` or `(Password= *** )`. `a***b`, `"x***"`, `" ***"`, `"*** "` and `"****"` are not refused. A target that is not secret is written as before, whatever the value.
+**When it is refused.** The target is a secret, or UAIP cannot show that it is not, and the value is exactly `***`, or holds exactly `***` as one separate value: a string inside a struct, array, set or map, or a value written in text form such as `(User="bob",Password="***")`, `(Password=***)` or `(Password= *** )`. `a***b`, `"x***"`, `" ***"`, `"*** "` and `"****"` are not refused. A target that is not secret is written as before, whatever the value. `SetMetaSoundNodeProperty` is the exception: it treats every `StringValue` target as secret, so it refuses these forms whatever the data type and name of the input, and `AllowMaskPlaceholderValue` stores the text only in an input that accepts `String` (see [Reading and writing MetaSound input defaults](#reading-and-writing-metasound-input-defaults)).
 
 **What the caller gets.** A refusal stores nothing: the value, the Undo history and the "needs saving" mark are as they were before the call. The response is `InvalidParams` with `Result.Reason: MaskPlaceholderValue` and a fixed sentence that does not quote the value. The sentence tells the caller what it can do, and leaves out what it cannot:
 
@@ -1086,7 +1086,7 @@ Where leaving the field out would lose the stored value, because the command reb
 - **A write that fails leaves nothing behind**, whether the cause is this refusal or a value that could not be imported (a wrong form, for example): the value, the Undo history and the "needs saving" mark return to what they were. Some commands used to leave an empty Undo entry, a "needs saving" mark, or part of the values already written (the earlier deletes and connections of a graph edit, the rebuilt rows of a CSV import, some keys after a Toolset call); they no longer do. Exceptions: `AddBlueprintVariable` that created the level Blueprint of a map in the same request keeps that level Blueprint and the map's "needs saving" mark (the engine has no way to remove it) and says so in `Warnings`; the Undo history and the variable it was adding are gone. A write through a Toolset (Niagara, PCG, Control Rig variables, MVVM, settings sections) that fails after the Toolset was called restores the values, the "needs saving" mark and what had been written, but leaves two Undo entries ("write" and "undo of it"; two Undo steps cancel them out), because UAIP cannot reach the record the Toolset makes. In a settings section, a key that was not in the ini file before the call stays there with its original value. For Niagara, what was written into a field that holds an instantiated object, and what the Toolset writes late after it reported a timeout, are not restored. The failure message says that the values were restored.
 - **`WriteSaveGame`** already refused `***` for a string field. The refusal now covers every field a read of the save masks (numbers included, and the fields under a secret container) and `AllowMaskPlaceholderValue` lifts it. `Reason: MaskPlaceholderValue` is set only when every refused value was refused for `***`; together with another error (a null, a value that is too deep) it is left out. The sentence per value (leave the field out to keep the stored one, or send the plain value when the slot is rebuilt) is as before, with the argument added.
 
-**Not covered.** MetaSound string and object inputs (a read returns `"<redacted>"`, which does not round-trip as `***`); UI input injection; and the console variables and the `[ConsoleVariables]` section of an ini file (a read does not mask them yet).
+**Not covered.** UI input injection; and the console variables and the `[ConsoleVariables]` section of an ini file (a read does not mask them yet).
 
 **Not yet in the list.** `SetConversationNodeProperty`, `SetPCGNodeProperty`, `SetCustomCppPCGNodeProperty` and `SetCustomBlueprintPCGNodeProperty` write through the same shared path, so they refuse `***` for a property that is secret or cannot be shown not to be, with `InvalidParams`. They do not take `AllowMaskPlaceholderValue` and set no `Result.Reason`: the refusal sentence names the argument, but these commands turn it away as an unknown one, so the literal `***` cannot be stored through them. A text property of a Conversation node is written without the check.
 
@@ -3204,7 +3204,7 @@ MetaSound graph editing. Requires `Metasound` plugin.
 
 | Command | Description |
 |---|---|
-| `GetMetaSoundInfo` 🧩 | MetaSoundSource / MetaSoundPatch graph topology (nodes, connections, I/O vertices). Every node reports its real `ClassName` plus `Admission` / `RequiredCapabilities` / `MissingCapabilities` for working on it — see the note below |
+| `GetMetaSoundInfo` 🧩 | MetaSoundSource / MetaSoundPatch graph topology (nodes, connections, I/O vertices). Every node reports its real `ClassName` plus `Admission` / `RequiredCapabilities` / `MissingCapabilities` for working on it — see the note below. The default value set on a node input is returned as `DefaultValue`; takes `IncludeSecretValues` — see [Reading and writing MetaSound input defaults](#reading-and-writing-metasound-input-defaults) |
 | `GetAvailableMetaSoundNodeClasses` 🧩 | List frontend-registry node classes (`ClassName`, `Variant`, `MajorVersion`, `DisplayName`) for `AddMetaSoundNode`, each with `Admission` (`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`) plus `RequiredCapabilities` / `MissingCapabilities` from the same policy `AddMetaSoundNode` validates against. No longer filtered to engine-standard namespaces. Ordered by `ClassName`; reports `TotalCount`, `ReturnedCount`, `Truncated` (max 1000) — see the note below |
 | `AddMetaSoundNode` 🧩 | Add a node by `Namespace::Name` (MajorVersion-aware) — a class from outside the four engine namespaces needs a capability, see the note below |
 | `RemoveMetaSoundNode` 🧩 | Remove a node by NodeId — needs the same capability when the node is one of those classes |
@@ -3212,7 +3212,7 @@ MetaSound graph editing. Requires `Metasound` plugin.
 | `DisconnectMetaSoundPins` 🧩 | Disconnect a pin connection — both ends are checked |
 | `AddMetaSoundInput` 🧩 | Add an input vertex (single-page assets only) |
 | `AddMetaSoundOutput` 🧩 | Add an output vertex (single-page assets only) |
-| `SetMetaSoundNodeProperty` 🧩 | Set an input default (Bool / Int / Float / String, NaN / Inf rejected) — needs the same capability when the node is one of those classes Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). |
+| `SetMetaSoundNodeProperty` 🧩 | Set an input default (Bool / Int / Float / String, NaN / Inf rejected) — needs the same capability when the node is one of those classes. A kind that the data type of the input does not accept is refused with `InvalidParams` (see [Reading and writing MetaSound input defaults](#reading-and-writing-metasound-input-defaults)). Takes `AllowMaskPlaceholderValue`: a `StringValue` that is or holds `***` is refused with `Result.Reason: MaskPlaceholderValue`, whatever the input (see [Writing back a masked value](#writing-back-a-masked-value)). |
 | `CompileMetaSound` 🧩 | Register with Frontend (per-session 1 s rate limit) — never gated by the custom-type capability |
 | `ArrangeMetaSoundGraph` 🧩 | Arrange the nodes of a MetaSound graph: inputs on the left, outputs on the right. Takes `AssetPath` plus the common arguments; `NodeIds` are the `NodeId` values of `GetMetaSoundInfo` in exactly that spelling. Changes node locations (and comment frames) in the MetaSound document only — nothing is recompiled; an open MetaSound editor shows the new layout on its next update. Node sizes are always estimated. Requires `MetaSoundGraphEdit`; `Method=Engine` is `InvalidParams`. See [Arranging a graph](#arranging-a-graph) |
 
@@ -3225,6 +3225,36 @@ MetaSound graph editing. Requires `Metasound` plugin.
 > These checks are not limited to `AddMetaSoundNode` — see [Capability-gated custom types](#capability-gated-custom-types) for how the same capability is re-checked when an existing node is edited, connected, disconnected, or deleted, and for the breaking change on delete / disconnect specifically.
 >
 > ⚠️ **Breaking change**: such a class used to be refused with `PolicyViolation`. `AddMetaSoundNode` now answers `CapabilityNotAvailable` and names the missing capability. Two other codes moved with it: a `ClassName` nothing in the frontend registry answers to is now `NotFound` rather than `PolicyViolation`, and a deprecated class is now `InvalidParams` rather than `PolicyViolation`. A template class (`Reroute` and the like) keeps returning `PolicyViolation`. There is no compatibility window for the old codes: they meant "no permission would have helped", so keeping them would describe a permission system that did not exist. Nothing is loaded to resolve a class name — the registry is read as it stands.
+
+### Reading and writing MetaSound input defaults
+
+**Reading (`GetMetaSoundInfo`).** An input whose default value is set on the node carries `DefaultValue`. An input left at the default of its type has no `DefaultValue` key.
+
+| Value | `DefaultValue` |
+|---|---|
+| Boolean or number | A string (`"true"`, `"3"`, `"0.5"`) |
+| Referenced asset | The object path (`"/Game/Audio/SW_Shot.SW_Shot"`); `null` when the reference is empty, or when the referenced asset no longer exists (the two cannot be told apart) |
+| Array | A JSON array of the forms above (`["0.5", "1.0"]`); an empty element reference is `null`, an empty array is `[]` |
+| Secret | The single string `"***"` with `IsMasked: true`, whatever the kind, so neither the number of elements nor whether a reference is empty is shown |
+
+- **What is secret.** Every string value, as an estimate. So is an input whose data type is not known to be harmless, and an input whose name, or the name of the graph variable, input or output it belongs to, marks it as secret. Booleans, numbers, times, triggers, enums and the types `WaveAsset`, `WaveTable`, `AudioBusAsset`, `WaveTableBankAsset` and `MetasoundParameterPack` (and arrays of all of these) are known to be harmless.
+- Masked inputs are listed in `MaskedFields` as `<NodeId>.<VertexName>`. An input whose secrecy cannot be judged (it has no data type name and holds something other than text) is `***` too, is listed in `UnverifiedMaskedFields`, and its plain value is never returned.
+- `IncludeSecretValues` returns the plain values in `Result.SecretFieldValues`, under the three layers of [Reading secret values](#reading-secret-values); the artifact keeps `***`. One call returns at most 64 (read the rest with `SecretValuesOffset`). A value longer than 4096 characters as JSON is replaced by a truncation mark and cannot be read with this command.
+- A number, Boolean, asset or enum input can hold text (saved before writes were checked against the type, or an enum entry written by name), and it is masked as text. To make a number, Boolean or enum input readable again, write a value of its type with `SetMetaSoundNodeProperty` (an integer for an enum); fix an asset or array input in the MetaSound editor. An input with a secret name stays `***`.
+
+**Writing (`SetMetaSoundNodeProperty`).** The `Kind` must be one the data type of the input accepts. Otherwise the call is refused with `InvalidParams` before anything is written; the message names the input, its type and what to do, and does not quote the value.
+
+| Data type of the input | Accepted `Kind` |
+|---|---|
+| `Bool`, `Int32`, `Float` | `Bool`, `Int`, `Float` |
+| `Time` | `Float` |
+| `Trigger` | `Bool`, `Int` |
+| `String` | `String` |
+| Enum | `Bool`, `Int`, `Float`, `String` (`Int` is preferred) |
+| `WaveAsset` and other asset types, arrays | None: this command cannot write them. Set them in the MetaSound editor or connect a node output |
+| `Audio` | Receives its value through a connection |
+
+An input of a type that is not registered in this editor (the plugin that provides it is disabled, for example), or with no type name, is refused as well. A node or input that does not exist is `NotFound` and leaves no Undo entry.
 >
 > **Note — the two listings now report admission and no longer hide anything**: `GetAvailableMetaSoundNodeClasses` used to drop every class outside the four namespaces from its response, so a project's own nodes were invisible to it even for an operator who had granted access to them. It now returns the registry's external classes in full, ordered by `ClassName`, each with `Admission` — `Allowed`, `RequiresCapabilities` (grant what `MissingCapabilities` names, itself a subset of `RequiredCapabilities`), `NotAddable` (a structural refusal no grant fixes — deprecated, a template class, or nothing registered answers to it), or `CompatibilityUnknownUntilAuthorized` — plus `TotalCount` / `ReturnedCount` / `Truncated` for a new 1000-entry cap. ⚠️ `GetMetaSoundInfo` changed the same way and more sharply: it used to report any node outside those namespaces as `ClassName: "<Unknown>"` **and drop every edge touching one**, so the returned topology did not match the asset. It now reports real class names and all edges, and attaches `Admission` / `RequiredCapabilities` / `MissingCapabilities` to each node from the same question the editing routes ask. A caller that treated `"<Unknown>"` as a sentinel, or that relied on the edge list being pre-filtered, must stop. Both reports are snapshots, not authorizations: capabilities and roles can change between the listing and the mutation, so each command re-evaluates on its own request.
 
@@ -3517,14 +3547,16 @@ StateTree editing.
 |---|---|
 | `GetRootStates` | Top-level state descriptors (`StateId`, `Name`, `Type`, `ParentStateId`, `ChildCount`) |
 | `GetStateChildren` | Direct child state descriptors of one state |
-| `GetStateTasks` | Tasks of one state (class names redacted in degraded mode during PIE). Each entry carries `Admission` / `RequiredCapabilities` / `MissingCapabilities` for the task's own class — see the note below. `SchemaVersion` is now `2` |
-| `GetStateTransitions` | Transitions of one state (target state IDs suppressed during PIE) |
+| `GetStateTasks` | Tasks of one state (the same response during PIE as outside it). Each entry carries `Admission` / `RequiredCapabilities` / `MissingCapabilities` for the task's own class — see the note below. `SchemaVersion` is now `2` |
+| `GetStateTransitions` | Transitions of one state, with their target state IDs (also during PIE) |
 | `GetStateEnterConditions` | Enter conditions of one state. Reports the same admission fields as `GetStateTasks`. `SchemaVersion` is now `2` |
 | `GetStateTreeGlobalTasks` | Global tasks of the asset (run regardless of the active state). Reports the same admission fields as `GetStateTasks`. `SchemaVersion` is now `2` |
 | `GetStateTreeEvaluators` | Evaluators of the asset (run every tick to update shared data). Reports the same admission fields as `GetStateTasks`. `SchemaVersion` is now `2` |
 | `GetStateNodeDescription` | Class path and display name of a node GUID (searches global tasks, evaluators, all states) |
 
-> **Note — the four node listings above no longer mask a class this domain does not ship.** They used to replace `TaskClass` / `ConditionClass` / `EvaluatorClass` with `"<redacted>"` and set `MaskedDueToPolicy: true` for a node whose class the add path would refuse. All four now name the real class and instead attach `Admission` / `RequiredCapabilities` / `MissingCapabilities`, matching how `GetAvailableTaskClasses` / `GetAvailableConditionClasses` / `GetAvailableEvaluatorClasses` below already report classes not yet placed. `MaskedDueToPolicy` is still present in the response for compatibility but is now always `false`. **This is unrelated to the redaction that still applies during a degraded (PIE) read** (the `TaskClass` / `ConditionClass` / `EvaluatorClass` field itself, not `MaskedDueToPolicy`) — which continues to replace every class name with `"<redacted>"` regardless of capability, for reasons that predate this feature.
+> **Note — the four node listings above name the real class.** `TaskClass` / `ConditionClass` / `EvaluatorClass` hold the class of the node, and `Admission` / `RequiredCapabilities` / `MissingCapabilities` say what working on it takes, matching how `GetAvailableTaskClasses` / `GetAvailableConditionClasses` / `GetAvailableEvaluatorClasses` below report classes not yet placed. The class is `null` for a node that has no class: an empty slot, or a node whose type definition is gone. (A Blueprint node whose class is gone reports the name of the struct that wraps it.) The four listings return neither `IsMasked` nor `MaskedDueToPolicy`.
+>
+> **Reads during PIE.** The 11 StateTree read commands that are permitted during PIE return the same response as outside it, and none of them returns `IsDegraded`.
 >
 > ⚠️ Two node kinds were also affected by two unrelated fixes made alongside the above. Global task, evaluator and enter condition nodes backed by a native struct (as opposed to a Blueprint instance) previously bypassed the node class policy entirely and were never reported with any admission fields at all; they now are. Evaluator and enter condition nodes were previously judged as though they were Task nodes, which could report `WrongBaseType`-style refusals for classes the add path accepts; they are now judged against their own base.
 
@@ -3774,7 +3806,7 @@ WorldConditions editing. Requires `WorldConditions` plugin.
 
 | Command | Description |
 |---|---|
-| `GetWorldConditionInfo` 🧩 | Condition set structure (Operator / Depth / properties), with a `WriteRequirements` object nested in each property entry. Its `RequiredCapabilities` is always empty — this path accepts no reference or container at all, so no capability unlocks one. Every condition also now reports `Admission` / `RequiredCapabilities` / `MissingCapabilities` for its own struct, see the note below |
+| `GetWorldConditionInfo` 🧩 | Condition set structure (Operator / Depth / properties), with a `WriteRequirements` object nested in each property entry. Its `RequiredCapabilities` is always empty — this path accepts no reference or container at all, so no capability unlocks one. Every condition also now reports `Admission` / `RequiredCapabilities` / `MissingCapabilities` for its own struct, see the note below. A `FWorldConditionContextDataRef` property is read like any other, as text such as `(Name="Actor",Index=255)`: `Name` is left out when it is empty and `Index` when it is 0, and 255 is the index of a reference that has not been resolved. Writing it is still refused. Takes `IncludeSecretValues` |
 | `AddWorldCondition` 🧩 | Add a condition (`InsertAtIndex=-1` appends) — a struct from outside the module this domain ships needs a capability, see the note below |
 | `RemoveWorldCondition` 🧩 | Remove a condition by index — needs the same capability the removed condition's struct asks for |
 | `SetWorldConditionProperty` 🧩 | Set a condition USTRUCT property (ImportText value string) — needs the capability asked for by the struct being written **and** by the struct that declares the property Takes `AllowMaskPlaceholderValue`: a value that holds `***` is refused with `Result.Reason: MaskPlaceholderValue` when the target is secret or cannot be shown not to be (see [Writing back a masked value](#writing-back-a-masked-value)). |
@@ -3802,7 +3834,7 @@ WorldConditions editing. Requires `WorldConditions` plugin.
 >
 > **Note — `ListWorldConditionClasses` no longer hides a gated struct.** It used to filter classes by base type and module membership alone, silently dropping every struct outside `/Script/WorldConditions` from the response. It now answers from the same policy `AddWorldCondition` validates against and reports `Admission` per entry instead of dropping anything outside the family's own module — only a struct that is not a `FWorldConditionBase` descendant at all, or that never resolved, is excluded. A listing is a snapshot, not an authorization: capabilities and roles can change between the listing and the mutation, so each command re-evaluates on its own request.
 >
-> **`GetWorldConditionInfo` never withheld a class name and still does not** — the only redaction it performs is on the value of a `FWorldConditionContextDataRef` property, unrelated to which struct a condition instances. It now additionally reports `Admission` / `RequiredCapabilities` / `MissingCapabilities` for each condition's own struct, the same question `SetWorldConditionProperty` / `RemoveWorldCondition` would ask about it.
+> **`GetWorldConditionInfo` never withheld a class name and still does not** — the only values it masks are secret ones (`***` with `IsMasked: true`; a property with a secret-looking name, for example), unrelated to which struct a condition instances. It returns neither `IsRedacted` nor `Degraded`, and reads the same way during PIE. It now additionally reports `Admission` / `RequiredCapabilities` / `MissingCapabilities` for each condition's own struct, the same question `SetWorldConditionProperty` / `RemoveWorldCondition` would ask about it.
 
 ### Toolset bridges — WorldConditions (2) 🧩
 
