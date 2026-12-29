@@ -112,6 +112,11 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **複製とデリゲートの束縛は、連れてくる型の Capability が無いと断ります。** 既存のオブジェクトを複製する書き込みは、複製に含まれる型と、その参照先の型が求めるものを要求します。デリゲートを束縛する書き込みは、束縛先のオブジェクトの型が求めるものを要求します。そのいずれかの型を判定する統合が使えない間も、これらの書き込みは断ります。**対処:** 拒否に挙がった Capability を付与するか、クラスを指定して新しく作り、要る値だけを書いてください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` を呼んで、返る内容に従ってください。
 - `WriteRequirements` は、そのプロパティの型を扱う統合が求める Capability も挙げるようになり、`HeldCapabilities` には、セッションが持っていれば `PropertyDefaultsOnlyEdit` も出ます。使えない統合の報告（`IsDegraded`・`Limitations`・`SuggestedCommands`）と `MembersWithDedicatedCommands` も返します（[コマンド — 使えない統合と専用コマンドによる拒否](commands.md#使えない統合と専用コマンドによる拒否)）。
 - 一部の拒否の返す情報が増えました。設定・Behavior Tree・World Conditions などの書き込みの拒否に `Result.Reason` と `Result.SuggestedCommands` が付き、文の中でだけコマンドを案内していた Blueprint の拒否には `Result.SuggestedCommands` も付きます。断られた `SetPCGNodeProperty` と `SetConversationNodeProperty`（自作 PCG ノード用を含む）は、アセットを未保存にしなくなりました。
+- **PCG のパラメータを変えるコマンドが、変更をエンジンへ知らせるようになりました**（`UAIP.Editor.PCG` の `SetPCGGraphParams`・`SetPCGGraphInstanceParams`・`ResetPCGGraphInstanceParams`・`RemovePCGGraphParams`。[コマンド](commands.md#uaipeditorpcg-)）。公式ツールとそのブリッジコマンド（`Toolset.Editor.PCG.*`）の動きは変わりません。
+  - 値を変えると、そのグラフを使う生成済みの PCG コンポーネントが生成し直されます。以前は古い結果のままでした。グラフにファイルを書き出すノードがあれば、そのノードも動きます。
+  - `SetPCGGraphInstanceParams` で設定した値は、そのインスタンスの上書きとして残ります。以前は、レベルを開き直すか元のグラフの値が変わると失われることがありました。
+  - `ResetPCGGraphInstanceParams` は上書きをやめて、元のグラフの値に従う状態へ戻します。
+  - `RemovePCGGraphParams` は、消したパラメータを読む Get Parameter ノードもグラフから消します。
 - ⚠️ **シーケンスの中の部品をプロパティのコマンドで書くには、Sequencer の Capability が必要になりました。** 対象は `SetSectionProperty`、共有のプロパティ経路を通って書くコマンド（`SetAssetProperty`・`SetBlueprintDefault` など）、そうしたオブジェクトを参照や instanced subobject プロパティに入れる書き込みです。Capability を付与するまで、これらの呼び出しは `CapabilityNotAvailable` で断られます。**対処:** 文に出る名前を `AllowedCapabilities` に追加します。必要な Capability は [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) にあります。
   - `SetSectionProperty` は、`SequencerPropertyEdit` に加えて `SequencerStructureEdit` が必要です。
   - セクションは `SequencerPropertyEdit` と `SequencerStructureEdit`、トラック・フォルダー・レイヤー・MovieScene とその時計・条件・イージング関数・Decoration は `SequencerStructureEdit`、タイムワープや再生速度のカーブ・チャンネルの上書きとその入れ物は `SequencerStructureEdit` と `SequencerKeyframeEdit`、キーの代理は `SequencerKeyframeEdit`、カスタムバインディングは `SequencerBindingEdit` が必要です。
