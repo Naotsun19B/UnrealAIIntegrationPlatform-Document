@@ -292,6 +292,16 @@
 - **2.0.0:** 閉じた安全フラグに当たる呼び出しは、それらより先に `PolicyViolation` を返します。Capability の不足は、今までどおりフラグより先に返します。
 - **移行:** `PolicyViolation` が返ったら、メッセージが示すフラグを開くか、その呼び出しをやめてください。フラグで断られる呼び出しの `ErrorCode` で分岐しているなら、確かめてください。
 
+### ⚠️ 破壊的変更: `DisableSave=True` で、ディスクに書くコマンドをより多く断ります
+- **現在:** 保存・削除・移動・リネーム以外の方法でディスクに書くコマンドは、`DisableSave` を確認しません。たとえば、Gameplay Tag と Primary Asset Type のコマンドは設定ファイルを書き、`CommitSandboxChanges` はサンドボックスの変更をディスクに書き、一部のコマンドは作ったアセットを保存します。
+- **2.0.0:** `DisableSave=True` のとき、次のコマンドと、同じことをする `Toolset.` コマンドと公式ツールは `PolicyViolation` を返します: `AddGameplayTag`・`RemoveGameplayTag`・`RenameGameplayTag`・`AddRestrictedGameplayTag`・`AddCueTag`・`RemoveCueTag`・`AddPrimaryAssetType`・`RemovePrimaryAssetType`・`CommitSandboxChanges`・`CreateWidgetBlueprint`・`CreatePhysicsAsset`・`ConstructNiagaraBPWrapperFromSystem`・`ConstructNiagaraBPWrapperFromComponent`・`CreateGroomBinding`・`CreateGeometryCacheGroomBinding`・`BakeGroomRBFDeformation`・`GenerateGroomFollicleMaskTexture`・`GenerateGroomStrandsTextures`。既定の `DisableSave=False` では、今までどおり動きます。
+- **移行:** `DisableSave=True` で動かしていてこれらを呼んでいるなら、その呼び出しを外すか、`DisableSave` を外してエディタを起動してください。
+
+### ⚠️ 破壊的変更: `DisableSave=True` では、任意のコードを実行するコマンドを断ります
+- **現在:** `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands` と、プロジェクトが Python で定義したコマンドは、`DisableSave` を確認しません。
+- **2.0.0:** `DisableSave=True` のとき、これらのコマンドとその `Toolset.` 版は、処理の中身にかかわらず `PolicyViolation` を返します。読み取りだけのスクリプトやコンソールコマンドも断ります。Capability を付与しても解除されません。既定の `DisableSave=False` では、今までどおり動きます。
+- **移行:** 読み取りには名前付きの照会コマンドを使うか、`DisableSave` を外してエディタを起動してください。
+
 ### ⚠️ 破壊的変更: 一部のシーケンスへの書き込みは、何を付与しても断ります
 - **現在:** `SetSectionRange` は、範囲を変えないまま成功を返すことがあります。`SetSectionProperty` と汎用のプロパティのコマンドは、構造体やコンテナを書けます。
 - **2.0.0:** 次の呼び出しは断ります。Capability を付与しても変わりません。
@@ -457,6 +467,11 @@
 - **2.0.0:** 書き込みはアセットを編集するだけで、コンパイルの手順があるアセットへのすべての書き込みが `Result.RequiresFollowupCompile` を持ちます。コンパイルするのはコンパイルのコマンドだけです。エラーを見つけたコンパイルのコマンドは、`Result.CompileErrors` を伴う `ExecutionFailed` を返します。`SkipCompile` をどうするかは、2.0.0 とともに告知します。
 - **移行:** 書き込みのあとに、`CompileBlueprint` などのコンパイルのコマンドを自分で呼び、その結果を確かめてください。
 
+### UAIP が行うコンパイルで、アセットが保存されなくなります
+- **現在:** エディタの設定で「コンパイル時に保存」を有効にしていると、UAIP のコマンドが行うコンパイルでも、人が行うコンパイルと同じようにアセットが保存されることがあります。
+- **2.0.0:** `CompileBlueprint` などで UAIP が行うコンパイルは、「コンパイル時に保存」を有効にしていても、アセットを未保存のまま残します。既定の設定でも変わります。人が行うコンパイルは、今までどおりこの設定に従います。`ApplyValidationFix` や公式ツールの中で行う保存は起きることがあります。
+- **移行:** 「コンパイル時に保存」に頼っていた場合は、編集の後に `SaveAsset` か `SaveAllPackages` を呼んでください。
+
 ### ⚠️ 破壊的変更: アセットを作るコマンドは、保存しなくなります
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `CreateWidgetBlueprint`・`CreatePhysicsAsset`、Groom のインポート・バインディング・テクスチャのコマンド、`CreateLegacyClothingAsset`（変更する Skeletal Mesh も保存します）は、作ったものや変更したものを保存します。
@@ -544,6 +559,11 @@
 - **現在:** StateTree の `AddState` は、`AfterStateId` を省くと、ステートを先頭に追加します。
 - **2.0.0:** 兄弟の中で最後にステートを追加します。呼び出しはこれまでどおり成功し、キーも変わりません。変わるのは結果の順序だけです。
 - **移行:** 位置を保ちたいときは `AfterStateId` を渡してください。
+
+### `RemovePCGGraphParams` が、消したパラメータを読むノードも消します
+- **現在:** 消したパラメータを読む Get Parameter ノードは、グラフに残ります。
+- **2.0.0:** パラメータと一緒にグラフから消え、そのグラフを使う生成済みの PCG コンポーネントは生成し直されます。
+- **移行:** 同じ名前のパラメータを足し直す場合は、Get Parameter ノードと接続も足し直してください。
 
 ### `DragGraphNode` と `ConnectGraphPins` は非推奨です
 - **現在:** `DragGraphNode` はグラフのノードをピクセルの差分で動かし、`ConnectGraphPins` はグラフエディタのタブで 2 つのピンを接続します。1.3.1 から、`EditorUIAutomation` に加えて `EditorUIAutomationExecute`（DefaultDenied）も要ります。付与すると任意の処理の実行を許すことになります。
@@ -1093,6 +1113,8 @@
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
 - 2026-12-23: MetaSound・StateTree・WorldConditions の読み取りの変更（`<redacted>` の廃止、値の形の変化、削除するキー）と、`SetMetaSoundNodeProperty` の書き込みの変更、StateTree の 4 つのノード一覧から `IsMasked` が無くなることを追加しました。
 - 2026-12-23: 「値がない」の項目を直し、「なし」（`null`・空の配列・`0`）と判定できない値（キーを省く）を分けて書きました。
+- 2026-12-24: `DisableSave=True` で新しく断るコマンドと、UAIP が行うコンパイルでアセットが保存されなくなることを追加しました。
 - 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
+- 2026-12-25: `RemovePCGGraphParams` が、消したパラメータを読むノードも消すようになることを追加しました。
 - 2026-12-27: 秘密のキーに対する `SetConfigValue` の応答の変更を追加しました。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。

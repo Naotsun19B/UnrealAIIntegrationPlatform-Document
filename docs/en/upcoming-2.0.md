@@ -294,6 +294,16 @@ Everything here already works in 1.3.0.
 - **2.0.0:** A call that a closed safety flag refuses returns `PolicyViolation` before any of those. A missing capability is still reported before the flag.
 - **Migrate:** On `PolicyViolation`, open the flag that the message names, or stop making the call. If you branch on the `ErrorCode` of a call that a flag refuses, check it.
 
+### ⚠️ Breaking: `DisableSave=True` refuses more commands that write to disk
+- **Now:** Commands that write to disk in ways other than saving, deleting, moving or renaming do not check `DisableSave`. For example, the Gameplay Tag and Primary Asset Type commands write settings files, `CommitSandboxChanges` writes the sandbox changes to disk, and some commands save the asset they create.
+- **2.0.0:** With `DisableSave=True`, the following commands, and the `Toolset.` commands and official tools that do the same thing, return `PolicyViolation`: `AddGameplayTag`, `RemoveGameplayTag`, `RenameGameplayTag`, `AddRestrictedGameplayTag`, `AddCueTag`, `RemoveCueTag`, `AddPrimaryAssetType`, `RemovePrimaryAssetType`, `CommitSandboxChanges`, `CreateWidgetBlueprint`, `CreatePhysicsAsset`, `ConstructNiagaraBPWrapperFromSystem`, `ConstructNiagaraBPWrapperFromComponent`, `CreateGroomBinding`, `CreateGeometryCacheGroomBinding`, `BakeGroomRBFDeformation`, `GenerateGroomFollicleMaskTexture` and `GenerateGroomStrandsTextures`. With the default `DisableSave=False`, they work as before.
+- **Migrate:** If you run with `DisableSave=True` and call these commands, take the calls out, or start the editor without `DisableSave`.
+
+### ⚠️ Breaking: with `DisableSave=True`, commands that run arbitrary code are refused
+- **Now:** `RunEditorPythonScript`, `ExecuteConsoleCommand`, `RunNamedEditorCommand`, `RunEditorUtilityBlueprint`, `ReloadPythonCommands` and the commands your project defines in Python do not check `DisableSave`.
+- **2.0.0:** With `DisableSave=True`, these commands and their `Toolset.` versions return `PolicyViolation` whatever they would do, including read-only scripts and console commands. Granting a capability does not lift the refusal. With the default `DisableSave=False`, they work as before.
+- **Migrate:** Use named query commands to read, or start the editor without `DisableSave`.
+
 ### ⚠️ Breaking: some writes to a sequence are refused whatever is granted
 - **Now:** `SetSectionRange` can report success without changing the range. `SetSectionProperty` and the generic property commands write structs and containers.
 - **2.0.0:** The following are refused, and granting a capability does not change that.
@@ -459,6 +469,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** A write only edits the asset, and every write to an asset that has a compile step carries `Result.RequiresFollowupCompile`. Only the compile commands compile. A compile command that finds errors returns `ExecutionFailed` with `Result.CompileErrors`. What happens to `SkipCompile` is announced with 2.0.0.
 - **Migrate:** Call the compile command, such as `CompileBlueprint`, yourself after a write, and check its result.
 
+### A compile that UAIP runs no longer saves the asset
+- **Now:** When "Save on Compile" is enabled in the editor preferences, a compile that a UAIP command runs can save the asset, as a compile by a person does.
+- **2.0.0:** A compile that UAIP runs, for example by `CompileBlueprint`, leaves the asset unsaved even when "Save on Compile" is enabled. This applies with default settings too. Compiles by a person still follow that setting. Saves made inside `ApplyValidationFix` or official tools can still happen.
+- **Migrate:** If you relied on "Save on Compile", call `SaveAsset` or `SaveAllPackages` after editing.
+
 ### ⚠️ Breaking: a command that creates an asset no longer saves it
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** `CreateWidgetBlueprint`, `CreatePhysicsAsset`, the Groom import, binding and texture commands, and `CreateLegacyClothingAsset` (which also saves the Skeletal Mesh it changes) save what they create or change.
@@ -546,6 +561,11 @@ Everything here already works in 1.3.0.
 - **Now:** `AddState` of StateTree adds the state first when `AfterStateId` is left out.
 - **2.0.0:** It adds the state last among its siblings. The call still succeeds and the keys do not change; only the resulting order does.
 - **Migrate:** Pass `AfterStateId` to keep the position you want.
+
+### `RemovePCGGraphParams` also deletes the nodes that read the removed parameters
+- **Now:** The Get Parameter nodes that read a removed parameter stay in the graph.
+- **2.0.0:** They are deleted from the graph together with the parameter, and the generated PCG components that use the graph are regenerated.
+- **Migrate:** If you add a parameter with the same name again, add its Get Parameter nodes and connections again too.
 
 ### `DragGraphNode` and `ConnectGraphPins` are Deprecated
 - **Now:** `DragGraphNode` moves a graph node by a pixel offset and `ConnectGraphPins` connects two pins on a graph editor tab. From 1.3.1 they need `EditorUIAutomationExecute` (DefaultDenied) as well as `EditorUIAutomation`; granting it allows arbitrary code to run.
@@ -1095,6 +1115,8 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-23: Added the values that cannot be written back as they were read.
 - 2026-12-23: Added what changes in the MetaSound, StateTree and WorldConditions reads (no more `<redacted>`, new value shapes, removed keys) and in the writes of `SetMetaSoundNodeProperty`, and that the four StateTree node listings lose `IsMasked`.
 - 2026-12-23: Corrected the item on "none": it now separates "none" (`null`, an empty array or `0`) from a value that cannot be determined (the key is left out).
+- 2026-12-24: Added the commands that `DisableSave=True` newly refuses, and that a compile that UAIP runs no longer saves the asset.
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
+- 2026-12-25: Added that `RemovePCGGraphParams` also deletes the nodes that read the removed parameters.
 - 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
