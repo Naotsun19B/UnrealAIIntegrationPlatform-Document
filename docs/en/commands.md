@@ -1170,7 +1170,10 @@ A read returns a secret as `***` (see [Reading secret values](#reading-secret-va
 **What the caller gets.** A refusal stores nothing: the value, the Undo history and the "needs saving" mark are as they were before the call. The response is `InvalidParams` with `Result.Reason: MaskPlaceholderValue` and a fixed sentence that does not quote the value. The sentence tells the caller what it can do, and leaves out what it cannot:
 
 - leave the field out, so the stored value stays;
-- read the plain value with `IncludeSecretValues` and send that (left out where no read can return it: a SoundCue node, a PoseSearch channel, `SetConversationNodeProperty`, `SetRendererData` and the Runtime `SetVariable`);
+- read the plain value with `IncludeSecretValues` and send it. The refusal omits this advice in the following cases because the plain value cannot be read back.
+    - SoundCue nodes, PoseSearch channels, `SetConversationNodeProperty`, the native Niagara `SetRendererData` and the Runtime `SetVariable`.
+    - `SetMetaSoundNodeProperty` when it rejects `StringValue` for an input with no data type. Typed inputs still get this advice.
+    - The `Toolset.Editor.Niagara` commands `SetSystemData`, `SetEmitterData`, `SetRendererData` and `AddUserVariables` when at least one rejected value targets a field whose secret status is unknown. If all rejected values target known secrets, the advice remains. Other values in the request do not affect this decision. In the first three commands, omitting a field from `PropertyValues` preserves its stored value. In `AddUserVariables`, omitting `DefaultValue` resets the default.
 - send the real value (said where reading the plain value is not offered, and by `WriteSaveGame` when leaving the field out would keep the stored value);
 - set `AllowMaskPlaceholderValue` to `true`, only to store the literal `***` (left out where the field cannot store it).
 

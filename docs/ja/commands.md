@@ -1170,7 +1170,10 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 **呼び出し側が受け取るもの。** 拒否では何も保存されません。値・Undo の履歴・保存が必要な印は呼び出しの前のままです。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` で、送った値を引用しない固定の文が付きます。文は取れる手段だけを案内し、取れない手段は外します。
 
 - 欄を送らない（保存済みの値が残ります）
-- `IncludeSecretValues` で平文を読み、それを送る（平文を読み戻せないものでは外れます。SoundCue のノード、PoseSearch のチャンネル、`SetConversationNodeProperty`、`SetRendererData`、Runtime の `SetVariable`）
+- `IncludeSecretValues` で平文を読み、それを送る。次の場合は平文を読み戻せないため、拒否文ではこの案内を省きます。
+    - SoundCue のノード、PoseSearch のチャンネル、`SetConversationNodeProperty`、Niagara のネイティブ版 `SetRendererData`、Runtime の `SetVariable`。
+    - `SetMetaSoundNodeProperty` がデータ型のない入力への `StringValue` を拒否した場合。型のある入力では案内します。
+    - `Toolset.Editor.Niagara` の `SetSystemData`・`SetEmitterData`・`SetRendererData`・`AddUserVariables` で、拒否した値の書き込み先に、秘密かどうか判定できないものが 1 件でもある場合。拒否した値の書き込み先がすべて秘密と確定していれば案内します。同じ要求の他の値はこの判定に含めません。最初の 3 コマンドでは `PropertyValues` から欄を省くと保存済みの値が残ります。`AddUserVariables` で `DefaultValue` を省くと既定値がリセットされます。
 - 本当の値を送る（平文を読んで送る手段を案内しないときと、`WriteSaveGame` で欄を送らなければ保存済みの値が残るときに伝えます）
 - 本当に `***` を書きたいときだけ、`AllowMaskPlaceholderValue` を `true` にする（欄がそれを保存できない場合は外れます）
 
