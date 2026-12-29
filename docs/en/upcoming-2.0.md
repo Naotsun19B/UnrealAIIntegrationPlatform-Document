@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-21 (see "Update history" at the end)
+> Last updated: 2026-12-23 (see "Update history" at the end)
 
 ## About this page
 
@@ -157,10 +157,10 @@ Everything here already works in 1.3.0.
 - **2.0.0:** The response carries `Changed` and other values observed from what the write did.
 - **Migrate:** Do not treat these marks as proof that something changed; read `Changed` once it is returned.
 
-### ⚠️ Breaking: "no value" is no longer an empty string, `null` or `Unknown`
-- **Now:** A response writes an empty string for "none" (for example `ActiveTabId` in the editor state) and `null` or `Unknown` for a value it cannot determine. For example, this includes the `Value: null` of the Chooser cell commands and the `Content: null` of Control Rig.
-- **2.0.0:** The key is left out.
-- **Migrate:** Treat a missing key as "none" or "unknown".
+### ⚠️ Breaking: "none" is `null`, and a value that cannot be determined is left out
+- **Now:** Responses do not write "none" and "cannot determine" in one consistent way. For example, `ActiveTabId` in the editor state is an empty string when there is no active tab. A Chooser cell that cannot be read has `Value: null` (`GetChooserTableRow`), and `GetComponent` of Control Rig returns `Content: null` when it cannot turn the content into JSON. Some responses write `Unknown` for a value they cannot determine.
+- **2.0.0:** The two are written differently. For "none", a single value is `null`, a list is an empty array and a count is `0`; an empty string no longer means "none". When a read cannot determine a value, it leaves the key out, returns `IsDegraded: true` and names the key in `Limitations[].Fields`; `null` and `Unknown` no longer stand for "cannot determine". When a command cannot determine the whole result, it fails instead of returning an empty success. The keys in "counts that say nothing are no longer returned" below are an exception: they are left out when they carry no information.
+- **Migrate:** Read `null`, an empty array and `0` as "none". Read a key that is named in `Limitations[].Fields` as "cannot determine", not as "none".
 
 ### ⚠️ Breaking: the `Warnings` of Insights change shape
 - **Now:** The Insights commands, such as `StartTrace`, return `Warnings` as an array of `{Code, Message}`.
@@ -216,6 +216,11 @@ Everything here already works in 1.3.0.
 - **Now:** The body of an artifact has `b`-prefixed keys and some keys in camelCase (four places, such as `GetAllCachedItems`). A mark of change in a body is spelled differently from `Changed`, and a time is given under one of five names.
 - **2.0.0:** The keys follow the same spelling as responses, a change is `Changed`, and each time has one name. For example, `PropertyMutationParams` returns `Changed`.
 - **Migrate:** Update code that reads artifact bodies when you move to 2.0.0.
+
+### ⚠️ Breaking: `IsDegraded`, `IsRedacted` and `Degraded` are removed from the StateTree and WorldConditions reads
+- **Now:** The StateTree reads that run in a degraded mode during a Play session return `IsDegraded`. `GetWorldConditionInfo` returns `IsRedacted` and `Degraded`.
+- **2.0.0:** These keys are removed. The reads give the same response during a Play session as outside it.
+- **Migrate:** Stop reading these keys. A secret value is marked with `IsMasked`.
 
 ## ErrorCode and refusals
 
@@ -308,6 +313,16 @@ Everything here already works in 1.3.0.
 - **2.0.0:** These return `AbilityUnavailable`.
 - **Migrate:** Branch on `AbilityUnavailable`.
 
+### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses a value that the input does not accept
+- **Now:** A value of a kind that the data type of the input does not accept, such as a `String` for a `Float` input, is written and the call succeeds, but the engine does not use it.
+- **2.0.0:** The call is refused with `InvalidParams` before anything is written. `Bool`, `Int32` and `Float` inputs accept `Bool`, `Int` and `Float`; a `Time` input accepts only `Float`; a `Trigger` input accepts `Bool` and `Int`; a `String` input accepts only `String`; an enum input accepts all four (`Int` is preferred). `WaveAsset` and array inputs cannot be written with this command, and an `Audio` input receives its value through a connection.
+- **Migrate:** Send a kind that the input accepts. Set asset and array inputs in the MetaSound editor, or connect a node output to them.
+
+### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses the string `***` for every input
+- **Now:** A value that holds `***` is refused when the target is secret or cannot be shown not to be. Other targets are written.
+- **2.0.0:** A `StringValue` that is `***`, or holds it as a value such as `(Address=***)`, is refused with `Result.Reason: MaskPlaceholderValue`, whatever the data type and name of the input. `AllowMaskPlaceholderValue` stores it only in an input that accepts `String`.
+- **Migrate:** Leave the write out to keep the value. If you mean to store the text itself in a string input, set `AllowMaskPlaceholderValue`.
+
 ## Identifiers and references
 
 ### ⚠️ Breaking: identifiers in a response take the same form and key name as in a parameter
@@ -356,8 +371,13 @@ Everything here already works in 1.3.0.
 ### ⚠️ Breaking: three older secret-mask keys are removed
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** `SetSettingsValues` returns `MaskedReason` on the change entries, four StateTree commands (`GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks`, `GetStateTreeEvaluators`) return `MaskedDueToPolicy` (always `false`), and DataRegistry's `GetItems`, `GetAllCachedItems` and `AcquireItems` return `MaskedFieldCount`.
-- **2.0.0:** The three keys are removed, with no period in which both are returned. The marks are `IsMasked`, `MaskedFields` and `UnverifiedMaskedFields`. The DataRegistry commands and the change entries of `SetSettingsValues` gain `IsMasked` and `MaskedFields`.
-- **Migrate:** Read `IsMasked` and `MaskedFields` where they are returned now. Ignore `MaskedDueToPolicy`.
+- **2.0.0:** The three keys are removed, with no period in which both are returned. The marks are `IsMasked`, `MaskedFields` and `UnverifiedMaskedFields`. The DataRegistry commands and the change entries of `SetSettingsValues` gain `IsMasked` and `MaskedFields`. The four StateTree commands are different: they no longer mask the class name, so they return neither `MaskedDueToPolicy` nor `IsMasked`. `GetStateNodeProperty` and `GetStateTreeParameters` keep `IsMasked`.
+- **Migrate:** Read `IsMasked` and `MaskedFields` where they are returned now, except in the four StateTree commands, where a class name is always readable and `null` means that the node has no class. Ignore `MaskedDueToPolicy`.
+
+### ⚠️ Breaking: the MetaSound, StateTree and WorldConditions reads no longer return `<redacted>`
+- **Now:** `GetMetaSoundInfo` returns `"<redacted>"` for a string or object input. The StateTree reads put `"<redacted>"` in place of class names and leave out target state ids during a Play session. `GetWorldConditionInfo` redacts the value of a `FWorldConditionContextDataRef` property.
+- **2.0.0:** Values that are not secret are returned, and the string `<redacted>` appears in none of these responses or artifacts. A MetaSound `DefaultValue` is a string, `null` or an array: an asset is its path, an empty or missing reference is `null`, and an array is a JSON array. A secret value, which includes every string, is `"***"` with `IsMasked: true`, and `IncludeSecretValues` returns the plain value under the usual three permissions. A StateTree read returns the same response during a Play session as outside it, and a class name is a string, or `null` for a node with no class. A context data reference is text such as `(Name="Actor",Index=255)`. The `<redacted>` that hides values in logs and audit records does not change.
+- **Migrate:** Remove comparisons with `<redacted>`. Test `IsMasked` for a hidden value, and accept `null` and arrays.
 
 ### ⚠️ Breaking: a value in a name-to-value map gets its own `IsMasked`
 - **Now:** `DumpMassEntityConfig` returns `Properties` in `OwnTraits[]` as a map, and puts `IsMasked: true` and `MaskedFields` beside it when something is masked. `GetWidgetProperties` (`Properties`), `SetWidgetProperties` (`PreviousValues`) and `GetSlotProperties` return only `MaskedFields`.
@@ -791,6 +811,10 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - **1.3.0 said:** What was wrong with secret values, password fields and the report of artifacts that could not be saved was fixed in that release.
 - **Now:** Only what broke the safety rules and the response contract was fixed. The other differences are fixed in 2.0.0, together with those of the older commands. See "Commands added in 1.3.0" and "Secret values".
 
+### The StateTree node listings lose `IsMasked` together with `MaskedDueToPolicy`
+- **1.3.0 said:** `MaskedDueToPolicy` is removed from the StateTree responses, and you read `IsMasked` in its place.
+- **Now:** `GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks` and `GetStateTreeEvaluators` return neither key in 2.0.0, because they no longer mask anything. See "Secret values".
+
 ## Update history
 
 - 2026-11-27: This page was created.
@@ -808,3 +832,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-20: Added that a closed safety flag is reported before the other refusals, and that `ListCommands` leaves out the commands that a closed safety flag refuses.
 - 2026-12-20: Added what to send instead of `null` in the MVVM and Chooser commands to the item on parameter constraints.
 - 2026-12-21: Added when you can reuse an anonymous `SessionId` and how to recover if it expires.
+- 2026-12-23: Added what changes in the MetaSound, StateTree and WorldConditions reads (no more `<redacted>`, new value shapes, removed keys) and in the writes of `SetMetaSoundNodeProperty`, and that the four StateTree node listings lose `IsMasked`.
+- 2026-12-23: Corrected the item on "none": it now separates "none" (`null`, an empty array or `0`) from a value that cannot be determined (the key is left out).
