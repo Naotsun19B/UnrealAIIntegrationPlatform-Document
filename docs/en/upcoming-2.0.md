@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-25 (see "Update history" at the end)
+> Last updated: 2026-12-27 (see "Update history" at the end)
 
 ## About this page
 
@@ -403,6 +403,11 @@ Everything here already works in 1.3.0.
 - **Migrate:** To start fresh, omit the ID or use an ordinary name such as `build-review` on an HTTP command or through MCP. Copy the ID from the response exactly when querying a pending result. On WebSocket, omit the ID or use your connection's `Welcome` ID. Reconnect if it expires. Disconnecting alone leaves the session alive. A CLI stream keeps the ID of the first line that passes format and session checks. Omit the ID if only the one supplied on a later line expires. Restart the stream if the original ID expires.
 
 ## Secret values
+
+### `SetConfigValue` masks the new value of a secret key
+- **Now:** `SetConfigValue` masks only `OldValue` for a secret key.
+- **2.0.0:** It also returns `***` for `NewValue`, even for a new key. `IsMasked` is `true` and `MaskedFields` lists the masked fields. A successful `DryRun` always lists one masked entry in `WouldChange` for a secret key, even when the values match.
+- **Migrate:** Keep the value you sent if you need it. Check `MaskedFields` before reading the response. For a secret key, the entry in `WouldChange` does not tell you whether the value differs.
 
 ### ⚠️ Breaking: three older secret-mask keys are removed
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
@@ -1060,3 +1065,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
 - 2026-12-23: Added the values that cannot be written back as they were read.
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
+- 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
