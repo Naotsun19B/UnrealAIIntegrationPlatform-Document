@@ -1165,7 +1165,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 読み取りは秘密の値を `***` で返します（[シークレット値の読み取り](#シークレット値の読み取り)）。AI がその `***` をそのまま書き込みへ渡すと、本物の値が 3 文字に置き換わり、書き込みは成功し、応答は値を再び伏せるため、秘密が壊れたことが分かりません。そこで、書き込みは何かを保存する前にこれを拒否するようになりました。
 
-**拒否される場合。** 書き込み先が秘密、または秘密でないと判定できず、値が `***` とちょうど一致する場合です。構造体・配列・セット・マップの中の 1 つの文字列として `***` が含まれる場合や、`(User="bob",Password="***")`・`(Password=***)`・`(Password= *** )` のようにテキスト形式で組んだ値の中に区切られた 1 つの値として現れる場合も同じです。`a***b`・`"x***"`・`" ***"`・`"*** "`・`"****"` は拒否されません。秘密でない書き込み先は、値が何であっても今までどおり書き込まれます。
+**拒否される場合。** 書き込み先が秘密、または秘密でないと判定できず、値が `***` とちょうど一致する場合です。構造体・配列・セット・マップの中の 1 つの文字列として `***` が含まれる場合や、`(User="bob",Password="***")`・`(Password=***)`・`(Password= *** )` のようにテキスト形式で組んだ値の中に区切られた 1 つの値として現れる場合も同じです。`a***b`・`"x***"`・`" ***"`・`"*** "`・`"****"` は拒否されません。秘密でない書き込み先は、値が何であっても今までどおり書き込まれます。例外は `SetMetaSoundNodeProperty` です。`StringValue` の書き込み先を常に秘密とみなすため、入力のデータ型や名前に関わらずこれらの形を拒否します。`AllowMaskPlaceholderValue` で文字列を保存できるのは、`String` を受け付ける入力だけです（[MetaSound の入力の既定値の読み書き](#metasound-の入力の既定値の読み書き) を参照）。
 
 **呼び出し側が受け取るもの。** 拒否では何も保存されません。値・Undo の履歴・保存が必要な印は呼び出しの前のままです。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` で、送った値を引用しない固定の文が付きます。文は取れる手段だけを案内し、取れない手段は外します。
 
@@ -1194,7 +1194,7 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 - **失敗した書き込みは何も残しません。** この拒否でも、値の取り込みの失敗（値の形が違うなど）でも、値・Undo の履歴・保存が必要な印は呼び出しの前に戻ります。これまで一部のコマンドは、空の Undo の記録、保存が必要な印、先に書けた一部の値（グラフ編集の先の削除や接続、CSV の取り込みの作り直した行、Toolset に渡した後の一部のキー）を残していましたが、残さなくなりました。例外が 2 つあります。`AddBlueprintVariable` が同じ要求でマップのレベル Blueprint を新しく作った場合は、そのレベル Blueprint とマップの保存が必要な印が残ります（エンジンに取り除く手段が無いため）。`Warnings` で知らせます。Undo の履歴と追加しかけた変数は戻ります。Toolset 経由の書き込み（Niagara・PCG・Control Rig の変数・MVVM・設定のセクション）が Toolset に渡した後で失敗した場合は、値・保存が必要な印・先に書けた変更は戻りますが、Undo の履歴に「書き込み」と「その取り消し」の 2 件が残ります（2 回 Undo すれば相殺されます）。UAIP からは Toolset が作る記録に触れないためです。設定のセクションでは、呼び出しの前に ini ファイルに無かったキーが、元の値のままファイルに残ります。Niagara では、インスタンス化したオブジェクトを持つ欄に書かれた分と、Toolset が時間切れを返した後に遅れて書かれた分は戻りません。失敗の応答のメッセージには、値を元に戻したことが書かれます。
 - **`WriteSaveGame`** は、これまでも文字列の欄の `***` を断っていました。今回、読み取りが伏せる全ての欄（数値の欄と、秘密の入れ物の下の欄を含む）に広がり、`AllowMaskPlaceholderValue` で書けるようになりました。`Reason: MaskPlaceholderValue` は、断った値が全部 `***` によるときだけ付きます。ほかの誤り（null や深すぎる値）と混ざったときは付きません。値ごとの案内（欄を省けば保存済みの値が残る、スロットを作り直す場合は平文を送る）は今までどおりで、引数の案内が加わります。
 
-**対象外のもの。** MetaSound の文字列・オブジェクトの入力（読み取りは `"<redacted>"` を返し、`***` として往復しません）、UI の入力の注入、コンソール変数と ini の `[ConsoleVariables]`（読み取りがまだ伏せません）です。
+**対象外のもの。** UI の入力の注入、コンソール変数と ini の `[ConsoleVariables]`（読み取りがまだ伏せません）です。
 
 **まだ一覧に入っていないもの。** `SetConversationNodeProperty`・`SetPCGNodeProperty`・`SetCustomCppPCGNodeProperty`・`SetCustomBlueprintPCGNodeProperty` は、同じ共通の書き込み経路を通るので、秘密、または秘密でないと判定できないプロパティへの `***` を `InvalidParams` で拒否します。ただし `AllowMaskPlaceholderValue` を取らず、`Result.Reason` も付きません。拒否の文はこの引数を案内しますが、これらのコマンドは知らない引数として断るので、リテラルの `***` をこれらのコマンドで保存することはできません。Conversation のノードのテキストのプロパティは、この確認を通らずに書き込まれます。
 
@@ -3414,7 +3414,7 @@ MetaSound グラフ編集。`Metasound` プラグインが必要です。
 
 | コマンド | 説明 |
 |---|---|
-| `GetMetaSoundInfo` 🧩 | MetaSoundSource / MetaSoundPatch のグラフトポロジー（ノード一覧・接続・I/O 頂点）。各ノードは実際の `ClassName` に加え、そのノードに触るのに必要な `Admission` / `RequiredCapabilities` / `MissingCapabilities` を返す — 詳細は下記の Note を参照 |
+| `GetMetaSoundInfo` 🧩 | MetaSoundSource / MetaSoundPatch のグラフトポロジー（ノード一覧・接続・I/O 頂点）。各ノードは実際の `ClassName` に加え、そのノードに触るのに必要な `Admission` / `RequiredCapabilities` / `MissingCapabilities` を返す — 詳細は下記の Note を参照。ノードの入力に設定された既定値は `DefaultValue` で返します。`IncludeSecretValues` を取ります — [MetaSound の入力の既定値の読み書き](#metasound-の入力の既定値の読み書き) を参照 |
 | `GetAvailableMetaSoundNodeClasses` 🧩 | Frontend レジストリのノードクラス一覧（`ClassName`・`Variant`・`MajorVersion`・`DisplayName`）。`AddMetaSoundNode` の引数に使う。各エントリは `AddMetaSoundNode` が検証するのと同じポリシー由来の `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持つ。エンジン標準の名前空間による絞り込みは廃止。`ClassName` 昇順で並び、`TotalCount` / `ReturnedCount` / `Truncated`（上限 1000 件）を返す — 詳細は下記の Note を参照 |
 | `AddMetaSoundNode` 🧩 | `Namespace::Name` 形式でノードを追加（MajorVersion 対応）— エンジンの 4 Namespace 外のクラスには Capability が必要、詳細は下記の Note を参照 |
 | `RemoveMetaSoundNode` 🧩 | NodeId 指定でノードを削除 — 対象ノードがそれらのクラスの場合は同じ Capability が必要 |
@@ -3422,7 +3422,7 @@ MetaSound グラフ編集。`Metasound` プラグインが必要です。
 | `DisconnectMetaSoundPins` 🧩 | ピン接続を切断 — 両端が確認される |
 | `AddMetaSoundInput` 🧩 | 入力頂点を追加（単一ページアセットのみ） |
 | `AddMetaSoundOutput` 🧩 | 出力頂点を追加（単一ページアセットのみ） |
-| `SetMetaSoundNodeProperty` 🧩 | 入力デフォルト値を設定（Bool / Int / Float / String、NaN / Inf 拒否）— 対象ノードがそれらのクラスの場合は同じ Capability が必要 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetMetaSoundNodeProperty` 🧩 | 入力デフォルト値を設定（Bool / Int / Float / String、NaN / Inf 拒否）— 対象ノードがそれらのクラスの場合は同じ Capability が必要。入力のデータ型が受け付けない種類は `InvalidParams` で拒否します（[MetaSound の入力の既定値の読み書き](#metasound-の入力の既定値の読み書き) を参照）。`AllowMaskPlaceholderValue` を取ります。`***` そのもの、または `***` を含む `StringValue` は、入力に関わらず `Result.Reason: MaskPlaceholderValue` で拒否します（[マスクされた値の書き戻し](#マスクされた値の書き戻し) を参照） |
 | `CompileMetaSound` 🧩 | Frontend に登録（セッション単位 1 秒レートリミット）— カスタム型の Capability を要求することはない |
 | `ArrangeMetaSoundGraph` 🧩 | MetaSound グラフのノードを、入力が左、出力が右になるよう並べ直す。`AssetPath` と共通の引数を取る。`NodeIds` は `GetMetaSoundInfo` の `NodeId`（返された表記のまま）。MetaSound ドキュメントのノードの位置（とコメントの枠）だけを変え、再コンパイルはしない。開いている MetaSound エディタには次の更新で新しい配置が出る。ノードの大きさは常に推定。`MetaSoundGraphEdit` 必須。`Method=Engine` は `InvalidParams`。[グラフの自動整列](#グラフの自動整列) を参照 |
 
@@ -3435,6 +3435,36 @@ MetaSound グラフ編集。`Metasound` プラグインが必要です。
 > これらの確認は `AddMetaSoundNode` だけに限りません — 既存ノードの編集・接続・切断・削除でも同じ Capability があらためて確認されます。削除・切断固有の破壊的変更を含め、詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。
 >
 > ⚠️ **破壊的変更**: これらのクラスは従来 `PolicyViolation` で拒否されていました。`AddMetaSoundNode` は現在 `CapabilityNotAvailable` を返し、不足している Capability 名を挙げます。あわせて 2 つのコードが変わりました — Frontend レジストリに存在しない `ClassName` は `PolicyViolation` ではなく `NotFound`、非推奨クラスは `PolicyViolation` ではなく `InvalidParams` になります。テンプレートクラス（`Reroute` など）は従来どおり `PolicyViolation` のままです。旧エラーコードとの移行期間は設けていません — 旧コードは「権限を与えても通らない」ことを意味していたため、残すと存在しない権限体系を案内することになるためです。クラス名の解決にあたって何かがロードされることはありません（レジストリは現状のまま読まれます）。
+
+### MetaSound の入力の既定値の読み書き
+
+**読み取り（`GetMetaSoundInfo`）。** ノードに既定値を設定した入力は `DefaultValue` を持ちます。型の既定に任せている入力には、`DefaultValue` のキーがありません。
+
+| 値 | `DefaultValue` |
+|---|---|
+| 真偽値・数値 | 文字列（`"true"`・`"3"`・`"0.5"`） |
+| 参照しているアセット | オブジェクトパス（`"/Game/Audio/SW_Shot.SW_Shot"`）。参照が空のときと、参照先のアセットが無くなっているときは `null`（両者は区別できません） |
+| 配列 | 上の形の JSON 配列（`["0.5", "1.0"]`）。空の参照の要素は `null`、空の配列は `[]` |
+| 秘密 | 種類に関わらず文字列 `"***"` 1 つと `IsMasked: true`。要素の数も、参照が空かどうかも分かりません |
+
+- **秘密とみなすもの。** 推定として、すべての文字列の値です。データ型が無害と分かっていない入力と、入力の名前、またはその入力が属するグラフの変数・入力・出力の名前から秘密と判断できる入力も伏せます。真偽値・数値・時間・トリガー・列挙型と、`WaveAsset`・`WaveTable`・`AudioBusAsset`・`WaveTableBankAsset`・`MetasoundParameterPack`（これらすべての配列を含む）は、無害と分かっている型です。
+- 伏せた入力は、`<NodeId>.<VertexName>` として `MaskedFields` に載ります。秘密かどうかを判定できない入力（データ型名が無く、文字列以外の値を持つ）も `***` になり、`UnverifiedMaskedFields` に載ります。平文は返りません。
+- `IncludeSecretValues` を付けると、[シークレット値の読み取り](#シークレット値の読み取り) の 3 層がそろったときに、平文が `Result.SecretFieldValues` に入ります。成果物の値は `***` のままです。1 回に返るのは 64 件までです（残りは `SecretValuesOffset` で読みます）。JSON にして 4096 文字を超える値は切り詰めの印に置き換わり、このコマンドでは読めません。
+- 数値・真偽値・アセット・列挙型の入力にも、文字列が入っていることがあります（型との照合が無かった時に保存したもの、または名前で書いた列挙値）。その値は文字列として伏せます。数値・真偽値・列挙型の入力は、`SetMetaSoundNodeProperty` で型に合う値（列挙型は整数）を書き直すと読めます。アセットと配列の入力は MetaSound エディタで直してください。名前が秘密の入力は `***` のままです。
+
+**書き込み（`SetMetaSoundNodeProperty`）。** `Kind` は、入力のデータ型が受け付けるものにします。合わないときは、何も書かずに `InvalidParams` で拒否します。メッセージは入力の名前・型・対処を示し、送った値は引用しません。
+
+| 入力のデータ型 | 受け付ける `Kind` |
+|---|---|
+| `Bool`・`Int32`・`Float` | `Bool`・`Int`・`Float` |
+| `Time` | `Float` |
+| `Trigger` | `Bool`・`Int` |
+| `String` | `String` |
+| 列挙型 | `Bool`・`Int`・`Float`・`String`（望ましいのは `Int`） |
+| `WaveAsset` などのアセット型、配列 | なし。このコマンドでは書けません。MetaSound エディタで設定するか、ノードの出力を接続します |
+| `Audio` | 接続で値を受け取ります |
+
+このエディタに登録されていない型（提供するプラグインが無効な場合など）の入力と、型名の無い入力も拒否します。存在しないノードや入力は `NotFound` で、Undo の履歴は残りません。
 >
 > **Note — 2 つの一覧は Admission を報告するようになり、何も隠さなくなりました**: `GetAvailableMetaSoundNodeClasses` は従来、4 Namespace 外のクラスをレスポンスから除外していたため、アクセスを許可した運用者から見てもプロジェクト自身のノードは一覧に現れませんでした。現在はレジストリの External クラスを `ClassName` 昇順ですべて返し、各エントリに `Admission` — `Allowed`、`RequiresCapabilities`（`MissingCapabilities` に挙がるものを付与すれば使える。`MissingCapabilities` は `RequiredCapabilities` の部分集合）、`NotAddable`（非推奨・テンプレートクラス・レジストリに存在しない等、Capability をどれだけ付与しても解消しない構造的な拒否）、`CompatibilityUnknownUntilAuthorized` — を付け、新設の 1000 件上限に対する `TotalCount` / `ReturnedCount` / `Truncated` も返します。⚠️ `GetMetaSoundInfo` も同様に、さらに大きく変わりました。従来は 4 Namespace 外のノードを `ClassName: "<Unknown>"` として報告し、**その端点を持つ辺をすべて出力から除外していた**ため、返されるトポロジーがアセットの実態と一致していませんでした。現在は実際のクラス名とすべての辺を返し、編集系の経路が問うのと同じ問いから得た `Admission` / `RequiredCapabilities` / `MissingCapabilities` を各ノードに付けます。`"<Unknown>"` を番兵として扱っていた呼び出し側、辺の一覧が事前にフィルタされている前提の呼び出し側は修正が必要です。どちらの一覧も権威的な判定ではなくスナップショットです — 一覧取得後に Capability や role が変わり得るため、実際の可否は各コマンド側で毎回あらためて判定されます。
 
@@ -3811,14 +3841,16 @@ StateTree 編集。
 |---|---|
 | `GetRootStates` | トップレベル State のディスクリプタ（`StateId`・`Name`・`Type`・`ParentStateId`・`ChildCount`） |
 | `GetStateChildren` | 単一 State の直下の子 State ディスクリプタ |
-| `GetStateTasks` | 単一 State の Task 一覧（PIE 中の degraded モードではクラス名を秘匿）。各エントリは Task 自身のクラスに対する `Admission` / `RequiredCapabilities` / `MissingCapabilities` を併記するようになりました — 下の Note を参照してください。`SchemaVersion` は `2` になりました |
-| `GetStateTransitions` | 単一 State の Transition 一覧（PIE 中は遷移先 State ID を秘匿） |
+| `GetStateTasks` | 単一 State の Task 一覧（PIE 中も、PIE の外と同じ応答）。各エントリは Task 自身のクラスに対する `Admission` / `RequiredCapabilities` / `MissingCapabilities` を併記するようになりました — 下の Note を参照してください。`SchemaVersion` は `2` になりました |
+| `GetStateTransitions` | 単一 State の Transition 一覧と遷移先 State ID（PIE 中も返します） |
 | `GetStateEnterConditions` | 単一 State の Enter Condition 一覧。`GetStateTasks` と同じ Admission フィールドを報告します。`SchemaVersion` は `2` になりました |
 | `GetStateTreeGlobalTasks` | アセットのグローバル Task 一覧（アクティブ State に関係なく実行される）。`GetStateTasks` と同じ Admission フィールドを報告します。`SchemaVersion` は `2` になりました |
 | `GetStateTreeEvaluators` | アセットの Evaluator 一覧（毎 Tick 実行され共有データを更新する）。`GetStateTasks` と同じ Admission フィールドを報告します。`SchemaVersion` は `2` になりました |
 | `GetStateNodeDescription` | ノード GUID のクラスパスと表示名（グローバル Task・Evaluator・全 State を横断検索） |
 
-> **Note — 上の 4 つのノード一覧は、このドメインが出荷していないクラスをもう秘匿しません。** 従来は追加経路が拒否するノードについて `TaskClass` / `ConditionClass` / `EvaluatorClass` を `"<redacted>"` に置き換え、`MaskedDueToPolicy: true` を立てていました。現在は 4 つとも実クラス名を返し、代わりに `Admission` / `RequiredCapabilities` / `MissingCapabilities` を併記します。これは下記の `GetAvailableTaskClasses` / `GetAvailableConditionClasses` / `GetAvailableEvaluatorClasses` が未配置のクラスについて既に行っている報告と同じ形です。`MaskedDueToPolicy` フィールドは互換のため残していますが、常に `false` になりました。**これは degraded（PIE）読み取り中に依然として掛かる秘匿とは無関係です** — この機能より前から存在する理由により、PIE 中は Capability の有無にかかわらず引き続きクラス名を `"<redacted>"` に置き換えます。
+> **Note — 上の 4 つのノード一覧は、実際のクラス名を返します。** `TaskClass` / `ConditionClass` / `EvaluatorClass` はノードのクラスで、`Admission` / `RequiredCapabilities` / `MissingCapabilities` がそのノードに触るのに要るものを示します。これは下記の `GetAvailableTaskClasses` / `GetAvailableConditionClasses` / `GetAvailableEvaluatorClasses` が未配置のクラスについて行う報告と同じ形です。クラスの無いノード（枠だけのノードと、型の定義が失われたノード）では `null` になります（クラスが失われた Blueprint のノードは、それを包む構造体の名前を返します）。4 つの一覧は、`IsMasked` も `MaskedDueToPolicy` も返しません。
+>
+> **PIE 中の読み取り。** PIE 中も実行できる StateTree の読み取り 11 本は、PIE の外と同じ応答を返します。どれも `IsDegraded` を返しません。
 >
 > ⚠️ あわせて無関係な 2 つの不具合も修正しました。ネイティブ struct（Blueprint インスタンスではなく）が裏付けとなるグローバル Task・Evaluator・Enter Condition ノードは、従来ノードクラスポリシーを一切経由せず Admission フィールドが一度も付与されていませんでしたが、現在は経由するようになりました。Evaluator・Enter Condition ノードは従来 Task ノードとして判定されており、追加経路では通るクラスに対して `WrongBaseType` 相当の拒否を報告することがありましたが、現在は自分自身の基底クラスに対して判定します。
 
@@ -4068,7 +4100,7 @@ WorldConditions 編集。`WorldConditions` プラグインが必要です。
 
 | コマンド | 説明 |
 |---|---|
-| `GetWorldConditionInfo` 🧩 | 条件セット構造（Operator / Depth / プロパティ）。各プロパティエントリに `WriteRequirements` オブジェクトが入れ子で付きます。`RequiredCapabilities` は常に空です — この経路は参照もコンテナも一切受け付けないため、付与して解禁できる Capability が存在しません。各条件も自身の型について `Admission` / `RequiredCapabilities` / `MissingCapabilities` を報告するようになりました。下の Note を参照してください |
+| `GetWorldConditionInfo` 🧩 | 条件セット構造（Operator / Depth / プロパティ）。各プロパティエントリに `WriteRequirements` オブジェクトが入れ子で付きます。`RequiredCapabilities` は常に空です — この経路は参照もコンテナも一切受け付けないため、付与して解禁できる Capability が存在しません。各条件も自身の型について `Admission` / `RequiredCapabilities` / `MissingCapabilities` を報告するようになりました。下の Note を参照してください。`FWorldConditionContextDataRef` のプロパティはほかのプロパティと同じく読め、`(Name="Actor",Index=255)` のような文字列になります。`Name` は空のとき、`Index` は 0 のときに省かれ、255 は未解決の参照の番号です。書き込みは引き続き拒否します。`IncludeSecretValues` を取ります |
 | `AddWorldCondition` 🧩 | 条件を追加（`InsertAtIndex=-1` で末尾追加）— このドメインが出荷していないモジュール由来の型には Capability が要ります。下の Note を参照してください |
 | `RemoveWorldCondition` 🧩 | インデックス指定で条件を削除 — 削除される条件の型が要求する Capability が同じく必要です |
 | `SetWorldConditionProperty` 🧩 | 条件 USTRUCT のプロパティを設定（ImportText 値文字列）— 書き込み対象の条件の型と、そのプロパティを宣言している型の**両方**が要求する Capability が必要です `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
@@ -4096,7 +4128,7 @@ WorldConditions 編集。`WorldConditions` プラグインが必要です。
 >
 > **Note — `ListWorldConditionClasses` はゲートされた型を隠さなくなりました。** 従来は基底型とモジュール所属だけでクラスを絞り込んでおり、`/Script/WorldConditions` 以外の型をすべてレスポンスから黙って除外していました。現在は `AddWorldCondition` と同じ policy から答え、エントリごとに `Admission` を報告します — 除外されるのは `FWorldConditionBase` の派生ではない型、または名前解決に失敗した型だけです。一覧はスナップショットであって認可ではありません — 一覧取得から mutation までの間に Capability や role は変わりうるため、各コマンドは自身のリクエストで判定をやり直します。
 >
-> **`GetWorldConditionInfo` はもともとクラス名を伏せ字にしておらず、現在も同様です** — このコマンドが行う唯一の伏せ字化は `FWorldConditionContextDataRef` プロパティの値に対するもので、条件がどの型のインスタンスかとは無関係です。現在は各条件について、`SetWorldConditionProperty` / `RemoveWorldCondition` が問うのと同じ問いに対する `Admission` / `RequiredCapabilities` / `MissingCapabilities` も追加で報告します。
+> **`GetWorldConditionInfo` はもともとクラス名を伏せ字にしておらず、現在も同様です** — このコマンドが伏せるのは秘密の値だけで（`***` と `IsMasked: true`。名前が秘密らしいプロパティなど）、条件がどの型のインスタンスかとは無関係です。`IsRedacted` も `Degraded` も返さず、PIE 中も同じように読めます。現在は各条件について、`SetWorldConditionProperty` / `RemoveWorldCondition` が問うのと同じ問いに対する `Admission` / `RequiredCapabilities` / `MissingCapabilities` も追加で報告します。
 
 ### Toolset ブリッジ — WorldConditions（2 件）🧩
 
