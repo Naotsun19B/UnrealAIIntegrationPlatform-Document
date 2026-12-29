@@ -316,6 +316,11 @@
 - **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetSectionRange` と `SetMixerSectionRange` が入ります。
 - **移行:** これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、2.0.0 へ移るときに `InvalidParams` を受け付けてください。
 
+### ⚠️ 破壊的変更: 専用コマンドを持つ Material Instance の設定をプロパティのコマンドで書くと `InvalidParams` を返します
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで Material Instance の次の設定を指定すると、`PolicyViolation` で断ります。`NaniteOverrideMaterial.bEnableOverride`、`LightmassSettings` の `EmissiveBoost`・`bOverrideEmissiveBoost`・`bOverrideDiffuseBoost`・`bOverrideExportResolutionScale`・`bOverrideCastShadowAsMasked`、`EnumerationObjects`、`SpecularProfileOverride`、`ToonProfileOverride`（UE 5.8 だけ）、`ScalarParameterValues` の `AtlasData` です。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceOverrides`、`AtlasData` では `SetMaterialInstanceCurveAtlasParameter` が入ります（どちらも 2.0.0 で追加）。
+- **移行:** 2.0.0 へ移るときに、これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、`InvalidParams` を受け付けてください。
+
 ### ⚠️ 破壊的変更: コマンドレットで使えない GameFeature の操作は `AbilityUnavailable` です
 - **現在:** `CreateGameFeaturePlugin` と `DeleteGameFeaturePlugin` は、コマンドレットで `NotAllowed` を返します。
 - **2.0.0:** `AbilityUnavailable` を返します。
@@ -666,6 +671,16 @@
 - **現在:** プロパティ自体が `Instanced` のオブジェクト参照であるものに `Value` でパスを渡すと、そのオブジェクトがそのまま通知に入り、元の持ち主と共有されることがあります。クラスのパスは拒否します。
 - **2.0.0:** オブジェクトのパスは通知の中へ複製し、クラスのパスは新しいオブジェクトを作り、`None` と空文字列はプロパティを空にします。クラスの既定のオブジェクトやアーキタイプのパス（このようなプロパティの `None` 以外の `DefaultValueText` を含む）は `InvalidParams` を返します。
 - **移行:** 2.0.0 へ移るときに、このような `DefaultValueText` を書き戻している箇所ではクラスのパスを渡し、指定したオブジェクトをプロパティが指すことを前提にしないでください。
+
+### ⚠️ 破壊的変更: 一部の Material Instance の設定を構造体や配列の中に含めて渡すプロパティ書き込みは断ります
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで、「ErrorCode と拒否」の Material Instance の項目に挙げた設定のどれかを含む `NaniteOverrideMaterial`・`LightmassSettings`・`ScalarParameterValues` の値を渡すと成功します。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断ります。文字列で渡した構造体は、全メンバーを含むものとして扱います。`LightmassSettings` の `DiffuseBoost` のように、ほかのメンバーだけを持つ JSON オブジェクトは引き続き受け付けます。
+- **移行:** 2.0.0 へ移るときに、`SetMaterialInstanceOverrides`（2.0.0 で追加）を使うか、対象のメンバーを外した構造体を JSON オブジェクトで渡してください。読み取った `AtlasData` を含む `ScalarParameterValues` の値も断るので、`AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）でカーブを選んでください。
+
+### ⚠️ 破壊的変更: 選んだカーブが失われる Material Instance の `ScalarParameterValues` の置き換えは断ります
+- **現在:** 配列を置き換える書き込みは、カーブアトラスのパラメーターで選んだカーブが消えたり別のパラメーターに移ったりする場合も成功します。要素を並べ替える、途中の要素を抜く、先頭に足す場合などです。
+- **2.0.0:** `InvalidParams` と `Result.Reason: CurveSelectionWouldBeLost` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）が入ります。
+- **移行:** 2.0.0 へ移るときに、各要素の位置と `ParameterInfo` を保って `AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter` でカーブを選んでください。
 
 ## 待機・ジョブ・シナリオ
 
@@ -1121,6 +1136,7 @@
 - 2026-12-24: `DisableSave=True` で新しく断るコマンドと、UAIP が行うコンパイルでアセットが保存されなくなることを追加しました。
 - 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
 - 2026-12-25: `RemovePCGGraphParams` が、消したパラメータを読むノードも消すようになることを追加しました。
+- 2026-12-25: 専用コマンドが加わる Material Instance の設定への汎用のプロパティ書き込みの変更を追加しました。`ErrorCode` の変更、それらを含む構造体と配列の値の拒否、選んだカーブが失われる置き換えの拒否です。
 - 2026-12-26: `SetAnimNotifyProperty` が `Instanced` のプロパティに指定されたオブジェクトを複製することを追加しました。
 - 2026-12-27: 秘密のキーに対する `SetConfigValue` の応答の変更を追加しました。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。

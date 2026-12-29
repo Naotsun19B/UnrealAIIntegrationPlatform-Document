@@ -318,6 +318,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetSectionRange` and `SetMixerSectionRange`.
 - **Migrate:** Use those commands. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams` when you move to 2.0.0.
 
+### ⚠️ Breaking: a property command that writes a Material Instance setting with its own command returns `InvalidParams`
+- **Now:** A generic property command, such as `SetAssetProperty`, that names one of these settings of a Material Instance is refused with `PolicyViolation`: `NaniteOverrideMaterial.bEnableOverride`; `EmissiveBoost`, `bOverrideEmissiveBoost`, `bOverrideDiffuseBoost`, `bOverrideExportResolutionScale` and `bOverrideCastShadowAsMasked` in `LightmassSettings`; `EnumerationObjects`; `SpecularProfileOverride`; `ToonProfileOverride` (UE 5.8 only); and `AtlasData` in `ScalarParameterValues`.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetMaterialInstanceOverrides`, or `SetMaterialInstanceCurveAtlasParameter` for `AtlasData` (both added in 2.0.0).
+- **Migrate:** Use those commands when you move to 2.0.0. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams`.
+
 ### ⚠️ Breaking: an unavailable GameFeature operation in a commandlet is `AbilityUnavailable`
 - **Now:** `CreateGameFeaturePlugin` and `DeleteGameFeaturePlugin` return `NotAllowed` in a commandlet.
 - **2.0.0:** They return `AbilityUnavailable`.
@@ -668,6 +673,16 @@ Everything here already works in 1.3.0.
 - **Now:** A path in `Value` given to a property that is itself an `Instanced` object reference can put the object itself into the notify, so that it is shared with its original owner. A class path is refused.
 - **2.0.0:** An object path is copied into the notify, a class path creates a new object, and `None` or an empty string clears the property. A path to a class default object or an archetype, which includes a non-`None` `DefaultValueText` of such a property, returns `InvalidParams`.
 - **Migrate:** When you move to 2.0.0, pass the class path where you write back such a `DefaultValueText`, and do not rely on the property pointing at the object you named.
+
+### ⚠️ Breaking: a property write that passes some Material Instance settings inside a struct or an array is refused
+- **Now:** A generic property command, such as `SetAssetProperty`, that passes a `NaniteOverrideMaterial`, `LightmassSettings` or `ScalarParameterValues` value containing one of the settings listed in the Material Instance item under "ErrorCode and refusals" succeeds.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`. A struct given as a string counts as containing every member. A JSON object with only other members, such as `DiffuseBoost` of `LightmassSettings`, is still accepted.
+- **Migrate:** When you move to 2.0.0, use `SetMaterialInstanceOverrides` (added in 2.0.0), or leave those members out and pass the struct as a JSON object. A `ScalarParameterValues` value read back with `AtlasData` in it is refused too: leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+
+### ⚠️ Breaking: replacing `ScalarParameterValues` of a Material Instance is refused when a selected curve would be lost
+- **Now:** A write that replaces the array succeeds even when a curve selected for a curve atlas parameter is dropped or moves to another parameter, for example when elements are reordered, removed from the middle or added at the front.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: CurveSelectionWouldBeLost`, and `Result.SuggestedCommands` names `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+- **Migrate:** When you move to 2.0.0, keep the position and `ParameterInfo` of each element and leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter`.
 
 ## Waiting, jobs and scenarios
 
@@ -1123,6 +1138,7 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-24: Added the commands that `DisableSave=True` newly refuses, and that a compile that UAIP runs no longer saves the asset.
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
 - 2026-12-25: Added that `RemovePCGGraphParams` also deletes the nodes that read the removed parameters.
+- 2026-12-25: Added the changes to generic property writes to Material Instance settings that get their own commands: the new `ErrorCode`, the refusal of struct and array values that contain them, and the refusal of replacements that would lose a selected curve.
 - 2026-12-26: Added that `SetAnimNotifyProperty` copies the object given to an `Instanced` property.
 - 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
