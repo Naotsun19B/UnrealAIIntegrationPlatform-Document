@@ -74,6 +74,9 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 
 ### UAIP Plugin 2.0.0 — 未リリース
 
+- `DescribeCommand` が `ConditionallySensitiveParams` を返すようになりました。送った値をすべてハンドラが確認できた場合に限り、一覧の値が記録に残ります。拡張の作者は書き込む値のパスを宣言し、送られた値をすべて判定してください。
+- 秘密のキーでは、前の値がなくても `SetConfigValue` が `NewValue` を伏せます。`DryRun` が成功すると、そのキーの `WouldChange` に値を伏せた項目が必ず 1 件入ります。伏せた欄は `MaskedFields` で確認してください。
+
 - ⚠️ **[匿名 ID の再利用](api.md#匿名-id-の再利用)** は同じプロセスが発行した ID と完全に一致し、セッションが終了処理を始めるまでに限ります。再起動前の ID や自作の匿名 ID は `InvalidParams`（MCP 受付時は `-32602`）になります。後日使う場合は最初から `build-review` などの通常名を指定してください。
 
 - UE 5.8・5.9 の Pro に[公式 Toolset を名前で実行する入口](commands.md#公式-toolset-を名前で実行する)を追加しました。移行期間中は旧ブリッジも併用できます。切り替える前に [Toolset の権限](safety.md#toolset)を確認してください。Live Coding には `LiveCodingExecute` と `ToolsetExecute` の両方が必要です。5.9 の `AddPluginDependency` は `ToolsetEdit` から `ToolsetExecute` に引き上げました。5.8 の `read_graph_dsl` は一時ノードを作るため編集制限を受け、PIE 中は使えません。5.9 で新設された Blueprint DSL の 7 件は定義表の対象外です。Fab の 6 件は[別に説明しています](commands.md#公式の-fab-ツール)。 この入口では、受信した JSON の `Params.Arguments` 内で同じオブジェクトに重複するキーがあると、大文字・小文字だけが異なる場合も `InvalidParams` を返します。定義表にあるのに実行中のエディタに登録されていないツールは `DelegationTargetMissing` を返します。ブリッジコマンドの場合と違い、ツールが必要とする任意コンテンツの導入やプラグインの有効化で解決する場合があります。ツールが必要とするプラグインが無効か導入されていない場合は `OptionalPluginDisabled` を返します。これも他のコマンドと違い、そのプラグインを有効化（未導入なら導入）してエディタを再起動すれば解決する場合があります。

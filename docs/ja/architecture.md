@@ -256,6 +256,10 @@ UAIP は、本体をフォークしなくてもプロジェクト独自のコマ
 
 **機微な値を記録に残さない。** ハンドラは、呼び出し元には返しつつ UAIP の記録（完了通知・監査記録・ログ）には渡さない値を指定できます。`GetSensitiveParamKeys()` はパラメータのトップレベルの名前を、`GetSensitiveResponseDataPaths()` は応答の `Data` の中の位置を、`[]` が「配列の全要素」を表すドット区切りのパスで返します（`Token`、`Items[].Secret`）。どちらも固定の一覧を返してください。書き方と規則は [機微な値と伏せる場所](commands.md#機微な値と伏せる場所) を参照してください。
 
+**拡張で値を書き込むとき。** 書き込む値のすべてについて、パラメータのスキーマをたどる固定のパスを `GetConditionallySensitiveParamPaths()` に宣言してください。`Modifiers[].Params` などの入れ子も含めます。常に伏せるトップレベルの引数には `GetSensitiveParamKeys()` を使います。トップレベルに真偽値の `AllowMaskPlaceholderValue` があってどちらの宣言もない場合は、登録時に警告が出ます。UAIP は記録の引数すべてと、結果とエラー文を伏せます。条件付きのパスの宣言に誤りがあっても同じです。呼び出しごとの判定で宣言にないパスを返すと、その呼び出しは拒否されます。
+
+秘密でないと確認した値を記録に残すには、`UAIPRuntimeShared` の `FWriteSecrecyVerdict` を使います。判定ごとに `Add()` を呼び、送られた値をすべて調べた時点で `MarkAllSentValuesJudged()` を呼び、応答に `ApplyTo()` を適用します。判定が 1 件以上あり、すべて `NotSecret` の場合にだけ値が残ります。拡張自身のログや artifact には、値や値を引用しうる文を出さないでください。`AllowMaskPlaceholderValue` を使わない場合や値と関係ない引数だけを宣言した場合など、UAIP が宣言漏れを検出できないことがあります。
+
 > ⚠️ **破壊的変更 — `GetSensitiveResponseDataKeys()` は `GetSensitiveResponseDataPaths()` に改名されました**（[変更履歴](changelog.md) を参照）。override の関数名を変え、返す値はそのままで構いません（トップレベルの項目名はそのまま正しいパスです）。**`override` を付けずに旧名 `GetSensitiveResponseDataKeys()` のまま残した関数は、エラーにならずにコンパイルされることがあり、その場合は呼ばれなくなって、宣言していたものが伏せられなくなります。** 旧名をコンパイラに報告させるため、すべての override に `override` を付けてください。
 
 **コマンドが必要とする安全フラグの宣言。** `ICommandHandler` には、このための仮想関数が 2 つあります。既定ではフラグを要求せず、引数による要件の変化もありません。どちらも override しないハンドラーはそのまま動作しますが、安全フラグの判定が必要なコマンドは明示的に宣言しないと UAIP 側で評価されません。

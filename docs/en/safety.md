@@ -1361,7 +1361,9 @@ A struct with a text form of its own is masked as a whole only when it declares 
 - The commands that run arbitrary code (`RunEditorPythonScript`, `UAIP.Editor.Python.*`, `RunNamedEditorCommand`, `ExecuteConsoleCommand`) cannot be stopped by masking. Each needs its own DefaultDenied capability, and granting one already allows more than reading a secret.
 - The UI routes (the input-field values of `SnapshotUI`, the strings of `DumpSlateTree`, screen captures) cannot tell which property an input field shows. To protect a secret setting of your own, mark the property with `meta=(PasswordField=true)`: the engine then draws it as a password field and the existing password-field handling hides it (see `AllowPasswordFieldRead` and `EditorWidgetPasswordTextRead` under **Editor operations**).
 - A secret that has no metadata, no secret-looking name, no path type and no entry in the fixed list is not recognised. Put `PasswordField=true` on your own settings.
-- The value you write with `SetConfigValue` is not hidden from the audit log; only the `OldValue` of its response is.
+- `SetConsoleVariable` still includes the old and new values in its result artifact. UAIP's masking rules for command records do not cover engine-generated logs or logs and artifacts written by extensions. Check MCP Bridge logging separately.
+
+**Write values in command records.** Check `SensitiveParams` and `ConditionallySensitiveParams` in `DescribeCommand`. UAIP always masks the former. For the latter, a single secret or unverified value replaces all the listed values sent together with `<redacted>` in the completion notification and input audit artifact. In the notification, UAIP also replaces each result field with `<redacted>` and uses a fixed error message. For example, `SetConfigValue` can return `NewValue` to the caller but hide it in records if the section cannot be matched to a settings class. For a secret key the response itself uses `***` for `NewValue`, even with `IncludeSecretValues`.
 
 #### Plugin management
 
