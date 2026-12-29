@@ -3193,10 +3193,50 @@ DataTable 行の管理とインポート / エクスポート。
 | `AddDataTableRow` | 新規行を追加 |
 | `DeleteDataTableRow` | 行を削除 行の構造体が秘密を含む（ファイルパスの列も含む）、または対象の行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も削除せず・スナップショットも作らずに `PolicyViolation` で断ります。見るのは削除する行だけです。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 |
 | `DuplicateDataTableRow` | 行を複製 |
-| `ImportDataTableFromCSV` | CSV 文字列を一括インポート（Replace / Merge モード） 行の構造体が秘密を含む（ファイルパスの列も含む）、または表のどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も取り込まず・スナップショットも作らずに `PolicyViolation` で断ります。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 取り込みとスナップショットの前に、CSV のセルの [`LOCTABLE` の参照](#引数の中の文字列テーブル参照loctable)も確かめます。Merge モードでは、テーブルに残る既存の行も対象です（`CsvContent` が上書きする行は除きます）。そのため、要求に `LOCTABLE` が無くても拒否することがあります。`NotAllowed` は、その行を `CsvContent` で上書きすれば直せます（セルの中に改行がある行では、拒否が続くことがあります）。`InvalidParams` では既存の行も数えるため、既存の行が原因なら要求を分けても変わりません。`TooManyRequests` は、待って同じ要求を送り直してください。 |
+| `ImportDataTableFromCSV` | CSV 文字列を一括インポート（Replace / Merge モード） 行の構造体が秘密を含む（ファイルパスの列も含む）、または表のどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も取り込まず・スナップショットも作らずに `PolicyViolation` で断ります。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 取り込みとスナップショットの前に、CSV のセルの [`LOCTABLE` の参照](#引数の中の文字列テーブル参照loctable)も確かめます。ほかのコマンドと同じく先に引数の全体を確かめるため、`CsvContent` にそのまま書いた参照は、取り込まない行にあっても断られることがあります。CSV をセルに分けた後の確かめは、取り込むセルだけを見ます。Merge モードでは、テーブルのほかの行は見ません。列の対応・モード・拒否の条件は [DataTable の CSV の取り込みと書き出し](#datatable-の-csv-の取り込みと書き出し) を参照してください。 |
 | `ExportDataTableToCSV` | DataTable を CSV Artifact としてエクスポート 行の構造体が秘密を含む（ファイルパスの列も含む）、またはどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も書き出さずに `PolicyViolation` で断ります（そろえば CSV には平文が入ります）。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 |
 | `GetDataTableRowStruct` | 行構造（UScriptStruct）フィールド定義を取得 秘密のフィールドの既定値は、アーティファクトでは `***` と `IsMasked: true` で返る。秘密かどうかは、名前やメタデータに加えて、既定値が持つ中身でも判定し、中身に秘密がある値、または中身を読めない型の値は伏せる。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば、平文の既定値が `Result.SecretFieldValues`（キーはフィールド名）に返り、アーティファクトは伏せたまま。アーティファクトには伏せたフィールドの名前を並べた `MaskedFields` も入る。応答には常に `Result` が付き、`FieldCount` と `MaskedFieldCount`（`MaskedFields` の要素数）が入る。許可が足りないときは、コマンドは成功し、値は伏せたまま、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。 |
 | `ListDataTableRowStructs` | 行構造に使える `FTableRowBase` 派生 struct の一覧 — `ClassPath` を `CreateAsset` の `FactoryParams.RowStructPath` に渡す |
+
+### DataTable の CSV の取り込みと書き出し
+
+**列の対応。** `CsvContent` の 1 行目が見出しです。行名は、表の `ImportKeyField` と同じ見出しの列から読み、無ければ先頭の列から読みます。ほかの値は、エンジンが CSV を取り込むときと同じ規則で、見出しの名前のメンバーに入ります。そのため、行名の列以外の順番は自由です。見出しの前の空行は読み飛ばします。
+
+**Replace と Merge。** Replace は、表の行を `CsvContent` の行に入れ替えます。Merge は `CsvContent` の行だけを取り込みます。名前の一致する行は上書きし、ほかは末尾に足し、それ以外の行の値・名前・順番は変えません。
+
+- Merge は、まず書かれたままの名前の行を探します。無ければ、空白・カンマ・引用符・アポストロフィ・タブ・改行を除いた名前（`Row A` は `RowA`）の行を上書きするか、その名前で足します。Replace ではこれらの文字を必ず除き、同じ名前になる行は最初の 1 行だけが残ります。
+- Merge で同じ行を 2 回書いた場合は、後の行が使われ、1 行と数えます。新しい行は、最初に書いた順に末尾へ足します。
+- 文字を除くと名前が空か `None` になる行は捨てます。
+- 結果の artifact の `ImportedRowCount` は、Merge では `CsvContent` の行のうち表に入った行の数です。
+
+**既存の値を保つ表**（`bPreserveExistingValues`）: 空のセルは今の値を保ち、Replace でも CSV に無い行が残ります。Replace の `ImportedRowCount` は、残った行も数えます。
+
+**行のメンバーをキーに使う表**（`ImportKeyField` が行の構造体のメンバーを指す表）: CSV の列は、`ExportDataTableToCSV` が書き出すとおりメンバー 1 つにつき 1 列です（ほかの表は、行名の列が 1 つ多くなります）。キーのメンバーの値は CSV に載らないので、表に元からあった行は今の値を引き継ぎ、新しい行は既定値になります。行の構造体が取り込みのときに自分でキーを埋める場合はその値が使われます。ただし、空白などを含む名前の既存の行を Merge で上書きするときは、今の値を引き継ぎます。`bPreserveExistingValues` の表で `Row A` という行を書き出して Replace で戻すと、`Row A` が残り、キーが既定値の `RowA` が増えます。
+
+**断る取り込み。** 取り込み前のスナップショットより前に断るので、何も変わらず、スナップショットも残りません。
+
+| 場合 | モード | `ErrorCode` |
+|---|---|---|
+| 表が `CompositeDataTable`。束ねている元の表へ取り込んでください | 両方 | `InvalidParams` |
+| 行名のほかに CSV の列が無い（行の構造体にメンバーが無いか、キーのメンバーしか無い）。`AddDataTableRow` を使ってください | 両方 | `InvalidParams` |
+| 行名の列以外の列が、どのメンバーも指さない、ほかの列と同じメンバーを指す、またはキーのメンバーを指す | Merge と、行のメンバーをキーに使う表の Replace | `InvalidParams` |
+| 見出し（行名の列のものは除く）・行名・`Name` 型のメンバーの値が 1,024 文字以上。見出しと行名は、空白・カンマ・引用符・アポストロフィ・タブ・改行を除いて数える | 両方 | `InvalidParams` |
+| 別々の行が取り込むと同じ名前になる（例: 表に `Row A` があるときに、1 回の要求で `Row A` と `RowA` を送る）か、空白やカンマだけの名前の既存の行を指定した | Merge | `InvalidParams` |
+| 見出しか、Merge の行の列の数が違う。または CSV が空行だけ | 両方 | `ExecutionFailed` |
+
+見出しの拒否は、列の番号（行名の列も含めて左から 1）と名前を示します。引数を秘密として伏せるときは番号だけです。列の数と名前の拒否では、行の番号は見出しの次を 1 とし、空行を数えません。Replace は列の数を理由に行を断りません。セルが多すぎる行と、行名の列に届かないほど短い行は捨て、足りないセルは既定値になります。秘密の列に `***` を含むセルを送ったかどうかは、その列が実際に書き込むメンバーで判定します。
+
+**書き出して戻すと変わる値。** `ExportDataTableToCSV` は、`=`・`+`・`-`・`@`・タブ・改行で始まる値の先頭に `'` を付けます（行名の列は除く）。取り込みはこれを外さないので、`-5` は `0` になります。小数は小数点以下 6 桁に丸まります。ほかの行に触れずに数行を直すには、その行だけを正しい値にして Merge で送ってください。改行を含む値は、引用符で囲まれた 1 つのセルのまま書き出します。
+
+**独自の取り込み処理を持つ行の構造体。** Merge と、`bPreserveExistingValues` が無効で行のメンバーをキーに使う表の Replace は、いったん一時的な表へ取り込みます。そのため、`OnPostDataImport` や `OnDataTableChanged` を実装した行の構造体には、その一時的な表が渡ります。
+
+- 一時的な表にあるのは要求の行だけで、ほかの行では `OnPostDataImport` は呼ばれません。
+- 渡る行名は上記の文字を除いたものなので、`Row A` の行名を写すメンバーには `RowA` が入ります（キーのメンバーは上記のとおり例外です）。
+- 既存の行から引き継ぐキーの値は、まだ入っていません。
+- `bPreserveExistingValues` の表の Merge では、取り込み前の行の状態で `OnDataTableChanged` が 1 回多く呼ばれます。
+- 表へのポインターを行に保存する構造体では、一時的な表を指したままになります。
+
+取り込みでの行の追加の仕方を変えている DataTable の派生クラスは、これらの取り込みには効きません。
 
 ---
 
