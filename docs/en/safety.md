@@ -480,10 +480,16 @@ If any original grant lapses, UAIP withholds the entire result. Once all grants 
 |---|---|
 | `FabCatalogRead` | Search listings and sellers and read listing details. Authenticated variants also require `FabLibraryRead`. |
 | `FabLibraryRead` 🧩 | Search owned items and use the account for authenticated catalog requests and installs. |
-| `FabSessionControl` 🧩 | Start browser sign-in. Also lets the official Fab tools restore a saved sign-in. |
+| `FabSessionControl` 🧩 | Start browser sign-in, which also needs a [setting](#signing-in-to-fab). Also lets the official Fab tools restore a saved sign-in. |
 | `FabAssetCreate` | Request installations and query status. Authenticated installs also require `FabLibraryRead`. Status requests recheck identity and all original grants. |
 | `FabPluginExecute` 🧩 | Allow code execution associated with plugin installation. Also requires `FabAssetCreate` and `FabLibraryRead`. Every official-tool install requires it. |
 | `FabUnisolatedAssetCreate` 🧩 | Install with the official Fab tool, **which is not isolated**. Also requires `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead` and `FabPluginExecute`. |
+
+#### Signing in to Fab
+
+The official [`FabSignIn`](commands.md#official-fab-tools) and [`UAIP.Editor.Fab.StartSignIn`](commands.md#uaipeditorfab) need `FabSessionControl` and the [`AllowSignInCodeLogging`](config.md#log-settings-for-the-official-fab-tools) setting, which is off by default. Without the setting both return `PolicyViolation` and no browser opens.
+
+With it on, the sign-in verification code can remain in the editor log, which agents can read with log commands. If someone who reads the code approves it with their own account before you approve it, the editor can be signed in as a different person. The setting does not prevent this for a sign-in that you start from the Fab tab. Restoring a saved sign-in does not need the setting.
 
 #### Installing with the official Fab tool
 

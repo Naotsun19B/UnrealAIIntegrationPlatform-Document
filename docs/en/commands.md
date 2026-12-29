@@ -2793,7 +2793,7 @@ The public catalog works with the Fab plugin disabled. All [Fab capabilities](sa
 | `GetListingDetails` | Look up a public `ListingId`. Formats, versions, licenses and file choices depend on the listing. |
 | `GetListingDetailsAuthenticated` | Look up a listing through the official session. |
 | `SearchMyLibrary` | Search owned items by `Query` and optional `Cursor`. Unavailable in standard builds. |
-| `StartSignIn` | Start sign-in in a browser. `browser-opened` confirms only that the browser opened. |
+| `StartSignIn` | Start sign-in in a browser. Needs `AllowSignInCodeLogging` (see below). `browser-opened` confirms only that the browser opened. |
 | `InstallListing` | Request an authenticated asset installation. The official route is currently unavailable. |
 | `InstallFreeListing` | Request a free asset without signing in. A person confirms the agreement first, unless it was already allowed. |
 | `InstallPlugin` | Request a project-local plugin installation. The official route is currently unavailable. |
@@ -2804,6 +2804,8 @@ The commands in the table below have their own rules. On UE 5.8 and 5.9 you can 
 **Availability.** Stock UE 5.7 lacks the public authentication API. On 5.8 and 5.9, sign-in requires a compatible Fab integration and authenticated catalog requests require a verified official session. Library search cannot verify read-only access on 5.8 or suppress upstream logs in standard 5.9 builds. Authenticated installations, proprietary formats and code installations are unavailable because the parent and isolated process cannot verify that they use the same account. UAIP never switches to anonymous downloads automatically.
 
 **Saving disabled.** While [`DisableSave`](safety.md) is on, `StartSignIn`, `InstallFreeListing`, `InstallListing`, and `InstallPlugin` are refused with `PolicyViolation` before parameters, a play session, or an unavailable environment are checked, and nothing starts. A missing capability is still checked first. Search, details, and status commands are not affected.
+
+**Sign-in setting.** `StartSignIn` returns `PolicyViolation`, and no browser opens, until you turn on [`AllowSignInCodeLogging`](config.md#log-settings-for-the-official-fab-tools). It is off by default, and the official `FabSignIn` needs it too. With it on, the sign-in verification code can remain in the editor log. The setting does not prevent this for a sign-in that you start from the Fab tab.
 
 **Confirming a free asset.** `InstallFreeListing` requires a person at the editor the first time. Run the editor as the signed-in Windows user.
 
@@ -2862,7 +2864,7 @@ UAIP records each used `ClientRequestId` per user and project under the project'
 
 ### Official Fab tools
 
-UAIP 2.0.0 Pro on UE 5.8 and 5.9 runs six tools of Epic's `FabToolset` as [official Toolsets by name](#official-toolsets-by-name). Sign in to Fab, grant the capabilities and, except for `FabSignIn`, turn on a [log setting](config.md#log-settings-for-the-official-fab-tools). UE 5.7 does not have these tools and returns `CommandNotFound`.
+UAIP 2.0.0 Pro on UE 5.8 and 5.9 runs six tools of Epic's `FabToolset` as [official Toolsets by name](#official-toolsets-by-name). Sign in to Fab, grant the capabilities and turn on the [log setting](config.md#log-settings-for-the-official-fab-tools) for the tool. `FabSignIn` needs its setting too, but no earlier sign-in. UE 5.7 does not have these tools and returns `CommandNotFound`.
 
 | Command (prefix `Toolset.FabToolset.FabToolset.`) | What it does | Capabilities (all required) |
 |---|---|---|
@@ -2878,7 +2880,8 @@ UAIP 2.0.0 Pro on UE 5.8 and 5.9 runs six tools of Epic's `FabToolset` as [offic
 **Conditions**
 
 - Enable the Fab plugin that ships with the engine.
-- The four search and detail tools need `AllowToolsetRequestLogging`. `InstallFabListing` needs `AllowToolsetSignedUrlLogging`. Both are off by default.
+- The four search and detail tools need `AllowToolsetRequestLogging`. `InstallFabListing` needs `AllowToolsetSignedUrlLogging`. `FabSignIn` needs `AllowSignInCodeLogging`, which also applies to [`UAIP.Editor.Fab.StartSignIn`](#uaipeditorfab). All three are off by default, and a tool whose setting is off returns `PolicyViolation`.
+- With `AllowSignInCodeLogging` on, the sign-in verification code can remain in the editor log. The setting does not prevent this for a sign-in that you start from the Fab tab. Restoring a saved sign-in does not need the setting.
 - Every tool except `FabSignIn` needs you to be signed in, searches included. To search without signing in, use [`UAIP.Editor.Fab.SearchListings`](#uaipeditorfab).
 - Fab must point at its standard server with no custom authentication token. Otherwise all six return `NotAllowed`.
 - `FabSignIn` and `InstallFabListing` are refused during a play session (`NotAllowed`) and while `ReadOnly` or `DisableSave` is on (`PolicyViolation`). The other four work in all three cases.

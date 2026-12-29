@@ -244,7 +244,7 @@ MaxSaveFileBytes=67108864
 
 ### `[UAIP.Fab]` — Fab の無料素材の導入
 
-[`InstallFreeListing`](commands.md#uaipeditorfab) の設定と、[下の節](#公式の-fab-ツールのログ設定)の公式の Fab ツールの設定です。UAIP のコマンドからは変えられません。
+[`InstallFreeListing`](commands.md#uaipeditorfab) の設定と、[下の節](#公式の-fab-ツールのログ設定)の公式の Fab ツールとサインインの設定です。UAIP のコマンドからは変えられません。
 
 | キー | 型 | デフォルト | 範囲 | 説明 |
 |---|---|---|---|---|
@@ -268,13 +268,15 @@ AgreementConsentDays=30
 
 #### 公式の Fab ツールのログ設定
 
-エンジンの Fab ツールは自分でエディタのログへ書き込み、UAIP はその行を除けません。そのため、機密になりうる文字列がログに残る[公式の Fab ツール](commands.md#公式の-fab-ツール)は、対応するキーを有効にするまで `PolicyViolation` で拒否します。`FabSignIn` にはどちらも不要です。
+エンジンの Fab ツールは自分でエディタのログへ書き込み、UAIP はその行を除けません。そのため、機密になりうる文字列がログに残る[公式の Fab ツール](commands.md#公式の-fab-ツール)は、対応するキーを有効にするまで `PolicyViolation` で拒否します。`AllowSignInCodeLogging` は [`UAIP.Editor.Fab.StartSignIn`](commands.md#uaipeditorfab) にも効きます。
 
-| キー | 型 | 既定 | 許可するツール | ログに残りうるもの |
+| キー | 型 | 既定 | 許可するツールとコマンド | ログに残りうるもの |
 |---|---|---|---|---|
 | `AllowToolsetRequestLogging` | bool | `False` | `SearchFabListings`、`SearchFabSellers`、`GetFabListingDetails`、`SearchFabMyLibrary` | 検索語と商品の ID |
 | `AllowToolsetSignedUrlLogging` | bool | `False` | `InstallFabListing` | ダウンロードが失敗した場合の、数分間有効な署名付きダウンロード URL。商品の ID も残りえます |
+| `AllowSignInCodeLogging` | bool | `False` | `FabSignIn`、`UAIP.Editor.Fab.StartSignIn` | サインインの確認用コード |
 
+- Fab のタブからサインインした場合にコードがログに残ることは、`AllowSignInCodeLogging` では防げません。保存済みサインインの復元には、この設定は要りません。
 - これらの行は、エージェントが実行できるログ取得コマンドの応答にも含まれます。許容できるかを判断してください。
 - 認識できない値は `False` として扱います。変更後はエディタを再起動してください。
 - 導入には、既定で拒否される権限も必要です。[公式の Fab ツールでの導入](safety.md#公式の-fab-ツールでの導入)を参照してください。
@@ -283,6 +285,7 @@ AgreementConsentDays=30
 [UAIP.Fab]
 AllowToolsetRequestLogging=True
 AllowToolsetSignedUrlLogging=True
+AllowSignInCodeLogging=True
 ```
 
 ### `[UAIP.RuntimeObservation]` — ウィンドウサイズメッセージの記録と HUD 描画統計

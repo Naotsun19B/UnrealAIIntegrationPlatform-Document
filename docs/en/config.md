@@ -244,7 +244,7 @@ MaxSaveFileBytes=67108864
 
 ### `[UAIP.Fab]` — Installing free Fab assets
 
-Settings for [`InstallFreeListing`](commands.md#uaipeditorfab) and, [below](#log-settings-for-the-official-fab-tools), for the official Fab tools. UAIP commands cannot change them.
+Settings for [`InstallFreeListing`](commands.md#uaipeditorfab) and, [below](#log-settings-for-the-official-fab-tools), for the official Fab tools and for sign-in. UAIP commands cannot change them.
 
 | Key | Type | Default | Range | Description |
 |---|---|---|---|---|
@@ -268,13 +268,15 @@ AgreementConsentDays=30
 
 #### Log settings for the official Fab tools
 
-The engine's Fab tools write to the editor log themselves, and UAIP cannot filter those lines. UAIP therefore refuses the [official Fab tools](commands.md#official-fab-tools) that can log sensitive text (`PolicyViolation`) until you turn on the matching key. `FabSignIn` needs neither.
+The engine's Fab tools write to the editor log themselves, and UAIP cannot filter those lines. UAIP therefore refuses the [official Fab tools](commands.md#official-fab-tools) that can log sensitive text (`PolicyViolation`) until you turn on the matching key. `AllowSignInCodeLogging` also applies to [`UAIP.Editor.Fab.StartSignIn`](commands.md#uaipeditorfab).
 
-| Key | Type | Default | Tools it allows | What can remain in the log |
+| Key | Type | Default | Tools and commands it allows | What can remain in the log |
 |---|---|---|---|---|
 | `AllowToolsetRequestLogging` | bool | `False` | `SearchFabListings`, `SearchFabSellers`, `GetFabListingDetails`, `SearchFabMyLibrary` | Search words and listing identifiers |
 | `AllowToolsetSignedUrlLogging` | bool | `False` | `InstallFabListing` | When a download fails, a signed download URL that stays valid for a few minutes. Listing identifiers too |
+| `AllowSignInCodeLogging` | bool | `False` | `FabSignIn`, `UAIP.Editor.Fab.StartSignIn` | The sign-in verification code |
 
+- `AllowSignInCodeLogging` does not prevent the code from being logged when you sign in from the Fab tab. Restoring a saved sign-in does not need it.
 - Commands that read the log, which an agent can run, can return these lines. Decide whether that is acceptable.
 - An unrecognized value counts as `False`. Restart the editor after a change.
 - Installing also needs capabilities that are denied by default: see [Installing with the official Fab tool](safety.md#installing-with-the-official-fab-tool).
@@ -283,6 +285,7 @@ The engine's Fab tools write to the editor log themselves, and UAIP cannot filte
 [UAIP.Fab]
 AllowToolsetRequestLogging=True
 AllowToolsetSignedUrlLogging=True
+AllowSignInCodeLogging=True
 ```
 
 ### `[UAIP.RuntimeObservation]` — window size message log and HUD draw statistics
