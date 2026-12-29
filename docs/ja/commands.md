@@ -1220,16 +1220,17 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 読み取りは秘密の値を `***` で返します（[シークレット値の読み取り](#シークレット値の読み取り)）。AI がその `***` をそのまま書き込みへ渡すと、本物の値が 3 文字に置き換わり、書き込みは成功し、応答は値を再び伏せるため、秘密が壊れたことが分かりません。そこで、書き込みは何かを保存する前にこれを拒否するようになりました。
 
-**拒否される場合。** 書き込み先が秘密、または秘密でないと判定できず、値が `***` とちょうど一致する場合です。構造体・配列・セット・マップの中の 1 つの文字列として `***` が含まれる場合や、`(User="bob",Password="***")`・`(Password=***)`・`(Password= *** )` のようにテキスト形式で組んだ値の中に区切られた 1 つの値として現れる場合も同じです。`a***b`・`"x***"`・`" ***"`・`"*** "`・`"****"` は拒否されません。秘密でない書き込み先は、値が何であっても今までどおり書き込まれます。例外は `SetMetaSoundNodeProperty` です。`StringValue` の書き込み先を常に秘密とみなすため、入力のデータ型や名前に関わらずこれらの形を拒否します。`AllowMaskPlaceholderValue` で文字列を保存できるのは、`String` を受け付ける入力だけです（[MetaSound の入力の既定値の読み書き](#metasound-の入力の既定値の読み書き) を参照）。
+**拒否される場合。** 書き込み先が秘密、または秘密でないと判定できず、値が `***` とちょうど一致する場合です。構造体・配列・セット・マップの中の 1 つの文字列として `***` が含まれる場合や、`(User="bob",Password="***")`・`(Password=***)`・`(Password= *** )` のようにテキスト形式で組んだ値の中に区切られた 1 つの値として現れる場合も同じです。`a***b`・`"x***"`・`" ***"`・`"*** "`・`"****"` は拒否されません。JSON オブジェクトで渡す Map はメンバーの名前も確かめるため、`***` という名前（またはそれを含むテキスト形式の名前）も `***` を含む値として扱います。Conversation のノードのテキストのプロパティは、見えない制御文字を取り除いた、保存されるときの形で確かめます。秘密でない書き込み先は、値が何であっても今までどおり書き込まれます。例外は `SetMetaSoundNodeProperty` です。`StringValue` の書き込み先を常に秘密とみなすため、入力のデータ型や名前に関わらずこれらの形を拒否します。`AllowMaskPlaceholderValue` で文字列を保存できるのは、`String` を受け付ける入力だけです（[MetaSound の入力の既定値の読み書き](#metasound-の入力の既定値の読み書き) を参照）。
 
 **呼び出し側が受け取るもの。** 拒否では何も保存されません。値・Undo の履歴・保存が必要な印は呼び出しの前のままです。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` で、送った値を引用しない固定の文が付きます。文は取れる手段だけを案内し、取れない手段は外します。
 
 - 欄を送らない（保存済みの値が残ります）
 - `IncludeSecretValues` で平文を読み、それを送る。次の場合は平文を読み戻せないため、拒否文ではこの案内を省きます。
-    - SoundCue のノードと PoseSearch のチャンネル。
+    - SoundCue のノード、PoseSearch のチャンネル、`SetConversationNodeProperty`、Niagara のネイティブ版 `SetRendererData`、Runtime の `SetVariable`。
     - `SetMetaSoundNodeProperty` がデータ型のない入力への `StringValue` を拒否した場合。型のある入力では案内します。
-    - Niagara の `SetSystemData`・`SetEmitterData`・`SetRendererData`・`AddUserVariables` で、拒否した値の書き込み先に、秘密かどうか判定できないものが 1 件でもある場合。拒否した値の書き込み先がすべて秘密と確定していれば案内します。同じ要求の他の値はこの判定に含めません。最初の 3 コマンドでは `PropertyValues` から欄を省くと保存済みの値が残ります。`AddUserVariables` で `DefaultValue` を省くと既定値がリセットされます。
-- 本当に `***` を書きたいときだけ、`AllowMaskPlaceholderValue` を `true` にする
+    - `Toolset.Editor.Niagara` の `SetSystemData`・`SetEmitterData`・`SetRendererData`・`AddUserVariables` で、拒否した値の書き込み先に、秘密かどうか判定できないものが 1 件でもある場合。拒否した値の書き込み先がすべて秘密と確定していれば案内します。同じ要求の他の値はこの判定に含めません。最初の 3 コマンドでは `PropertyValues` から欄を省くと保存済みの値が残ります。`AddUserVariables` で `DefaultValue` を省くと既定値がリセットされます。
+- 本当の値を送る（平文を読んで送る手段を案内しないときと、`WriteSaveGame` で欄を送らなければ保存済みの値が残るときに伝えます）
+- 本当に `***` を書きたいときだけ、`AllowMaskPlaceholderValue` を `true` にする（欄がそれを保存できない場合は外れます）
 
 コマンドが要求から値を作り直すため、欄を送らないと保存済みの値が消える場合（Control Rig のコンポーネントの中身、`ImportDataTableFromCSV`、`AddBlueprintVariable` など）は、「作り直されるので省くと消える」と案内します。既存の変数の既定値を書き換える場合は作り直しではないので、通常の案内です。
 
@@ -1240,22 +1241,30 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 
 **`AllowMaskPlaceholderValue`。** 下の一覧のすべてのコマンドが取る省略可能な真偽値で、既定は `false` です。`true` を渡すと、その 1 回の呼び出しの全ての値について `***` の検出を外します。Capability・秘密のほかの確認・型の確認は今までどおり行われます。真偽値以外（文字列 `"true"` など）は、ほかの引数の形の誤りと同じく `InvalidParams` です。読み取りの `IncludeSecretValues` とは無関係です。
 
+**`***` を保存できない欄。** `true` を渡しても、`***` が 0 や `false` として保存されることはありません。`true` のときの応答は欄によって違います。
+
+| 欄 | `true` と `***` の応答 |
+|---|---|
+| `SetEQSTestProperty` / `SetEQSGeneratorProperty` の秘密の AI データプロバイダーの欄。native の Niagara `SetStackInputData`・`SetRendererData`・Runtime `SetVariable` の秘密の書き込み先 | `Result.Reason` の無い `InvalidParams`。文は保存できないことを伝えます |
+| `SetConversationNodeProperty` と PCG のノードのプロパティを書くコマンドの、数値・真偽値の欄 | `ExecutionFailed`（値が型に合わない） |
+| 同じコマンドの参照・列挙の欄と、`SetDataflowNodeProperty` の参照 | `***` を対象や選択肢の名前として探し、無ければ失敗します |
+| `WriteSaveGame` の、文字列・名前・テキストでない値と Map のキー | 値の形の誤りとして拒否し、`Result.Reason` は付きません |
+| `SetBehaviorTreeNodeProperty` の Blackboard キーの欄 | `***` という名前のキーがあれば書き込み、無ければ `NotFound` |
+
 **ほかに変わること。**
 
 - 秘密の数値・真偽値・列挙・構造体の欄に `***` を渡すと、これまでは「値の形が違う」で失敗していました。今は同じ `MaskPlaceholderValue` の理由と `InvalidParams` で失敗します。これまで別の種類のエラーを返していたコマンドは `InvalidParams` に変わります（変更履歴を参照）。コマンドの引数の定義が数値・真偽値と決めている引数は、今までどおり受け付けの段階で「型が違う」として断られ、理由は付きません（値は保存されません）。
 - `DryRun` も実際の書き込みと同じく拒否します。
-- 値に依らない確認が先に行われます。Capability の不足・対象の解決の失敗・編集できない欄・3 層が揃わない秘密の入れ物の要素操作は、それぞれ今までの `ErrorCode` のままです。1 回の呼び出しに `***` とほかの誤りが混ざったときは、そのコマンドが先に見つけた誤りが返ります。
+- 値に依らない確認が先に行われます。Capability の不足・対象の解決の失敗・編集できない欄・3 層が揃わない秘密の入れ物の要素操作は、それぞれ今までの `ErrorCode` のままです。1 回の呼び出しに `***` とほかの誤りが混ざったときは、そのコマンドが先に見つけた誤りが返ります。例外が 2 つあります。Runtime の `SetVariable` は、秘密らしい名前なら変数の有無を確かめずに `***` を拒否します。`SetStackInputData` に `***` を送って対象を解決できないときは、解決の失敗が返ります。
 - 複数の値を 1 回で書くコマンド（`ApplyBlueprintGraphEdit` のような一括の編集、プロパティの一覧、セーブの欄）は、1 つでも拒否されれば全体が失敗し、どの値も書きません。作りかけのノードや接続も残りません（`AllowNonTransactional` でも同じです）。拒否された値だけを外して残りを書くコマンドはありません。
 - **失敗した書き込みは何も残しません。** この拒否でも、値の取り込みの失敗（値の形が違うなど）でも、値・Undo の履歴・保存が必要な印は呼び出しの前に戻ります。これまで一部のコマンドは、空の Undo の記録、保存が必要な印、先に書けた一部の値（グラフ編集の先の削除や接続、CSV の取り込みの作り直した行、Toolset に渡した後の一部のキー）を残していましたが、残さなくなりました。例外が 2 つあります。`AddBlueprintVariable` が同じ要求でマップのレベル Blueprint を新しく作った場合は、そのレベル Blueprint とマップの保存が必要な印が残ります（エンジンに取り除く手段が無いため）。`Warnings` で知らせます。Undo の履歴と追加しかけた変数は戻ります。Toolset 経由の書き込み（Niagara・PCG・Control Rig の変数・MVVM・設定のセクション）が Toolset に渡した後で失敗した場合は、値・保存が必要な印・先に書けた変更は戻りますが、Undo の履歴に「書き込み」と「その取り消し」の 2 件が残ります（2 回 Undo すれば相殺されます）。UAIP からは Toolset が作る記録に触れないためです。設定のセクションでは、呼び出しの前に ini ファイルに無かったキーが、元の値のままファイルに残ります。Niagara では、インスタンス化したオブジェクトを持つ欄に書かれた分と、Toolset が時間切れを返した後に遅れて書かれた分は戻りません。失敗の応答のメッセージには、値を元に戻したことが書かれます。
-- **`WriteSaveGame`** は、これまでも文字列の欄の `***` を断っていました。今回、読み取りが伏せる全ての欄（数値の欄と、秘密の入れ物の下の欄を含む）に広がり、`AllowMaskPlaceholderValue` で書けるようになりました。`Reason: MaskPlaceholderValue` は、断った値が全部 `***` によるときだけ付きます。ほかの誤り（null や深すぎる値）と混ざったときは付きません。値ごとの案内（欄を省けば保存済みの値が残る、スロットを作り直す場合は平文を送る）は今までどおりで、引数の案内が加わります。
+- **`WriteSaveGame`** は、これまでも文字列の欄の `***` を断っていました。今回、読み取りが伏せる全ての欄（数値の欄と、秘密の入れ物の下の欄を含む）に広がり、`AllowMaskPlaceholderValue` で書けるようになりました。`Reason: MaskPlaceholderValue` は、断った値が全部 `***` によるときだけ付きます。ほかの誤り（null や深すぎる値）と混ざったときは付きません。値ごとの案内（欄を省けば保存済みの値が残る、スロットを作り直す場合は平文を送る）は今までどおりで、引数は文字列・名前・テキストの値の場合だけ案内します。この確認は、秘密の Map のキーと、秘密の配列・セット・Map・Optional・構造体の中の全ての値にも及びます。拒否の文では、秘密の Map のキーを要求の中の順番（0 始まり。`Secrets[#2]`）で示し、秘密の値の中の解決できない参照はパスではなく場所で示します。
 
 **対象外のもの。** UI の入力の注入、コンソール変数と ini の `[ConsoleVariables]`（読み取りがまだ伏せません）です。
 
-**まだ一覧に入っていないもの。** `SetConversationNodeProperty`・`SetPCGNodeProperty`・`SetCustomCppPCGNodeProperty`・`SetCustomBlueprintPCGNodeProperty` は、同じ共通の書き込み経路を通るので、秘密、または秘密でないと判定できないプロパティへの `***` を `InvalidParams` で拒否します。ただし `AllowMaskPlaceholderValue` を取らず、`Result.Reason` も付きません。拒否の文はこの引数を案内しますが、これらのコマンドは知らない引数として断るので、リテラルの `***` をこれらのコマンドで保存することはできません。Conversation のノードのテキストのプロパティは、この確認を通らずに書き込まれます。
+**`AllowMaskPlaceholderValue` を取るコマンド（88）。**
 
-**`AllowMaskPlaceholderValue` を取るコマンド（81）。**
-
-*native のコマンド（63）*
+*native のコマンド（70）*
 
 - `UAIP.Editor.Property`: `SetActorProperty`, `SetAssetProperty`, `SetBlueprintDefault`, `SetDataTableRow`, `SetProjectSetting`, `SetWorldSetting`
 - `UAIP.Editor.Blueprint`: `SetBlueprintVariableDefault`, `AddBlueprintVariable`, `SetBlueprintComponentProperty`, `SetPinDefaultValue`, `ApplyBlueprintGraphEdit`
@@ -1276,16 +1285,18 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 - `UAIP.Editor.UMG`: `SetWidgetProperties`, `SetSlotProperties`
 - `UAIP.Editor.EnhancedInput`: `SetInputActionModifier`, `SetInputActionTrigger`, `SetInputMappingModifier`, `SetInputMappingTrigger`
 - `UAIP.Editor.Engine.ConfigSettings`: `SetSettingsValues`
-- `UAIP.Editor.PCG`: `SetPCGGraphParams`, `SetPCGGraphInstanceParams`
+- `UAIP.Editor.PCG`: `SetPCGGraphParams`, `SetPCGGraphInstanceParams`, `SetPCGNodeProperty`, `SetCustomCppPCGNodeProperty`, `SetCustomBlueprintPCGNodeProperty`
 - `UAIP.Editor.Chooser`: `AddChooserTableRow`, `SetChooserColumnInput`, `SetChooserFallbackResult`, `SetChooserTableCell`, `SetChooserTableResult`
 - `UAIP.Editor.MetaSound`: `SetMetaSoundNodeProperty`
 - `UAIP.Editor.ControlRig`: `SetComponentContent`, `AddComponent`, `AddVariable`, `SetPinValue`
 - `UAIP.Editor.DataTable`: `ImportDataTableFromCSV`
 - `UAIP.Runtime.Engine.Config`: `SetConfigValue`
 - `UAIP.Runtime.SaveGame`: `WriteSaveGame`
-- `UAIP.Editor.Niagara`: `AddSetParameterEntry`, `AddSetParametersModule`
+- `UAIP.Editor.Niagara`: `AddSetParameterEntry`, `AddSetParametersModule`, `SetRendererData`, `SetStackInputData`
 - `UAIP.Editor.UAF`: `AddUAFVariable`, `SetUAFPinValue`
 - `UAIP.Editor.MVVM`: `AddViewModelProperty`
+- `UAIP.Editor.Conversation`: `SetConversationNodeProperty`
+- `UAIP.Runtime.Niagara`: `SetVariable`
 
 *Toolset ブリッジのコマンド（18）*
 
@@ -2693,12 +2704,12 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 | `SetEmitterData` 🧩 | エミッターのデータを設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `AddRenderer` 🧩 | エミッターにレンダラーを追加 |
 | `RemoveRenderer` 🧩 | レンダラーを削除 |
-| `SetRendererData` 🧩 | レンダラーのデータを設定（`NiagaraStackEdit` 必須）。指定クラスのレンダラーがエミッタに無い場合は `NotFound` を返すようになりました — 最初に見つかった別のレンダラーへ書き込むフォールバックは廃止されています。書き込み経路が扱えないプロパティ名は黙って無視されず、リクエスト全体が `PolicyViolation` で失敗します。構造体の初期値が途中までしか解釈できない場合は「既定値として解釈した」成功ではなく `InvalidParams` で拒否されます。成功時は `PostEditChangeProperty` を呼ぶため、変更がエディタへ即座に反映されます `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetRendererData` 🧩 | レンダラーのデータを設定（`NiagaraStackEdit` 必須）。指定クラスのレンダラーがエミッタに無い場合は `NotFound` を返すようになりました — 最初に見つかった別のレンダラーへ書き込むフォールバックは廃止されています。書き込み経路が扱えないプロパティ名は黙って無視されず、リクエスト全体が `PolicyViolation` で失敗します。構造体の初期値が途中までしか解釈できない場合は「既定値として解釈した」成功ではなく `InvalidParams` で拒否されます。成功時は `PostEditChangeProperty` を呼ぶため、変更がエディタへ即座に反映されます `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 このコマンドが書けるどの欄もリテラルの `***` を保存できないため、`true` でも拒否は外れず、`Result.Reason` の無い `InvalidParams` を返します。 |
 | `AddModule` 🧩 | エミッターのモジュールスタックにモジュールを追加 |
 | `RemoveModule` 🧩 | モジュールを削除 |
 | `MoveModule` 🧩 | スタック内でモジュールを移動。このネイティブコマンドでは使えず、対応する Toolset ブリッジ側にも動く委譲先がありません — 後述の注記を参照 |
 | `SetModuleEnabled` 🧩 | モジュールの有効/無効を切り替え |
-| `SetStackInputData` 🧩 | モジュールスタック入力値を設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetStackInputData` 🧩 | モジュールスタック入力値を設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 秘密の入力はリテラルの `***` を保存できないため、`true` でも拒否は外れず、`Result.Reason` の無い `InvalidParams` を返します。 |
 | `SetSystemData` 🧩 | システムのデータを設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `AddUserVariables` 🧩 | システムにユーザー変数を追加 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `RemoveUserVariables` 🧩 | ユーザー変数を削除 |
@@ -2857,7 +2868,7 @@ Dataflow グラフ編集。`DataflowEditor` プラグインが必要です。
 | `DisconnectDataflowPins` 🧩 | ピン接続を切断 |
 | `ListDataflowVariables` 🧩 | グラフ変数一覧 |
 | `GetDataflowNodeProperty` 🧩 | ノードの `EditAnywhere` プロパティ値を取得（プリミティブ / enum / FName / FString / 単純構造体） `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。 秘密の配列への添字を含むプロパティのパスは 3 つの許可が要ります。定義がまだ解決できない値は伏せたままで、`UnverifiedMaskedFields` に載ります。 |
-| `SetDataflowNodeProperty` 🧩 | ノードの `EditAnywhere` プロパティ値を設定。ドメイン非依存（Cloth の Weight Map・シミュレーション設定ノード等から利用される）。参照・構造体・コンテナは `ValueJson` で書き込み、コンテナの要素 1 つは `Operation` / `ElementIndex` / `ElementKeyJson` で指定する — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照。参照に触れる書き込みは `DataflowGraphEdit` に加えて `DataflowReferenceEdit` が必要で、構造体・コンテナにはさらに `PropertyStructuredEdit` が必要。ハード参照（例: `TObjectPtr<UGroomAsset>`）の値は**既にロード済み**のアセットのオブジェクトパス — プロパティ書き込みが副作用でアセットをロードすることはない。ソフト参照はアセットレジストリに対して検証されるため、対象のロードを必要としない `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetDataflowNodeProperty` 🧩 | ノードの `EditAnywhere` プロパティ値を設定。ドメイン非依存（Cloth の Weight Map・シミュレーション設定ノード等から利用される）。参照・構造体・コンテナは `ValueJson` で書き込み、コンテナの要素 1 つは `Operation` / `ElementIndex` / `ElementKeyJson` で指定する — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照。参照に触れる書き込みは `DataflowGraphEdit` に加えて `DataflowReferenceEdit` が必要で、構造体・コンテナにはさらに `PropertyStructuredEdit` が必要。ハード参照（例: `TObjectPtr<UGroomAsset>`）の値は**既にロード済み**のアセットのオブジェクトパス — プロパティ書き込みが副作用でアセットをロードすることはない。ソフト参照はアセットレジストリに対して検証されるため、対象のロードを必要としない `IncludeSecretValues` を受け付けますが、実行を許すための指定で、平文は返りません。秘密の対象への応答は伏せられ、`Changed` は出ません — [シークレット値の読み取り](#reading-secret-values) を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 参照にはリテラルの `***` を渡せません。`true` にすると参照先の名前として探し、見つからずに失敗します。 |
 | `ArrangeDataflowGraph` 🧩 | Dataflow グラフのノードを、左→右にデータが流れるよう並べ直す。`AssetPath`（`/Game/` のみ）と共通の引数を取る。`NodeIds` は `GetDataflowGraphInfo` の `NodeGuid`。どのノードにも当たらない ID は `RemoveDataflowNode` と同じ `ExecutionFailed`。位置だけを変え、評価は走らない。`DataflowGraphEdit` 必須。`Method=Engine` は `InvalidParams`。[グラフの自動整列](#グラフの自動整列) を参照 |
 
 ### Toolset ブリッジ — Dataflow（7 件）🧩
@@ -3683,8 +3694,8 @@ EQS クエリ編集。`EnvironmentQueryEditor` プラグインが必要です。
 | `RemoveEQSGenerator` 🧩 | NodeId 指定で Generator Option を削除（配下 Test も一括削除）— その Generator のクラスが要求する Capability が同じく必要です |
 | `AddEQSTest` 🧩 | Generator Option に Test を追加 — 確認内容は `AddEQSGenerator` と同じ |
 | `RemoveEQSTest` 🧩 | NodeId 指定で Test を削除 — その Test のクラスが要求する Capability が同じく必要です |
-| `SetEQSGeneratorProperty` 🧩 | Generator プロパティを設定（汎用 ImportText_Direct）— 書き込み対象 Generator のクラスと、そのプロパティを宣言しているクラスの**両方**が要求する Capability が必要です `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。値は返さず、秘密の対象の失敗の文言は汎用になります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `SetEQSTestProperty` 🧩 | Test プロパティを設定（`param:<Name>` → `UAIDataProvider_QueryParams`）— 確認内容は上と同じ。`bTestEnabled` の切り替え（`PropertyName: "TestEnabled"`）も、そのフラグ自体はグラフノード側にあり Test インスタンス側にはないにもかかわらず、Test 自身のクラスによってゲートされるようになりました — この経路は従来まったくゲートされていませんでした。下の Note を参照してください `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。値は返さず、秘密の対象の失敗の文言は汎用になります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetEQSGeneratorProperty` 🧩 | Generator プロパティを設定（汎用 ImportText_Direct）— 書き込み対象 Generator のクラスと、そのプロパティを宣言しているクラスの**両方**が要求する Capability が必要です `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。値は返さず、秘密の対象の失敗の文言は汎用になります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 秘密の AI データプロバイダーの欄はリテラルの `***` を保存できないため、その欄では `true` でも拒否は外れず、`Result.Reason` の無い `InvalidParams` を返します。 |
+| `SetEQSTestProperty` 🧩 | Test プロパティを設定（`param:<Name>` → `UAIDataProvider_QueryParams`）— 確認内容は上と同じ。`bTestEnabled` の切り替え（`PropertyName: "TestEnabled"`）も、そのフラグ自体はグラフノード側にあり Test インスタンス側にはないにもかかわらず、Test 自身のクラスによってゲートされるようになりました — この経路は従来まったくゲートされていませんでした。下の Note を参照してください `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。値は返さず、秘密の対象の失敗の文言は汎用になります。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 秘密の AI データプロバイダーの欄はリテラルの `***` を保存できないため、その欄では `true` でも拒否は外れず、`Result.Reason` の無い `InvalidParams` を返します。 |
 | `ArrangeEQSGraph` 🧩 | EQS クエリを木として並べ直す（ROOT が上、その下にオプションをクエリが実行する順に左から、テストはオプションに追従）。**オプションの順は変わらない**（今の左右の順を保ち、X を厳密に増加させる）。`AssetPath` と共通の引数を取る。`NodeIds` は `GetEQSQueryInfo` の `OptionId`（テストと ROOT は指定できない）。順を保てる置き場所が無いときは `Conflict`。クエリは再構築しない。`EQSAssetEdit` 必須。`Method=Engine` は `InvalidParams`。[グラフの自動整列](#グラフの自動整列) を参照 |
 
 > **成功時の `Result`（EQS の編集 4 コマンド）。** 要求で渡した識別子をそのまま返します（正規化はしません）。**設定した値（`Value`）は載せません。**
@@ -4192,13 +4203,13 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 | `RemovePCGNode` 🧩 | NodePath 指定でノードを削除（接続エッジも同時削除） |
 | `ConnectPCGPins` 🧩 | NodePath + PinLabel でピンを接続 |
 | `DisconnectPCGPins` 🧩 | ピン切断（特定ペア / 出力ピンからの全切断） |
-| `SetPCGNodeProperty` 🧩 | UPCGSettings EditAnywhere プロパティを設定。値は JSON ドキュメント。参照・構造体・コンテナは恒久的に拒否されなくなり、`PropertyReferenceEdit` / `PropertyStructuredEdit` で制御される — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 |
+| `SetPCGNodeProperty` 🧩 | UPCGSettings EditAnywhere プロパティを設定。値は JSON ドキュメント。参照・構造体・コンテナは恒久的に拒否されなくなり、`PropertyReferenceEdit` / `PropertyStructuredEdit` で制御される — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `ExecutePCGGraph` 🧩 | `UPCGComponent::Generate` を起動 |
 | `ListCustomPCGNodeTypes` 🧩 | C++ / Blueprint カスタム PCG ノードタイプ一覧 |
 | `GetCustomPCGNodeSchema` 🧩 | C++ UPCGSettings サブクラスの EditAnywhere プロパティを JSON スキーマで返す。`PropertyReferenceEdit` / `PropertyStructuredEdit` のいずれも持たないセッションには型を絞った集合を返す。除かれた分は黙って省略せず `HiddenCount` / `HiddenCapabilities` / `HiddenReasons` として報告する |
 | `GetCustomBlueprintPCGNodeSchema` 🧩 | Blueprint UPCGBlueprintSettings サブクラスのプロパティを JSON スキーマで返す。`GetCustomPCGNodeSchema` と同じ絞り込みが働き、列挙する 2 クラス分をまとめた 1 つの `HiddenCount` / `HiddenCapabilities` / `HiddenReasons` を返す |
-| `SetCustomCppPCGNodeProperty` 🧩 | C++ カスタムノードのプロパティを書き換え（`RecompileTriggered` フラグ）。参照・構造体・コンテナは `PropertyReferenceEdit` / `PropertyStructuredEdit` で制御され、拒否文は意図的にプロパティの型を明かさない — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 |
-| `SetCustomBlueprintPCGNodeProperty` 🧩 | BP カスタムノードのプロパティを書き換え（Class CDO / Instance の 2 モード）。制御のされ方は `SetCustomCppPCGNodeProperty` と同じ |
+| `SetCustomCppPCGNodeProperty` 🧩 | C++ カスタムノードのプロパティを書き換え（`RecompileTriggered` フラグ）。参照・構造体・コンテナは `PropertyReferenceEdit` / `PropertyStructuredEdit` で制御され、拒否文は意図的にプロパティの型を明かさない — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetCustomBlueprintPCGNodeProperty` 🧩 | BP カスタムノードのプロパティを書き換え（Class CDO / Instance の 2 モード）。制御のされ方は `SetCustomCppPCGNodeProperty` と同じ `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `CreatePCGGraph` 🧩 | 新規 UPCGGraph アセットを Content ディレクトリに作成（`PCGGraphAssetCreate` 必須） |
 | `GetPCGGraphSchema` 🧩 | グラフのノード / ピン構成をスキーマ形式で取得 |
 | `GetPCGGraphDescription` 🧩 | グラフの Description 文字列を取得 |
@@ -4358,7 +4369,7 @@ ConversationDB グラフ編集。`CommonConversation` プラグインが必要�
 | `RemoveConversationNode` 🧩 | NodeGuid 指定でノードを削除。削除するノードのクラスが `/Script/CommonConversationRuntime` の外から来る場合 `ConversationCustomTypeEdit` が必要 — トップレベルノードの削除は、一緒に削除される全 SubNode についても同じ確認を行う |
 | `ConnectConversationNodes` 🧩 | ノード間の遷移エッジを追加。両端いずれかのクラスが `/Script/CommonConversationRuntime` の外から来る場合 `ConversationCustomTypeEdit` が必要 |
 | `DisconnectConversationNodes` 🧩 | 遷移エッジを削除。両端いずれかのクラスが `/Script/CommonConversationRuntime` の外から来る場合 `ConversationCustomTypeEdit` が必要 |
-| `SetConversationNodeProperty` 🧩 | プロパティを設定（FText は BIDI strip・PUA reject・4096 文字上限）。値は JSON ドキュメント。参照・構造体・コンテナは恒久的に拒否されなくなり、`PropertyReferenceEdit` / `PropertyStructuredEdit` で制御される — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照。対象ノードのクラスが `/Script/CommonConversationRuntime` の外から来る場合、追加で `ConversationCustomTypeEdit` が必要 |
+| `SetConversationNodeProperty` 🧩 | プロパティを設定（FText は BIDI strip・PUA reject・4096 文字上限）。値は JSON ドキュメント。参照・構造体・コンテナは恒久的に拒否されなくなり、`PropertyReferenceEdit` / `PropertyStructuredEdit` で制御される — [参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照。対象ノードのクラスが `/Script/CommonConversationRuntime` の外から来る場合、追加で `ConversationCustomTypeEdit` が必要 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `ArrangeConversationGraph` 🧩 | 会話データベースの 1 つの編集グラフを木として並べ直す（入口が上、そこから続くノードが下に、会話が実行する順に左から。複数の入口は左右に並べる。**後でデータベースをコンパイルしても実行順は変わらない**）。`AssetPath`、`GraphIndex`（既定 `0`）と共通の引数を取る。`NodeIds` は `AddConversationNode` が返す `NodeGuid`（大文字・ハイフンなし。一覧のコマンドはノード ID を返さない）。サブノードはホストに追従するので指定できない。順を保てる置き場所が無いときは `Conflict`。ノードとワイヤーは変えず、コンパイル済みのバンクも再構築しない。`ConversationGraphEdit` 必須。PIE 中は拒否。[グラフの自動整列](#グラフの自動整列) を参照 |
 
 **書き込めるのは `/Game/` と追加のコンテンツルートだけです。** 書き込みは `/Game/` と、`[UAIP.SafetyPolicy] AdditionalContentRoots` に挙げたルートの下だけで許可されます。書き込む 7 つのコマンドは、`/Engine/` の下の `AssetPath` を、そう伝えるメッセージとともに `NotAllowed` で断ります。この検査はデータベースを読み込む前に行われるので、そのパスからは何も読まれず、何も変わりません。**⚠️ 1.2.0 との違い：** `AddConversationNode`・`AddConversationSubNode`・`RemoveConversationNode`・`ConnectConversationNodes`・`DisconnectConversationNodes`・`SetConversationNodeProperty` は、`/Engine/` のデータベースを読み込み、メモリ上で編集して `Success` を返していましたが、これからは `NotAllowed` を返します。1.3.0 で新しい `ArrangeConversationGraph` も同じです。`AddConversationNode` と `AddConversationSubNode` は先にノードクラスを見るため、そのようなパスでも、不明または拒否された `NodeClass` は従来どおり `NotFound` または `PolicyViolation` で報告されます。どちらの場合もデータベースは書かれません。
@@ -5970,7 +5981,7 @@ PIE 中の Niagara コンポーネント検査とパラメータ上書き。`Nia
 |---|---|
 | `GetUserVariables` 🧩 | Niagara System Component のユーザー公開変数を取得 |
 | `GetVariable` 🧩 | 特定のユーザー変数の値を取得 |
-| `SetVariable` 🧩 | ユーザー変数の値を Runtime で設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetVariable` 🧩 | ユーザー変数の値を Runtime で設定 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 変数は名前で判定し、秘密の変数はリテラルの `***` を保存できません。`true` でも `Result.Reason` の無い `InvalidParams` を返します。秘密らしい名前は、コンポーネントにその変数が無くても断ります。 |
 | `SetSystem` 🧩 | コンポーネントの Niagara System アセットを Runtime で差し替え |
 
 プレイワールドが無いあいだ、ネイティブの 4 コマンドは `PreconditionFailed` を返すため、`RetryCount` を付けたシナリオのステップは PIE が始まるまで再試行されます。ほかの Runtime コマンドが共通で返す `NotAllowed` の、唯一の例外です。[互換性](#互換性-すでにあったコマンドで変わったこと)を参照してください。下の Toolset ブリッジは `NotAllowed` を返します。

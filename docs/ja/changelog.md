@@ -174,6 +174,13 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **`DisableSave=True` では、任意のコードを実行するコマンドは、処理の中身にかかわらず断ります。** `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands`、プロジェクトが Python で定義したコマンド、およびそれらの Toolset 版です。読み取りだけのスクリプトやコンソールコマンドも断り、Capability を付与しても解除されません。**対処:** 名前付きの照会コマンドを使うか、`DisableSave` を外してエディタを起動してください。
 - ⚠️ **UAIP の編集に伴うコンパイルで、アセットが保存されなくなりました（既定の設定でも変わります）。**「コンパイル時に保存」を有効にしていても、アセットは未保存のまま残ります。人が行うコンパイルは、今までどおりこの設定に従います。`ApplyValidationFix` や公式ツールの中で行う保存は起きることがあります。**対処:** 「コンパイル時に保存」に頼っていた場合は、編集の後に `SaveAsset` か `SaveAllPackages` を呼んでください。
 - ⚠️ **修正: `UAIP.Editor.AnimSequence.SetAnimNotifyProperty` は、オブジェクトを持ち主どうしで共有させなくなりました。** プロパティ自体が `Instanced` のオブジェクト参照であるものに `Value` でパスを書くと、そのオブジェクトがそのまま通知に入り、元の持ち主と共有されることがありました。今後はオブジェクトを複製し、以前は拒否していたクラスのパスからは新しいオブジェクトを作ります。クラスの既定のオブジェクトやアーキタイプのパスは `InvalidParams` で拒否します。**対処:** このようなプロパティの `DefaultValueText` を書き戻している場合は、代わりにクラスのパスを渡してください（[詳細](commands.md#uaipeditoranimsequence)）。
+- ⚠️ **秘密の書き込み先へ伏せた値 `***` を書き戻すと拒否される範囲が広がりました**（[マスクされた値の書き戻し](commands.md#マスクされた値の書き戻し)）。拒否は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` で、何も保存されません。文字列にリテラルの `***` を保存するには `AllowMaskPlaceholderValue: true` を渡してください。数値や真偽値は保存できないので、本当の値を送ってください。
+  - ⚠️ **成功していたのが拒否に変わる呼び出し:** Conversation のノードのテキストのプロパティ（`SetConversationNodeProperty`）。`SetEQSTestProperty` の AI データプロバイダーの欄と、`true` を付けた `SetEQSGeneratorProperty` の同じ欄。Runtime の `SetVariable`。`SetRendererData`。`WriteSaveGame` の、秘密の Map のキーと、秘密の配列・セット・Map・Optional・構造体の中の値。引数を取るすべてのコマンドで、秘密の書き込み先へ送った JSON オブジェクトのメンバー名（Map のキー）が `***`、またはテキスト形式でそれを含む場合。**対処:** 本当の値を送る（0 や `false` を書きたいならそれを渡す）。文字列なら `true` を付ける。
+  - **1.x では、`***` が 0 や `false` として保存され、秘密の値が置き換わっていたことがあります:** `SetEQSTestProperty` の AI データプロバイダーの欄、`AllowMaskPlaceholderValue: true` を付けた `SetEQSGeneratorProperty` の同じ欄、native の Niagara `SetRendererData` の真偽値の欄です。**対処:** 1.x でこれらに `***` を送ったことがあれば、今の値を確かめて、本当の値を設定し直してください。
+  - ⚠️ **エラーコードが変わるもの:** `SetDataflowNodeProperty` の参照と `SetBehaviorTreeNodeProperty` の Blackboard キーは、`***` の解決に失敗するのではなく、理由の付いた `InvalidParams` を返します（`***` という名前のキーがある場合は `true` を付けたときだけ書きます）。`SetConversationNodeProperty`・`SetPCGNodeProperty`・`SetCustomCppPCGNodeProperty`・`SetCustomBlueprintPCGNodeProperty` の秘密の数値・真偽値は、`ExecutionFailed` ではなく `InvalidParams` を返します。
+  - `SetConversationNodeProperty`、PCG のノードのプロパティを書く 3 コマンド、native の Niagara `SetStackInputData`・`SetRendererData`・Runtime `SetVariable` が `AllowMaskPlaceholderValue` を受け付けるようになりました。拒否の文は、その欄でできる手段だけを案内します。
+  - `SetStackInputData` に `***` を送って対象を解決できないときは、値の誤りではなく解決の失敗が返ります。
+  - `WriteSaveGame` は、秘密の Map のキーを要求の中の順番（0 始まり）で示し、秘密の値の中の解決できない参照をパスではなく場所で示します。`***` を保存できない値では、引数を案内しません。
 
 **開発者向け**（UAIP を拡張する C++ プラグイン）:
 
