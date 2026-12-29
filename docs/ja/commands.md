@@ -1170,7 +1170,10 @@ EditorToolset プラグイン（UE 5.8+）経由のブリッジコマンド。�
 **呼び出し側が受け取るもの。** 拒否では何も保存されません。値・Undo の履歴・保存が必要な印は呼び出しの前のままです。応答は `InvalidParams` と `Result.Reason: MaskPlaceholderValue` で、送った値を引用しない固定の文が付きます。文は取れる手段だけを案内し、取れない手段は外します。
 
 - 欄を送らない（保存済みの値が残ります）
-- `IncludeSecretValues` で平文を読み、それを送る（SoundCue のノードと PoseSearch のチャンネルは平文を読み戻せないので外れます）
+- `IncludeSecretValues` で平文を読み、それを送る。次の場合は平文を読み戻せないため、拒否文ではこの案内を省きます。
+    - SoundCue のノードと PoseSearch のチャンネル。
+    - `SetMetaSoundNodeProperty` がデータ型のない入力への `StringValue` を拒否した場合。型のある入力では案内します。
+    - Niagara の `SetSystemData`・`SetEmitterData`・`SetRendererData`・`AddUserVariables` で、拒否した値の書き込み先に、秘密かどうか判定できないものが 1 件でもある場合。拒否した値の書き込み先がすべて秘密と確定していれば案内します。同じ要求の他の値はこの判定に含めません。最初の 3 コマンドでは `PropertyValues` から欄を省くと保存済みの値が残ります。`AddUserVariables` で `DefaultValue` を省くと既定値がリセットされます。
 - 本当に `***` を書きたいときだけ、`AllowMaskPlaceholderValue` を `true` にする
 
 コマンドが要求から値を作り直すため、欄を送らないと保存済みの値が消える場合（Control Rig のコンポーネントの中身、`ImportDataTableFromCSV`、`AddBlueprintVariable` など）は、「作り直されるので省くと消える」と案内します。既存の変数の既定値を書き換える場合は作り直しではないので、通常の案内です。

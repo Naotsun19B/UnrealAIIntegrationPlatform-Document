@@ -1170,7 +1170,10 @@ A read returns a secret as `***` (see [Reading secret values](#reading-secret-va
 **What the caller gets.** A refusal stores nothing: the value, the Undo history and the "needs saving" mark are as they were before the call. The response is `InvalidParams` with `Result.Reason: MaskPlaceholderValue` and a fixed sentence that does not quote the value. The sentence tells the caller what it can do, and leaves out what it cannot:
 
 - leave the field out, so the stored value stays;
-- read the plain value with `IncludeSecretValues` and send that (left out for a SoundCue node and a PoseSearch channel, whose plain value cannot be read back);
+- read the plain value with `IncludeSecretValues` and send it. The refusal omits this advice in the following cases because the plain value cannot be read back.
+    - SoundCue nodes and PoseSearch channels.
+    - `SetMetaSoundNodeProperty` when it rejects `StringValue` for an input with no data type. Typed inputs still get this advice.
+    - Niagara’s `SetSystemData`, `SetEmitterData`, `SetRendererData` and `AddUserVariables` when at least one rejected value targets a field whose secret status is unknown. If all rejected values target known secrets, the advice remains. Other values in the request do not affect this decision. In the first three commands, omitting a field from `PropertyValues` preserves its stored value. In `AddUserVariables`, omitting `DefaultValue` resets the default.
 - set `AllowMaskPlaceholderValue` to `true`, only to store the literal `***`.
 
 Where leaving the field out would lose the stored value, because the command rebuilds the value from the request (the Control Rig component content, `ImportDataTableFromCSV`, `AddBlueprintVariable` and the like), the sentence says the value is rebuilt, so leaving it out resets it. Changing the default of an existing variable is not a rebuild and gets the usual sentence.
