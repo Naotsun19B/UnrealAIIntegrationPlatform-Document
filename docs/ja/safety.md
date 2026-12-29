@@ -286,7 +286,7 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 
 ### 統合が使えない型が関わる書き込み
 
-一部の型は、その分野を受け持つ UAIP の統合が判定します。書き込みに要る Capability は、その統合が決めます。統合が使えない間は、汎用のプロパティ書き込みがそれを確かめられないため、書き込みを断り、何も変えません。対象は次の型と、その派生クラス（Blueprint で作ったものを含む）です。
+一部の型は、その分野を受け持つ UAIP の統合が判定します。書き込みに要る Capability は、その統合が決めます。統合が使えない間は、汎用のプロパティ書き込みがそれを確かめられないため、書き込みを断り、何も変えません。次のクラスや構造体、その派生型、Blueprint で作ったクラスが対象の例です。
 
 | 分野 | 型 |
 |---|---|
@@ -296,19 +296,31 @@ UAIP 2.0.0 Pro の UE 5.8・5.9 では、定義表にあるツールに同等の
 | Sequencer | トラック |
 | Sound Cue | ノード |
 | EQS | Generator、Test |
-| Control Rig | Control Rig のクラス |
+| Chooser | 列、オブジェクトの Chooser、パラメータ |
+| Control Rig | Control Rig のクラス、RigVM のユニット、リグのコンポーネント |
 | Conversation | ノード |
 | Enhanced Input | Trigger、Modifier |
 | Mass | Trait、スポーンデータの Generator |
 | Pose Search | 特徴チャンネル |
-| StateTree | スキーマと、Blueprint で作るタスク・評価器・条件 |
+| StateTree | スキーマ、タスク、評価器、条件（Blueprint で作ったものを含む） |
+| UAF | アニメーションのユニットとトレイトの共有データ |
+| World Conditions | 条件の構造体 |
 
 - **書けるようにする方法。** 拒否には `Result.Reason` が付きます。値ごとの対処は[コマンド — 使えない統合と専用コマンドによる拒否](commands.md#使えない統合と専用コマンドによる拒否)を参照してください。多くの場合は、`UAIP.Core.ListIntegrations` を呼び、示されたプラグインを有効にしてエディタを再起動します。その後は型の Capability が通常どおり求められるので、プロパティを読み直して確認してください。使えない統合の型を書けるようにする Capability や設定はありません。
 - **統合が無くても判定できる型があります**（EQS など）。その書き込みはこの理由では断らず、今までどおり Capability を問います。
-- **参照へオブジェクトを入れる**場合も、書き込み先の型に関わらず確かめます。プロパティの名前と値を受け取る、他の分野のコマンドも同じです。確かめるのはオブジェクトのクラスです。参照を空にする書き込みは、この理由では断りません。
+- **参照へオブジェクトを入れる**場合も、書き込み先の型に関わらず確かめます。プロパティの名前と値を受け取る、他の分野のコマンドも同じです。参照先の型、ソフト参照のパス、構造体の中の型も確かめます。参照を空にする書き込みは、この理由では断りません。
 - **複製。** 既存のオブジェクトを複製する書き込みは、中に含まれるオブジェクトの型と、一緒に写る参照の先の型も確かめます。もう使われていない残り物の型も数えます。統合が使える場合も、その Capability を求めます。避けるには、クラスを指定して新しく作り、要る値だけを書いてください。
 - **デリゲート。** デリゲートに関数を束縛するときは、束縛先のオブジェクトの型を確かめます。統合が使える場合は、その Capability を求めます。
 - **参照を含むコンテナの書き直し**は、変えていない要素も「入れる」と数えます。変える要素だけを指定して書いてください。
+
+### 値や複製に含まれる型
+
+書き込む値に含まれる型と、編集する構造体の型を確認します。プロパティのパスの途中にある構造体も含みます。Control Rig・コンポーネント・Mass は、既にあるものの編集だけなら、その分野の独自の型に対する権限は要りません。参照に入れる場合は必要になることがあります。信頼するパッケージ名は、大文字と小文字を区別せず、名前全体で照合します。
+
+- **ソフト参照**。対象の型をその分野で判定する必要があり、その型が読み込まれていないときは、権限があっても先に型を読み込んでください。型が分かっていればアセット自体は未ロードでも構いません。まだ存在しない通常のアセットを指すパスも保存できます。後で同じパスに別の型のアセットが作られることがあります。確認できるのは書き込む時点の型だけです。
+- **複製**。複製元のソフト参照の型を確かめられないときは、既定で複製を断ります。後述の `AllowUndeterminedReferencesInCopies` を参照してください。この例外でも、判明した型の権限、統合の有効化、判定に必要な型の読み込みは省けません。
+- **読み込み**。型の判定だけのためにアセットを読み込むことはありません。Blueprint のオブジェクトのピンや CSV のハード参照など、書き込みの過程で参照を読み込むコマンドでは、書き込みを断る前に対象を読み込むことがあります。
+- **限界**。PCG の独自のノード設定の一部、クラスを直接指定する専用コマンド、公式ツールの直接実行、任意のスクリプト実行は、この判定で網羅できません。MetaSound の名前空間と登録元のモジュール名はどちらも登録者が申告するので、出自の証明には使えません。
 
 ### 専用コマンドで書くプロパティ
 
@@ -396,7 +408,7 @@ Material Instance では、いくつかの上書きの設定と、カーブア�
 | `LevelLoad` | エディタビューポートでのレベルオープン・新規作成 |
 | `EditorViewportControl` | Level Editor ビューポートカメラの操作 — `FocusOnActors`、`GetCameraTransform`、`SetCameraTransform`。UE 5.8 以前の `FocusOnActors` は `EditorInspect` も必要 |
 | `ActorComponentEdit` | **レベルに配置済みのアクター**に対するコンポーネントの追加・削除・付け替えと、そのプロパティの書き込み — `AddActorComponent`、`DeleteActorComponent`、`ReparentActorComponent`、`SetActorComponentProperty`。`ActorEdit` と分けてあるのは、変えるものが違うため — あちらはアクターそのものを動かし・消すもので、こちらはアクターが何でできていて、どう設定されているかを変えるもの。コンポーネントのプロパティの読み取り（`GetActorComponentProperty`）と一覧取得（`ListActorComponents`）には `EditorInspect` だけで足りる。値が参照や複合型である書き込みには、加えて `PropertyReferenceEdit` / `PropertyStructuredEdit` が必要 — どちらが要るかは先に `GetActorComponentProperty` を呼べば分かる |
-| `ComponentCustomTypeEdit` | そのクラスのコンポーネントの**インスタンス数が増える**操作で、かつそのクラスが `/Script/Engine` と `/Script/LiveLinkComponents` のいずれでも宣言されていない場合に、コマンド自身の Capability に**加えて**必要になる（プロジェクトの C++ が定義したコンポーネント、他プラグイン（Niagara などエンジン同梱プラグインを含む）が定義したもの、Blueprint 由来のコンポーネントクラスが該当）。該当する 3 コマンドが共有する — `AddActorComponent`（インスタンス側。`ActorComponentEdit` と併用）と `AddBlueprintComponent` / `DuplicateBlueprintComponent`（Blueprint / SCS 側。`BlueprintComponentEdit` と併用）。1 つの名前に統一しているのは、片方の経路にだけ付与しても、もう一方から同じクラスへ到達できてしまわないようにするため。⚠️ **Blueprint 側の 2 コマンドにとっては挙動の変更です** — 下の Note を参照。コンポーネントの削除・リネーム・付け替え・プロパティ書き込みは対象**外**（いずれもインスタンス数を増やさないため） |
+| `ComponentCustomTypeEdit` | そのクラスのコンポーネントの**インスタンス数が増える**操作で、かつそのクラスが `/Script/Engine` と `/Script/LiveLinkComponents` のいずれでも宣言されていない場合に、コマンド自身の Capability に**加えて**必要になる（プロジェクトの C++ が定義したコンポーネント、他プラグイン（Niagara などエンジン同梱プラグインを含む）が定義したもの、Blueprint 由来のコンポーネントクラスが該当）。該当する 3 コマンドが共有する — `AddActorComponent`（インスタンス側。`ActorComponentEdit` と併用）と `AddBlueprintComponent` / `DuplicateBlueprintComponent`（Blueprint / SCS 側。`BlueprintComponentEdit` と併用）。1 つの名前に統一しているのは、片方の経路にだけ付与しても、もう一方から同じクラスへ到達できてしまわないようにするため。⚠️ **Blueprint 側の 2 コマンドにとっては挙動の変更です** — 下の Note を参照。このようなコンポーネントやクラスを参照に入れる場合にも、複製を含めてこの権限が要ります。既存のコンポーネントの削除・リネーム・付け替え・編集だけなら要りません。 |
 | `PropertyEdit` | 詳細パネル経由でのアクター / アセットプロパティの読み書き（`GetActorProperty`、`SetActorProperty`、`GetAssetProperty`、`SetAssetProperty` など）。⚠️ `SetAssetProperty` は、専用のコマンドが扱う Blueprint の中のオブジェクト — ウィジェット、ウィジェットのスロットやアニメーション、Blueprint で追加したコンポーネント、コンポーネントの構成、グラフやノード、クラスの既定値 — を書かなくなった。このため `PropertyEdit` で `WidgetPropertyEdit`・`BlueprintComponentEdit`・`BlueprintGraphEdit` など、それらのコマンドの Capability を迂回することはできない。拒否のメッセージが使うべきコマンドを示す。[コマンド — UAIP.Editor.Property](commands.md#uaipeditorproperty) を参照。シーケンスの中の部品（セクション・トラックなど）を書くには、Sequencer の Capability も必要です — [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) |
 | `PropertyReferenceEdit` | 値がオブジェクト / クラス / ソフト / ウィーク / レイジー / インターフェース参照、デリゲート、フィールドパスであるか、それらを（どの深さであれ）内包するプロパティの書き込み。参照を空にする操作にも必要 — 依存関係を付けることと外すことは同じ種類の変更であるため |
 | `PropertyStructuredEdit` | 組み込みの値カタログ外の構造体・配列・セット・マップ・オプショナル・固定長配列の書き込みと、値全体を置き換える代わりにコンテナの要素 1 つを操作すること |
@@ -483,7 +495,7 @@ Engine 本体の `UAF` プラグインが必要で、無効な場合は以下の
 |---|---|
 | `UAFGraphEdit` | UAF アセットのグラフ・変数・コンパイル編集（`AddUAFGraphNode` / `RemoveUAFGraphNode` / `ConnectUAFPins` / `DisconnectUAFPins` / `SetUAFPinValue` / `AddUAFVariable` / `RemoveUAFVariable` / `AddUAFEventGraph` / `ArrangeUAFGraph` / `CompileUAFAsset`） |
 | `UAFCustomTypeEdit` | 追加・接続・切断・削除操作が対象とする RigVM Unit 構造体またはアニメーション Trait が、フレームワーク自身のパッケージ由来でないとき必要 — オプションの UAF サブプラグイン・プロジェクトモジュール・その他このセット外から提供された型。`GetAvailableUAFUnitStructs` と `GetAvailableUAFTraits` は各エントリに必要な Capability を報告する |
-| `UAFReferenceEdit` | `SetUAFPinValue` がピンへオブジェクト参照・クラス参照を書き込むとき必要 — ピン自身の宣言型、またはその型グラフのどこかで参照を宣言する構造体のいずれか |
+| `UAFReferenceEdit` | `SetUAFPinValue` と `AddUAFVariable` で、オブジェクトやクラスへの参照、ソフト参照のパス、型を選べる構造体を含み得る型に必要です。変数の型の制限は引き続き適用されます。 |
 
 #### Geometry Collection（Chaos Destruction）編集
 
@@ -1223,7 +1235,7 @@ CommonUI のコマンド（[`UAIP.Runtime.CommonUI`](commands.md#uaipruntimecomm
 | Capability | 必要プラグイン | 有効になる操作 |
 |---|---|---|
 | `MetaSoundGraphEdit` 🧩 | `Metasound` | MetaSound グラフへのノード追加・削除・接続 |
-| `MetaSoundCustomTypeEdit` 🧩 | `Metasound` | このドメインが従来からノードを受け入れてきた 4 つの Namespace（`UE` / `Metasound` / `MetasoundStandardNodes` / `MetasoundEditor`）の外から来たノードクラス — プロジェクトやプラグインのモジュールが独自の Namespace で登録したクラス、**および MetaSound アセット自身がグラフクラスとして登録される際のクラス（参照先のサブグラフやプリセット対象はこれとして現れます）** — に対して、`MetaSoundGraphEdit` に**追加で**必要になります。そのクラスを名指しする `AddMetaSoundNode`、および対象ノードがそのクラスである `RemoveMetaSoundNode` / `ConnectMetaSoundPins` / `DisconnectMetaSoundPins` / `SetMetaSoundNodeProperty` をゲートします。⚠️ **サブグラフ・プリセットのノードは構成上必ずこれに該当するため、この Capability を持たないセッションではどちらかを使っているグラフを編集できません。サブグラフの再利用が常態ではない他のゲート対象ドメインより、この影響は大きく出ます。** `CompileMetaSound` はこの Capability を要求せず、各 mutation コマンドが変更後に行う暗黙の再登録も要求しません。したがって、そうしたノードを**含むだけ**のアセットは従来どおりコンパイルできます。必要かどうかはリクエストが名指ししたクラス（またはノードから読み取ったクラス）で決まりコマンドでは決まらないため、ハンドラーの宣言された `RequiredCapabilities` には現れません。このドメインに「危険な型」用の独立した Capability はありません — MetaSound ノードはレジストリエントリが記述する固定の信号処理を評価するだけで、リクエストが持ち込んだコードは実行しないためです。[コマンドリファレンス — UAIP.Editor.MetaSound](commands.md#uaipeditormetasound-) を参照 |
+| `MetaSoundCustomTypeEdit` 🧩 | `Metasound` | このドメインが従来からノードを受け入れてきた 4 つの Namespace（`UE` / `Metasound` / `MetasoundStandardNodes` / `MetasoundEditor`）の外から来たノードクラス — プロジェクトやプラグインのモジュールが独自の Namespace で登録したクラス、**および MetaSound アセット自身がグラフクラスとして登録される際のクラス（参照先のサブグラフやプリセット対象はこれとして現れます）** — に対して、`MetaSoundGraphEdit` に**追加で**必要になります。UE 5.8・5.9 では、一覧の名前空間でも登録元が信頼するエンジンモジュールであることを確かめます。登録元が不明な場合も、エンジンの Input・Reroute・Audio Analyzer を除きこの権限が要ります。UE 5.7 は名前空間だけで判定します。そのクラスを名指しする `AddMetaSoundNode`、および対象ノードがそのクラスである `RemoveMetaSoundNode` / `ConnectMetaSoundPins` / `DisconnectMetaSoundPins` / `SetMetaSoundNodeProperty` をゲートします。⚠️ **サブグラフ・プリセットのノードは構成上必ずこれに該当するため、この Capability を持たないセッションではどちらかを使っているグラフを編集できません。サブグラフの再利用が常態ではない他のゲート対象ドメインより、この影響は大きく出ます。** `CompileMetaSound` はこの Capability を要求せず、各 mutation コマンドが変更後に行う暗黙の再登録も要求しません。したがって、そうしたノードを**含むだけ**のアセットは従来どおりコンパイルできます。必要かどうかはリクエストが名指ししたクラス（またはノードから読み取ったクラス）で決まりコマンドでは決まらないため、ハンドラーの宣言された `RequiredCapabilities` には現れません。このドメインに「危険な型」用の独立した Capability はありません — MetaSound ノードはレジストリエントリが記述する固定の信号処理を評価するだけで、リクエストが持ち込んだコードは実行しないためです。[コマンドリファレンス — UAIP.Editor.MetaSound](commands.md#uaipeditormetasound-) を参照 |
 | `DataflowGraphEdit` 🧩 | `Dataflow` | Dataflow グラフへのノード追加・削除・接続、ノードプロパティの取得・設定 |
 | `DataflowReferenceEdit` 🧩 | `Dataflow` | Dataflow ノードの、あらゆる種類の参照プロパティ（オブジェクト / クラス / ソフト / ウィーク / レイジー / インターフェース参照、デリゲート、フィールドパス。構造体・コンテナに内包されたものを含む）への書き込み。`DataflowGraphEdit` に**追加で**必要で、構造体・コンテナにはさらに `PropertyStructuredEdit` が必要。ハード参照の参照先は既にロード済みでなければならず（書き込みが副作用でアセットをロードすることはない）、ソフト参照はアセットレジストリに対して検証される。グラフが指すアセットを差し替えられるため独立した権限としている |
 | `ClothAssetEdit` 🧩 | `ChaosClothAsset` | Chaos Cloth Asset の作成・変換、legacy Clothing Asset の作成、Skeletal Mesh セクションへのバインド/解除、Weight Map 頂点値の設定、Import ノードへのインポート元メッシュ参照設定（いずれも破壊的操作） |
@@ -1748,6 +1760,7 @@ AllowRuntimePasswordFieldWrite=False
 AllowPasswordFieldRead=False
 AllowRuntimePasswordFieldRead=False
 AllowSecretValueRead=False
+AllowUndeterminedReferencesInCopies=False
 AllowToolsetErrorText=False
 AllowSecretValuesInFingerprints=False
 AllowInputModeBypass=False
@@ -1797,6 +1810,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `AllowPasswordFieldRead` | `False` | `SnapshotUI` が、エディタの UI のパスワード欄と、パスワード欄かどうか判定できない欄の平文を返せるようにします（`EditorWidgetPasswordTextRead` も必要）。`AllowRuntimePasswordFieldRead` とは独立。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-password-field-read=True` |
 | `AllowRuntimePasswordFieldRead` | `False` | `DumpGameViewportWidgetTexts` が、実行中のゲームの UI のパスワード欄と、パスワード欄かどうか判定できない欄の平文を返せるようにします（`RuntimeWidgetTextRead` と `RuntimeWidgetPasswordTextRead` も必要）。`AllowPasswordFieldRead` とは独立。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-runtime-password-field-read=True` |
 | `AllowSecretValueRead` | `False` | `IncludeSecretValues` を受け付けるコマンドが、秘密の設定値の平文を返せるようにします（`SecretValueRead` も必要）。起動時に読まれ、再読み込みはできません。CLI フラグ：`-uaip-policy-allow-secret-value-read=True`。[秘密値の平文での読み取り](#秘密値の平文での読み取り) を参照 |
+| `AllowUndeterminedReferencesInCopies` | `False` | 型を確かめられないソフト参照を含む複製を認める場合だけ、`DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` で `True` にします。複製元に既にある参照だけが対象です。変更後にエディタを再起動してください。有効なときは起動時に警告を記録します。 |
 | `AllowToolsetErrorText` | `False` | 解除できる Toolset の書き込みブリッジが、固定文の代わりにエンジン自身の失敗文を返せるようにします。起動時に読まれ、再読み込みはできません。**ini で設定**（専用の CLI フラグもコンソール変数もありません。表の下の注を参照）。オンにすると、失敗の応答に秘密の新しい値が出ることがあります — [Toolset の失敗文](#toolset-の失敗文) を参照 |
 | `AllowSecretValuesInFingerprints` | `False` | Subsonic のアクションの指紋（`ActionFingerprint` / `ActionsFingerprint`）に、秘密のプロパティの値を含めます。ただし `SecretValueRead` も持つセッションでだけです。起動時に読まれ、再読み込みはできません。**ini で設定**（専用の CLI フラグもコンソール変数もありません。表の下の注を参照）。`AllowSecretValueRead` とは独立です。オンにすると、`SecretValueRead` を持つセッションが指紋から秘密の値を割り出せるようになります — [Subsonic の指紋と秘密の値](#subsonic-の指紋と秘密の値) を参照 |
 | `AllowInputModeBypass` | `False` | Inject 系コマンドの `BypassInputMode=true` を許可 |
@@ -1815,7 +1829,7 @@ AllowProjectNetDriverNetModeQuery=False
 | `DeniedCommands` | 空 | 完全修飾名で指定したコマンドをブロック。改名したコマンドは、旧い名前と新しい名前のどちらを書いても両方をブロックする（[詳細](#改名したコマンドの-deniedcommands-と-starvedtickallowlist)）。ブロックされたコマンドは `ListCommands` の既定応答からは隠れ、`HiddenReasons.DeniedCommand` に計上される。`IncludeUnavailable=true` を指定すると `Available: false`・`UnavailableReason: "DeniedCommand"` として明示的に列挙できる。`DescribeCommand` では常に表示される ここに `DumpOutputLog` を入れても WebSocket のログのストリームは止まりません。`AllowLogDump` を使ってください |
 | `AllowCapabilityReload` | `False` | `UAIP.Core.ReloadCapabilities` を有効化（再起動不要で設定反映）。`FabUnisolatedAssetCreate` も許可する場合、導入した商品が権限の設定を書き換えると、次の再読み込みで反映されます。再読み込みの前に差分を確認してください（[公式の Fab ツールでの導入](#公式の-fab-ツールでの導入)） |
 
-**CLI フラグのないキー。** `AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory`・`AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
+**CLI フラグのないキー。** `AllowUndeterminedReferencesInCopies`・`AllowToolsetErrorText`・`AllowSecretValuesInFingerprints`・`AllowedCapabilities`・`DeniedCapabilities`・`DeniedCommands`・`AllowCapabilityReload`・`AllowedArtifactDirectory`・`ExternalTraceDirectory`・`AdditionalReadDirectories`・`AdditionalWriteDirectories`・`AdditionalPythonScriptDirectories` には `-uaip-policy-*` フラグがないので、クライアントが実行中に送る値では変えられません。エディタを起動する人は、Shipping 以外のビルドでエンジン標準の `-ini:` 引数（例: `-ini:UAIP:[UAIP.SafetyPolicy]:+AllowedCapabilities=GameFeatureCreate`）を使えば、どれも設定できます。MCP Bridge は、エージェントが渡す起動引数（`EditorExtraArgs`）の `-ini:UAIP:` を拒否するので、エージェントがこれで自分の権限を広げることはできません（`allow_reload_uaip_ini_override` を `true` にして Bridge を起動した場合を除く。[MCP Bridge → 設定リファレンス](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/blob/main/docs/ja/configuration.md#ブリッジの起動時にだけ読まれる設定)を参照）。
 
 ### コマンドが読み・書き・実行できるディレクトリ
 

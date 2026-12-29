@@ -74,6 +74,10 @@ The free demo (GitHub Releases) and Pro (Fab) **always share the same version nu
 
 ### UAIP Plugin 2.0.0 — Unreleased
 
+- ⚠️ **Writes now check the types they introduce and the structs they edit.** This includes nested values, soft references, pin and variable defaults, CSV cells and object copies. Follow the capability named in the refusal. For example, referring to a component outside `/Script/Engine` and `/Script/LiveLinkComponents` (including Niagara, UMG and Paper2D) needs `ComponentCustomTypeEdit`. UAF values that can hold soft paths or dynamically selected structs need `UAFReferenceEdit`. On UE 5.8 and 5.9, MetaSound also checks the registering module when deciding whether to require `MetaSoundCustomTypeEdit`.
+- ⚠️ Load a type that a domain must check before writing a soft reference to it, even if you hold the capability. A copy can fail on a reference already in its source. See [Safety](safety.md) for the narrow exception `AllowUndeterminedReferencesInCopies`. An unreadable value in a CSV column that can carry a reference or type now stops the whole import.
+- ⚠️ Read back pin and variable defaults before comparing them with the input. Struct text can change to use full reference paths. Blueprint rejects nonempty `FInstancedStruct` and PropertyBag values and set `TOptional` values in struct pins because compilation loses their contents. Direct reference defaults on Blueprint variables now accept a full object path or `None`.
+
 - `DescribeCommand` now lists `ConditionallySensitiveParams`. Command records mask those values unless the handler verifies every value sent. Extension authors should declare the write paths and check all supplied values.
 - For a secret key, `SetConfigValue` masks `NewValue` even when no previous value exists. A successful `DryRun` always returns one masked `WouldChange` entry for that key. Use `MaskedFields` to identify hidden values.
 
