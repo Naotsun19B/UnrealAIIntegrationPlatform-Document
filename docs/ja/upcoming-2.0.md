@@ -165,10 +165,10 @@
 - **2.0.0:** 応答は、書き込みが実際にしたことから観測した `Changed` などの値を持ちます。
 - **移行:** これらの印を、何かが変わった証拠として扱わないでください。`Changed` が返るようになったら、それを読んでください。
 
-### ⚠️ 破壊的変更: 「値がない」ことを、空文字列・`null`・`Unknown` で表さなくなります
-- **現在:** 応答は、「なし」を空文字列（例: エディタの状態の `ActiveTabId`）で、判定できない値を `null` や `Unknown` で書きます。例: Chooser のセルのコマンドの `Value: null` や、Control Rig の `Content: null` が含まれます。
-- **2.0.0:** そのキーを省きます。
-- **移行:** キーがないことを「なし」または「不明」として扱ってください。
+### ⚠️ 破壊的変更: 「値がない」は `null` で表し、判定できない値はキーを省きます
+- **現在:** 応答の「なし」と「判定できない」の書き方がそろっていません。例: エディタの状態の `ActiveTabId` は、アクティブなタブがないと空文字列です。読み取れない Chooser のセルは `Value: null` になり（`GetChooserTableRow`）、Control Rig の `GetComponent` は内容を JSON にできないと `Content: null` を返します。判定できない値を `Unknown` と書く応答もあります。
+- **2.0.0:** 2 つを別の書き方にします。「なし」は、単数の値なら `null`、一覧なら空の配列、件数なら `0` です。空文字列は「なし」を表さなくなります。読み取りで値を判定できないときは、そのキーを省き、`IsDegraded: true` を返して、キーの名前を `Limitations[].Fields` に載せます。`null` や `Unknown` で「判定できない」を表すことはなくなります。結果の全体を判定できないときは、空の成功を返さず、コマンドが失敗します。下の「意味のない件数を返さなくなります」のキーは例外で、情報を持たないときは省きます。
+- **移行:** `null`・空の配列・`0` は「なし」として読んでください。`Limitations[].Fields` に名前があるキーは、「なし」ではなく「判定できない」として扱ってください。
 
 ### ⚠️ 破壊的変更: Insights の `Warnings` の形が変わります
 - **現在:** `StartTrace` などの Insights のコマンドは、`Warnings` を `{Code, Message}` の配列で返します。
@@ -224,6 +224,11 @@
 - **現在:** 成果物の本体には `b` の接頭辞付きのキーや、キャメルケースのキー（`GetAllCachedItems` など 4 か所）があります。本体の変更の印は `Changed` と綴りが違い、時間は 5 つの名前のいずれかで返ります。
 - **2.0.0:** キーは応答と同じ綴りに従い、変更の印は `Changed`、時間はそれぞれ 1 つの名前になります。例: `PropertyMutationParams` は `Changed` を返します。
 - **移行:** 2.0.0 へ移るときに、成果物の本体を読むコードを更新してください。
+
+### ⚠️ 破壊的変更: StateTree と WorldConditions の読み取りから `IsDegraded`・`IsRedacted`・`Degraded` を削除します
+- **現在:** Play セッション中に縮退モードで動く StateTree の読み取りは `IsDegraded` を返します。`GetWorldConditionInfo` は `IsRedacted` と `Degraded` を返します。
+- **2.0.0:** これらのキーを削除します。読み取りは、Play セッション中もその外と同じ応答になります。
+- **移行:** これらのキーを読むのをやめてください。秘密の値には `IsMasked` が付きます。
 
 ## ErrorCode と拒否
 
@@ -357,6 +362,16 @@
 - **2.0.0:** アセットが無いか、NiagaraSystem ではないときは `NotFound` を返します。NiagaraSystem があって修正が当たらないときは、従来どおり成功で `Applied: false` を返します。
 - **移行:** `NotFound` はアセットのパスか種類の誤りとして扱ってください。
 
+### ⚠️ 破壊的変更: `SetMetaSoundNodeProperty` は、入力が受け付けない値を拒否します
+- **現在:** 入力のデータ型が受け付けない種類の値（`Float` の入力への `String` など）は書き込まれて成功しますが、エンジンはその値を使いません。
+- **2.0.0:** 何も書かずに `InvalidParams` で拒否します。`Bool`・`Int32`・`Float` の入力は `Bool`・`Int`・`Float`、`Time` は `Float` だけ、`Trigger` は `Bool` と `Int`、`String` は `String` だけ、列挙型は 4 種類すべて（望ましいのは `Int`）を受け付けます。`WaveAsset` と配列の入力は、このコマンドでは書けません。`Audio` の入力は接続で値を受け取ります。
+- **移行:** 入力が受け付ける種類を送ってください。アセットと配列の入力は、MetaSound エディタで設定するか、ノードの出力を接続してください。
+
+### ⚠️ 破壊的変更: `SetMetaSoundNodeProperty` は、すべての入力で文字列 `***` を拒否します
+- **現在:** `***` を含む値は、書き込み先が秘密、または秘密でないと判定できないときに拒否します。ほかの書き込み先には書き込みます。
+- **2.0.0:** `***` そのもの、または `(Address=***)` のように `***` を値として含む `StringValue` は、入力のデータ型や名前に関わらず `Result.Reason: MaskPlaceholderValue` で拒否します。`AllowMaskPlaceholderValue` で保存できるのは、`String` を受け付ける入力だけです。
+- **移行:** 値を変えないなら書き込みを省いてください。文字列の入力にその文字列自体を保存するときは、`AllowMaskPlaceholderValue` を付けてください。
+
 ## 識別子と参照
 
 ### ⚠️ 破壊的変更: 応答の識別子は、パラメータと同じ形・同じキー名になります
@@ -405,8 +420,13 @@
 ### ⚠️ 破壊的変更: 旧い秘密マスクのキー 3 種を削除します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `SetSettingsValues` は変更のエントリに `MaskedReason` を返し、4 つの StateTree コマンド（`GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators`）は `MaskedDueToPolicy`（常に `false`）を返し、DataRegistry の `GetItems`・`GetAllCachedItems`・`AcquireItems` は `MaskedFieldCount` を返します。
-- **2.0.0:** 3 つのキーを削除し、両方を返す期間は設けません。印は `IsMasked`・`MaskedFields`・`UnverifiedMaskedFields` です。DataRegistry のコマンドと `SetSettingsValues` の変更のエントリに、`IsMasked` と `MaskedFields` が加わります。
-- **移行:** 今返っているところでは `IsMasked` と `MaskedFields` を読んでください。`MaskedDueToPolicy` は無視してください。
+- **2.0.0:** 3 つのキーを削除し、両方を返す期間は設けません。印は `IsMasked`・`MaskedFields`・`UnverifiedMaskedFields` です。DataRegistry のコマンドと `SetSettingsValues` の変更のエントリに、`IsMasked` と `MaskedFields` が加わります。4 つの StateTree コマンドは扱いが違います。クラス名を伏せなくなるので、`MaskedDueToPolicy` も `IsMasked` も返しません。`GetStateNodeProperty` と `GetStateTreeParameters` の `IsMasked` は残ります。
+- **移行:** 今返っているところでは `IsMasked` と `MaskedFields` を読んでください。ただし 4 つの StateTree コマンドでは、クラス名はいつでも読めて、`null` はノードにクラスが無いことを表します。`MaskedDueToPolicy` は無視してください。
+
+### ⚠️ 破壊的変更: MetaSound・StateTree・WorldConditions の読み取りは `<redacted>` を返さなくなります
+- **現在:** `GetMetaSoundInfo` は、文字列とオブジェクトの入力に `"<redacted>"` を返します。StateTree の読み取りは、Play セッション中はクラス名を `"<redacted>"` に置き換え、遷移先のステートの id を省きます。`GetWorldConditionInfo` は、`FWorldConditionContextDataRef` のプロパティの値を伏せます。
+- **2.0.0:** 秘密でない値を返し、これらの応答と成果物に `<redacted>` という文字列は出なくなります。MetaSound の `DefaultValue` は、文字列・`null`・配列のどれかです。アセットはパス、空の参照や失われた参照は `null`、配列は JSON の配列になります。秘密の値（すべての文字列を含みます）は `"***"` と `IsMasked: true` になり、平文は通常の 3 つの許可がそろえば `IncludeSecretValues` で返ります。StateTree の読み取りは、Play セッション中もその外と同じ応答になり、クラス名は文字列か、クラスの無いノードでは `null` です。コンテキストデータの参照は `(Name="Actor",Index=255)` のような文字列です。ログや監査記録で値を隠す `<redacted>` は変わりません。
+- **移行:** `<redacted>` との比較をやめてください。伏せた値は `IsMasked` で見分け、`null` と配列を受け付けてください。
 
 ### ⚠️ 破壊的変更: 名前と値の対応表の中の値が、それぞれ `IsMasked` を持ちます
 - **現在:** `DumpMassEntityConfig` は `OwnTraits[]` の `Properties` を対応表で返し、何かをマスクしたときは、その隣に `IsMasked: true` と `MaskedFields` を置きます。`GetWidgetProperties`（`Properties`）・`SetWidgetProperties`（`PreviousValues`）・`GetSlotProperties` は `MaskedFields` だけを返します。
@@ -1033,6 +1053,10 @@
 - **1.3.0 の告知:** `UAIP.Core.ListPlugins` は非推奨で、将来のリリースで削除される予定です。
 - **現在:** このコマンドは 2.0.0 でも 1.x の形のまま残ります。`DeprecationWarning` は、代わりに使う `UAIP.Runtime.Engine.Plugin.ListPlugins` を示すだけになります。削除の告知はしません。[Deprecation 方針](changelog.md#deprecation-方針基本削除しない)を参照してください。
 
+### StateTree のノード一覧は `MaskedDueToPolicy` と一緒に `IsMasked` も無くなります
+- **1.3.0 の記述:** StateTree の応答から `MaskedDueToPolicy` を削除するので、代わりに `IsMasked` を読んでください。
+- **現在:** `GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators` は、何も伏せなくなるため、2.0.0 ではどちらのキーも返しません。「秘密の値」を参照してください。
+
 ## 更新履歴
 
 - 2026-11-27: このページを作成しました。
@@ -1062,5 +1086,7 @@
 - 2026-12-22: 統合が使えないために型を判定できないオブジェクトへの書き込みの拒否と、オブジェクトの複製やデリゲートの束縛をする書き込みに求める Capability を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
+- 2026-12-23: MetaSound・StateTree・WorldConditions の読み取りの変更（`<redacted>` の廃止、値の形の変化、削除するキー）と、`SetMetaSoundNodeProperty` の書き込みの変更、StateTree の 4 つのノード一覧から `IsMasked` が無くなることを追加しました。
+- 2026-12-23: 「値がない」の項目を直し、「なし」（`null`・空の配列・`0`）と判定できない値（キーを省く）を分けて書きました。
 - 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
