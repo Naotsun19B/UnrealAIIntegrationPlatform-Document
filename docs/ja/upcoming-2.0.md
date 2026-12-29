@@ -704,7 +704,7 @@
 
 ### ⚠️ 破壊的変更: 参照に入れる型にも、その分野の Capability が要ります
 - **現在:** `SetAssetProperty` など同型のコマンドで参照へ書き込むクラスのうち、ドメイン自身の Capability（`PropertyReferenceEdit` に加えて `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`）を確かめるのは、`UAIP.Editor.Material` のものだけです。
-- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。構造体の中の値、ソフト参照、ピンと変数の既定値、CSV の値も確認します。`/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る型には `UAFReferenceEdit` が要ります。
+- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。構造体の中の値、ソフト参照、ピンと変数の既定値、CSV の値も確認します。`/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る型には `UAFReferenceEdit` が要ります。 Niagara の `AddSetParameterEntry`・`AddSetParametersModule`・`AddUserVariables`・`SetStackInputData`・`SetRendererData`・`SetSystemData`・`SetEmitterData` を `Toolset.*` から直接呼ぶ場合も、委譲前に個別の UAIP コマンドと同じ型判定を行います。
 - **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。その分野で判定が必要な型へのソフト参照を書き込むときは、権限があっても先に型を読み込んでください。
 
 ### ⚠️ 破壊的変更: ピンや変数の既定値が別の形で保存されることがあります
