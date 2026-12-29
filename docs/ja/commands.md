@@ -42,6 +42,54 @@ UAIP は 1355 個の **UAIP コマンド**（プラグイン本体が直接提�
 - この確認は、権限・安全ポリシー・実行ガード・引数の検査の後、最後に行います。ここで拒否した呼び出しは実行しないので、何も変わりません。複数の操作を受け取るコマンドは、全体を拒否します。
 - キューに入れた呼び出しは、投入時ではなく実行の直前に確かめます。受け付けられた呼び出しが、この拒否で終わることがあります。シナリオは手順ごとに確かめます。
 - 拒否の文は、`LOCTABLE` の表の ID が原因であることを示します。`NotAllowed` の文は、書いたものとは別のアセット（リダイレクトの先や、レベルのアクターが使うアセット）の名前を示すことがあります。呼び出しの値を秘密として伏せるときは、アセットの名前を載せません。
+- 次のコマンドの拒否の文は、原因の場所も示します。`AddComponent`・`SetComponentContent` はコンポーネントと欄の名前、`ImportDataTableFromCSV` はセルの行と列の番号です。欄やセルを特定できないとき（内容の形が壊れている、型に無い欄がある、内容以外の引数が原因である場合など）は、特定できないと示し、アセットの名前を載せません。原因が秘密の値か、秘密でないと判定できない値の場合は、場所は示しますが、アセットの名前は載せません。呼び出しの値を秘密として伏せるとき、`AddComponent`・`SetComponentContent` はコンポーネントと欄の名前も載せません。
+
+### 引数の外から取り込む文字列
+
+操作によっては、呼び出しに書いていない文字列も取り込みます。アセットや設定に保存済みの値、ファイルの中身、Asset Registry のタグ、クリップボードです。UAIP はこれらも、何かを変更する前に、[引数の中の `LOCTABLE` の参照](#引数の中の文字列テーブル参照loctable)と同じ基準で確かめます。ファイルとクリップボードでは、中身に直接書かれたアセットのパスも確かめます（説明文の中に書かれたパスも含みます）。普通の文字列と、安全に読み込める参照はこれまでどおりで、成功した応答の形も変わりません。
+
+この表の「公式ツール」は、`Toolset.<Toolset>.<Tool>` のコマンドと Toolset ブリッジの両方を指します。
+
+| 操作 | 確かめるもの |
+|---|---|
+| `SetBlueprintComponentProperty`・`SetBlueprintVariableDefault`・`SetBlueprintDefault` | 配置済みのインスタンスなどへ反映される、書いた後の値 |
+| ControlRig の `DuplicateNode`・`ChangeVariableType`・コンポーネントの追加と変更 | 複製するノードの値、変数の今の既定値、コンポーネントの書いた後の内容 |
+| ControlRig の `RenameComponent`・`ReparentComponent`・`RemoveComponent`・`RemoveDynamicsChain`・`RemoveComponentFromDynamicsSolver` | 対象を指しているために書き直される、ほかのコンポーネントの内容 |
+| `ExtractWidgetToUserWidget` | 取り出すウィジェットの値 |
+| `GetAssetTags` | タグの値。呼び出しは断りません（[UAIP.Editor.Assets](#uaipeditorassets) のコマンドの説明を参照） |
+| `ImportDataTableFromCSV` | `LOCTABLE` の参照に加えて、`CsvContent` のセルに直接書かれたアセットのパス。Merge モードで残る既存の行は、パスの確認の対象外です |
+| 公式ツール: CSV の取り込み、Sequencer の貼り付け | ファイルかクリップボードの中身の、参照とアセットのパス |
+| 公式ツール: データテーブルの行の編集、設定とプロパティの変更 | 変更と一緒に取り込み直される今の値 |
+| 公式ツール: プロパティを既定値に戻す操作 | 戻す先の既定値 |
+| 公式ツール: ウィジェットの移動・置き換え、ControlRig の変数の型の変更、Niagara の問題の自動修正 | 移すウィジェットの配置の値、変数の今の既定値、システムが持つテキスト |
+| 公式ツール: アセットのタグの読み取り | タグの値。要求全体を断り、UAIP の `GetAssetTags` を案内します |
+| 公式ツール: テクスチャの読み取りと書き出し、アセットの画像の取得 | ツールが内部で読む、対象のアセットのタグの値 |
+
+引数の外から取り込む文字列を事前に集められないツールは、既定で断ります。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。
+
+**確かめる範囲**　配列の要素を書くと、配列の全体を確かめます。構造体の欄を 1 つ書くときは、その欄だけを確かめ、隣の欄は見ません。配列や構造体を丸ごと書くときは、書いた値の全体を確かめます。反映される先が無いか、今と同じ値を書くだけなら、書く値が安全であれば通ります。公式ツールは、同じデータテーブルのほかの行、同じ設定の残りの要素、移すウィジェットの配置の値も確かめ、直そうとしている値そのものが原因でも断ります。
+
+**断られた値の直し方**　UAIP のコマンドで安全な値に書き換えます。既定値を直接書き換える、配列の危険な要素だけを置き換える・消す、配列や構造体を丸ごと置き換える（複数の値を 1 度で直せます）といった方法です。コンポーネントは、該当する欄だけを渡します。読んだ内容の全体を文字列で書き戻すと、変えていない保護された欄が変わったとみなされ、権限が足りずに断られることがあります。データテーブルの行は、行の名前ではなく 1 から数えた番号で、CSV のセルは行と列の番号で示します。
+
+**断ったときに残るもの**　断った呼び出しは、値・構造・未保存の印・元に戻す操作とやり直す操作の履歴のどれも変えません。例外は 2 つあり、どちらも既定値の変更で、やり直す操作の履歴だけが消えることがあります。親から受け継いだコンポーネントの値を、その Blueprint で初めて上書きする場合と、値を書いた直後に書き込み先がその値を危険にした場合です。
+
+**秘密の値**　原因が秘密の値か、秘密でないと判定できない値の場合と、クリップボード、`ExtractWidgetToUserWidget` で取り出すウィジェットの値では、UAIP の拒否・失敗の文とログは場所だけを示し、文字列と参照先のアセットは示しません。
+
+| `ErrorCode` | 場合 | 対処 |
+|---|---|---|
+| `NotAllowed` | 参照かパスが、UAIP が読み込みを断るアセットを指している | 文が示す値か、アセットを直す |
+| `NotAllowed` | CSV ファイルを別のプログラムが書き込み用に開いているか読めない、またはエディタで `file.allowdeleteopenfiles` が有効 | プログラムを閉じる、または設定を戻す |
+| `TooManyRequests` | エディタ起動後の最初のアセットスキャンが終わっていない。Niagara の自動修正では、システムのコンパイルが済んでいない | スキャンの終了を待つか、システムをコンパイルして終了を待ち、同じ要求を送り直す |
+| `InvalidParams` | 表の ID が 1,023 文字より長いか、指すアセットを 1 つに決められない。参照が多すぎるか入れ子が深く、確かめられない | ID を直すか、対象を小さく分ける。既にあるアセットが大きすぎる場合は、UAIP のコマンドかエディタで直す |
+| `InvalidParams` | CSV ファイルが 8 MiB より大きい、または場所の書き方を受け付けられない（ネットワークのパス、Windows の予約された名前） | ファイルを分けるか、手元のドライブに置く |
+| `InvalidParams` | クリップボードが空か 8,388,608 文字より長い、または貼り付ける文字列の引数を省いた | 小さく分けてコピーする。クリップボードを使うときは空文字列を渡す |
+| `InvalidParams` | 公式ツールの引数から扱う対象を決められない（JSON のオブジェクトでない、大文字小文字だけが違う引数名の重複、値の型の違い、アセットの種類の違い）。またはツールに渡す内容が 32 MiB を超える | 文が示す引数を直すか、作業を分ける |
+| `NotFound` | CSV ファイル、または引数が指すアセットが無い | パスを直す |
+| `PolicyViolation` | ツールが取り込む文字列を UAIP が確かめられない（`Result.Reason: ToolTextIntakeUnchecked`） | [UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照 |
+| `AbilityUnavailable` | ツールが登録されていないか、そのツールの確認の部品が読み込まれていない | ツールが属するプラグインを有効にする |
+| `InternalError` | UAIP に同梱したツールの一覧を読めない。公式ツール、外部のツール、プロジェクトのツールはどれも動かず、設定でも許せない | インストールを直す |
+
+候補が 1,000 件を超える場合など、原因を絞り込めないときは、断ったことだけを示します。
 
 ## 凡例
 
@@ -65,6 +113,8 @@ UAIP 2.0.0 Pro の Win64 UE 5.8・5.9 では、ツールごとに 1 つのコマ
 まず `ErrorCode` を確認します。`Result.Toolset` と `Result.Tool` は登録時の綴りを保ち、`Result.Result` は JSON の型を維持します（明示的な戻り値がない場合は `null` になります）。画像や 64 KiB を超える結果はアーティファクト（添付）も確認してください。マスクを検証できない場合は `***` と `UnverifiedMaskedFields` が返ることがあります。必須の保護を完了できなければ `ExecutionFailed` になります。タイムアウト後も処理が継続する場合があるため、再試行前に変更先を確認してください。
 
 **Stable** の契約範囲は完全名の規則（`Toolset.<Toolset>.<Tool>`、衝突時は接頭辞の直後に識別子を追加）、入力と出力のエンベロープ、拒否コードと `Reason` です。上流の名前・引数・戻り値の形は UE のバージョンによって変わります。[Toolset の権限](safety.md#toolset)も参照してください。
+
+引数の外から文字列を取り込むツールのうち、UAIP が実行前に確かめられないものは、既定で `PolicyViolation`・`Result.Reason: ToolTextIntakeUnchecked` で断ります。運用者はツールを 1 件ずつ許可できます（[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)）。そのほかのツールで何を確かめるかは、[引数の外から取り込む文字列](#引数の外から取り込む文字列)を参照してください。
 
 Niagara のツール `AddSetParameterEntry` と `AddSetParametersModule` では、オブジェクトやデータインターフェースの値を書くときに `NiagaraReferenceEdit` も必要です。呼び出し時に引数を見て判定するため、`DescribeCommand` の条件付き Capability の欄には出ません。拒否メッセージがこの Capability の名前を示します。
 
@@ -115,7 +165,7 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 - **Control Rig の `Scale`** — 一部の成分だけを渡すと、欠けた成分は UE 5.8 では `0`、UE 5.9 では `1` になります。
 - **知らない引数** — 最上位の知らない引数は、どの版でも今までどおり、キーを名指しして `InvalidParams` で断ります。UE 5.9 で新しく断られるのは、ブリッジがそのままエンジンへ渡す構造体の引数の中の知らないキーです（UE 5.8 では無視されていました）。
 - **`Toolset.Editor.SlateInspector.ClickWidget`** — 修飾キーの正しい綴りは `bCtrl` などです。UE 5.9 では旧い綴りの `Ctrl` も効きます。UE 5.8 では `bCtrl` を使ってください。
-- **PCG と Niagara の JSON の文字列** — JSON の文字列を受け取るブリッジ 7 件（`Toolset.Editor.PCG.*` の `SetGraphParams`・`AddNode`・`UpdateNode`、`Toolset.Editor.Niagara.*` の `SetSystemData`・`SetRendererData`・`SetEmitterData`・`SetStackInputData`）は、JSON として読めない文字列を、UE 5.9 では `InvalidParams` で断ります（UE 5.8 は `ExecutionFailed`）。
+- **PCG と Niagara の JSON の文字列** — JSON の文字列を受け取るブリッジ 7 件（`Toolset.Editor.PCG.*` の `SetGraphParams`・`AddNode`・`UpdateNode`、`Toolset.Editor.Niagara.*` の `SetSystemData`・`SetRendererData`・`SetEmitterData`・`SetStackInputData`）は、JSON として読めない文字列を、UE 5.9 では `InvalidParams` で断ります（UE 5.8 は `ExecutionFailed`）。UE 5.9 では `SetGraphParams`・`AddNode`・`UpdateNode`・`SetRendererData`・`SetStackInputData` を[既定で断る](safety.md#uaip-が入力を確かめられないツール)ので、この 5 件にこの動きが当てはまるのは、設定で許した場合だけです。
 - **`Toolset.MVVM.ListWidgetViewBindings`** — UE 5.9 では、束縛していないピンのリテラルの値も返します。秘密らしい名前のピンの値は `***` です。伏せた値を持つ束縛は、表示名 `displayName`（UE 5.9 で増えた欄）も丸ごと `***` にし、`IsMasked` / `MaskedFields` に載せます。
 - **伏せた値** — UE 5.9 では、秘密の値を伏せる範囲が、色・変換・GUID などの種類の値にも広がります。失敗の理由は UE 5.8 より大まかになるか、省かれることがあります。
 - **`Toolset.Plugin.IsPluginModificationAllowed`** — エディタの設定がプラグインの変更を許すかを返します。`PluginName` は必須ですが答えに影響しません。プラグインごとの判定は `UAIP.Editor.Engine.Plugin.IsPluginModificationAllowed` を使ってください。これは UE 5.8 でも同じで、以前の説明（指定したプラグインの変更が許可されているか）が誤りでした。
@@ -875,6 +925,8 @@ Niagara と StateTree には整列コマンドがありません。
 |---|---|
 | `Toolset.Editor.LiveCoding.CompileLiveCoding` | Live Coding 再コンパイルをトリガー（`LiveCodingExecute` 必要） |
 
+`CompileLiveCoding` は、運用者が許可するまで既定で断ります（`PolicyViolation`・`Result.Reason: ToolTextIntakeUnchecked`）。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。ネイティブの `UAIP.Editor.Workspace.CompileLiveCoding` は影響を受けません。
+
 ---
 
 ## UAIP.Editor.Engine.Log
@@ -1603,6 +1655,8 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | `Toolset.Editor.SlateInspector.SetComboSelection` | コンボボックスウィジェットの項目を選択 |
 | `Toolset.Editor.SlateInspector.FillForm` | 複数のフォームフィールドを 1 回の呼び出しで入力 `AllowPasswordFieldWrite=False`（既定）の間、対象がパスワード欄か、**パスワード欄かどうか判定できない**とき（古い Ref・テキスト欄でない Ref・型の誤った引数）は、Toolset を呼ぶ前に `PolicyViolation` で断ります。文言は native のコマンドと同じで、どの欄かは含めません。 1 欄でも断られればフォーム全体を断ります。チェックされるのは、種類が `checkbox` と `combobox` 以外のすべての欄（種類の指定が無い欄・知らない種類の欄を含む）です。受け付ける種類は `textbox` / `checkbox` / `combobox` です。⚠️ 以前のスキーマの説明は `text` / `combo` でしたが、`combo` で送った欄は知らない種類として扱われ、チェックされます（`AllowPasswordFieldWrite=False` の間はフォーム全体が断られます）。 |
 
+このセクションの `ClickWidget`・`HoverWidget`・`InputText`・`PressKey`・`SetComboSelection`・`FillForm` は、運用者が 1 件ずつ許可するまで既定で断ります（`PolicyViolation`・`Result.Reason: ToolTextIntakeUnchecked`）。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。ネイティブの [UAIP.Editor.UIAutomation](#uaipeditoruiautomation) のコマンドは影響を受けません。
+
 > **Note**: `Toolset.Editor.SlateInspector.PressKey` はネイティブの `PressKey` と同じ危険ショートカットのブロックリストを適用しますが、現在どのウィジェットにフォーカスがあるかを解決する手段が無いため、**Backspace を常時ブロック**します — ネイティブコマンドが持つ「テキスト入力ウィジェットにフォーカスがある場合の例外」はブリッジには引き継がれません。
 
 > **`Toolset.Editor.SlateInspector.SnapshotUI` は入力欄の行を伏せます。** エンジンが描画する行には各ウィジェットのラベルが入り、入力欄ではそれが入力中の文字列そのものです。UAIP は、入力欄（`SEditableText`・`SEditableTextBox`・`SMultiLineEditableText`・`SMultiLineEditableTextBox`）に属する行は、パスワード欄かどうかによらず、また Ref の接頭辞が `tb` の行も、ラベルを `"(withheld)"` に置き換えます。ウィジェットと結び付けられない行（Ref を引き当てられない、Ref が無い、ラベルを解析できない）も伏せます。ラベルの範囲すら分からない行は、行全体が `(withheld)` だけになります。それ以外の行と応答の形は変わりません。`Ref` が解決できなかったときの 1 行の応答 `Error: Could not resolve ref` は、そのまま返ります。エンジンの結果が UAIP の想定と違う形のときは、結果の一部も含まない固定の文で `InternalError` を返します。Ref を引き当てる部分が読み込まれていないときは、Ref のある行をすべて伏せます。入力欄に入っている値を読むには、ネイティブの `SnapshotUI` を `IncludeFieldValues` 付きで使ってください。パスワード欄を扱えるのはネイティブのコマンドだけです。**このマスクは最善の努力です。パスワード欄を扱うときは、ネイティブの `SnapshotUI` を使ってください。** エンジンが行を描画してから UAIP が伏せるので、伏せるかどうかは、その行の Ref が今引き当たるウィジェットで判断するしかありません。エディタの中で動くコードがもたらす行は覆えません。たとえば、他のプラグインが入力欄に `textbox` 以外のロールを与え（`RegisterWidgetRole`）、さらに Toolset の Ref のキャッシュをリセットして、その行の Ref が入力欄でない別のウィジェットを指すようになった場合や、他のプラグインが上の 4 つの入力欄の型以外の型にラベルの抽出器（`RegisterLabelExtractor`）を登録して欄の値を返す場合です。UAIP は、エディタのプロセスの中で動くコードを信頼する側として扱います（[安全性と Capability](safety.md#エディタ操作) を参照）。
@@ -1659,7 +1713,7 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 | 🆓 `GetPrimaryAssetTypeInfo` | 単一の `PrimaryAssetType` の詳細（ディレクトリ・個別アセット・既定Rule）を取得する |
 | 🆓 `ListPrimaryAssets` | 指定 `PrimaryAssetType` に属する `PrimaryAssetId` とアセット一覧を取得する |
 | 🆓 `GetAssetBundle` | 指定 `PrimaryAssetId` の `AssetBundle` エントリを取得する（未定義なら空配列） |
-| 🆓 `GetAssetTags` | アセットの Asset Registry タグマップを取得する | 秘密のタグは `***` になって `MaskedFields` に載ります（タグに `IsMasked` は付きません）: Blueprint の検索用タグ `FiBData`、秘密らしい名前のタグ、クラスがメモリに無いタグ。`IncludeSecretValues` / `SecretValuesOffset` を受け付けますが、`FiBData` はそれでも読めません — [安全と Capability](safety.md#秘密値の平文での読み取り) を参照
+| 🆓 `GetAssetTags` | アセットの Asset Registry タグマップを取得する | 秘密のタグは `***` になって `MaskedFields` に載ります（タグに `IsMasked` は付きません）: Blueprint の検索用タグ `FiBData`、秘密らしい名前のタグ、クラスがメモリに無いタグ。`IncludeSecretValues` / `SecretValuesOffset` を受け付けますが、`FiBData` はそれでも読めません — [安全と Capability](safety.md#秘密値の平文での読み取り) を参照。文字列テーブルの参照を安全に解決できないタグ（危険な参照、長すぎる ID、今は確かめられない参照）があっても断りません。そのタグは保存された文字列のまま返し、名前を `Result` の `UnresolvedReferenceTags` に並べます（artifact には付きません。該当が無ければ一覧は付きません）。秘密のタグがこの扱いになるのは、平文の値を返すときだけです。
 | 🆓 `GetPrimaryAssetIdForPath` | アセットパスから `PrimaryAssetId` を逆引きする（未登録時は `Found:false` でエラーにしない） |
 | 🆓 `GetPrimaryAssetRules` | 指定 `PrimaryAssetId` のマージ済み（Type既定 + 個別上書き）`PrimaryAssetRules` を取得する |
 | 🆓 `GetManagedPackageList` | 指定 `PrimaryAssetId` が管理するパッケージ一覧を取得する |
@@ -1723,6 +1777,8 @@ HTTP と MCP の経路では、書き込みがモーダルダイアログを開�
 |---|---|
 | `Toolset.Editor.SemanticSearch.Search` | SemanticSearchToolset 経由の BM25+ベクトルハイブリッド検索 |
 | `Toolset.Editor.SemanticSearch.FindSimilar` | SemanticSearchToolset 経由のベクトル類似度検索 |
+
+UE 5.8 では、この 2 件は運用者が 1 件ずつ許可するまで既定で断ります（`PolicyViolation`・`Result.Reason: ToolTextIntakeUnchecked`）。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。ネイティブの `Search` と `FindSimilar` は影響を受けません。
 
 ---
 
@@ -2588,6 +2644,8 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 
 `NiagaraToolsets` プラグイン（UE 5.8+ Experimental）経由でネイティブコマンドを委譲。プロバイダ：`Toolset.Editor.Niagara.*`。グループ：Info（2）/ Blueprint（2）/ System Schema（12）/ Topology（5）/ Data（5）/ Edit-1（8）/ Edit-2（8）/ Diagnostic（3）。
 
+UE 5.9 では、このセクションの `SetRendererData` と `SetStackInputData` は、運用者が 1 件ずつ許可するまで既定で断ります（`PolicyViolation`・`Result.Reason: ToolTextIntakeUnchecked`）。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。同じ名前のネイティブのコマンドは影響を受けません。
+
 > **⚠️ 破壊的変更 — `Toolset.Editor.Niagara.SetRendererData` が要求する Capability が `NiagaraStackEdit` になりました**（ネイティブ版と同じ名前）。従来は `NiagaraEmitterEdit` を要求していたため、運用者が `NiagaraStackEdit` を閉じてもブリッジ経由で同じ書き込みが通っていました。**`NiagaraEmitterEdit` だけを付与していたセッションはこのコマンドを使えなくなります** — `NiagaraStackEdit` を追加してください。
 >
 > **ブリッジ経由では UAIP の値検査が及びません。** ブリッジの書き込みはエンジンの toolset の内部で行われるため、ネイティブ版が適用する型ゲート・途中終了パースの検査・全件不可なら 1 件も書かない扱いは適用されません。検査が必要な場合はネイティブの `SetRendererData` を使ってください。
@@ -2878,6 +2936,7 @@ UAIP 2.0.0 Pro では、UE 5.8・5.9 で Epic の `FabToolset` の 6 ツール�
 - `FabSignIn` 以外は、検索も含めてサインインが必要です。サインインせずに検索するには [`UAIP.Editor.Fab.SearchListings`](#uaipeditorfab) を使います。
 - Fab の接続先が標準のサーバーで、独自の認証トークンが無いことが必要です。違う場合は 6 ツールとも `NotAllowed` を返します。
 - `FabSignIn` と `InstallFabListing` は、プレイ中は `NotAllowed`、`ReadOnly` か `DisableSave` が有効な間は `PolicyViolation` で拒否します。ほかの 4 ツールはどの場合も使えます。
+- `InstallFabListing` には、`[UAIP.SafetyPolicy]` の `+AllowedUncheckedTextToolsetTools=FabToolset.FabToolset/InstallFabListing` も必要です。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。
 
 **エディタを起動した直後**　前回のサインインがまだ復元されていないことがあります。その場合、最初の呼び出しは `NotAllowed` を返し、メッセージが次の操作を示します。UAIP が保存済みサインインの復元を裏で始めるのは、`FabSessionControl` が許可され、`ReadOnly` と `DisableSave` が無効で、プレイ中でないときだけです。ブラウザーは開きません。数秒後に試し直してください。復元を始めなかった場合は、エディタで Fab のタブを開くか、プレイを終了してから試し直します。
 
@@ -3086,7 +3145,7 @@ DataTable 行の管理とインポート / エクスポート。
 | `AddDataTableRow` | 新規行を追加 |
 | `DeleteDataTableRow` | 行を削除 行の構造体が秘密を含む（ファイルパスの列も含む）、または対象の行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も削除せず・スナップショットも作らずに `PolicyViolation` で断ります。見るのは削除する行だけです。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 |
 | `DuplicateDataTableRow` | 行を複製 |
-| `ImportDataTableFromCSV` | CSV 文字列を一括インポート（Replace / Merge モード） 行の構造体が秘密を含む（ファイルパスの列も含む）、または表のどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も取り込まず・スナップショットも作らずに `PolicyViolation` で断ります。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 取り込みとスナップショットの前に、CSV のセルの [`LOCTABLE` の参照](#引数の中の文字列テーブル参照loctable)も確かめます。Merge モードでは、テーブルに残る既存の行も対象です（`CsvContent` が上書きする行は除きます）。そのため、要求に `LOCTABLE` が無くても拒否することがあります。`NotAllowed` は、その行を `CsvContent` で上書きすれば直せます（セルの中に改行がある行では、拒否が続くことがあります）。`InvalidParams` では既存の行も数えるため、既存の行が原因なら要求を分けても変わりません。`TooManyRequests` は、待って同じ要求を送り直してください。 |
+| `ImportDataTableFromCSV` | CSV 文字列を一括インポート（Replace / Merge モード） 行の構造体が秘密を含む（ファイルパスの列も含む）、または表のどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も取り込まず・スナップショットも作らずに `PolicyViolation` で断ります。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 取り込みとスナップショットの前に、CSV のセルの [`LOCTABLE` の参照](#引数の中の文字列テーブル参照loctable)も確かめます。Merge モードでは、テーブルに残る既存の行も対象です（`CsvContent` が上書きする行は除きます）。そのため、要求に `LOCTABLE` が無くても拒否することがあります。`NotAllowed` は、その行を `CsvContent` で上書きすれば直せます（セルの中に改行がある行では、拒否が続くことがあります）。`InvalidParams` では既存の行も数えるため、既存の行が原因なら要求を分けても変わりません。`TooManyRequests` は、待って同じ要求を送り直してください。 `CsvContent` のセルに書いたアセットのパスも確かめ、`NotAllowed`・`TooManyRequests`・`InvalidParams` で断ります。Merge モードで残る既存の行は、パスの確認の対象外です。[引数の外から取り込む文字列](#引数の外から取り込む文字列)を参照してください。 `LOCTABLE` の参照やアセットのパスで断るときは、原因のセルの行と列を、`CsvContent` か表の既存の内容かと併せて示します。原因のセルが秘密の列にある、秘密でないと判定できない、1 つに特定できない、のどれかの場合は、アセットの名前を示しません。 |
 | `ExportDataTableToCSV` | DataTable を CSV Artifact としてエクスポート 行の構造体が秘密を含む（ファイルパスの列も含む）、またはどれかの行の値が秘密や中身を読めない型の値を含む（`FInstancedStruct` のような動的な型の構造体は中身まで見ます）とき、3 つの許可がそろわなければ、何も書き出さずに `PolicyViolation` で断ります（そろえば CSV には平文が入ります）。`IncludeSecretValues` を受け付けます — [シークレット値の読み取り](#reading-secret-values) を参照。秘密を含まない表は影響を受けません。 |
 | `GetDataTableRowStruct` | 行構造（UScriptStruct）フィールド定義を取得 秘密のフィールドの既定値は、アーティファクトでは `***` と `IsMasked: true` で返る。秘密かどうかは、名前やメタデータに加えて、既定値が持つ中身でも判定し、中身に秘密がある値、または中身を読めない型の値は伏せる。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば、平文の既定値が `Result.SecretFieldValues`（キーはフィールド名）に返り、アーティファクトは伏せたまま。アーティファクトには伏せたフィールドの名前を並べた `MaskedFields` も入る。応答には常に `Result` が付き、`FieldCount` と `MaskedFieldCount`（`MaskedFields` の要素数）が入る。許可が足りないときは、コマンドは成功し、値は伏せたまま、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。 |
 | `ListDataTableRowStructs` | 行構造に使える `FTableRowBase` 派生 struct の一覧 — `ClassPath` を `CreateAsset` の `FactoryParams.RowStructPath` に渡す |
@@ -3978,7 +4037,7 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 |---|---|
 | `Toolset.Editor.PCG.CreateGraph` 🧩 | PCG グラフアセットを作成（`PCGGraphAssetCreate` 必須） |
 | `Toolset.Editor.PCG.GetGraphStructure` 🧩 | グラフ全体の構造（ノード・エッジ・パラメータ）を取得 |
-| `Toolset.Editor.PCG.SetGraphParams` 🧩 | グラフパラメータを設定（`PCGGraphEdit` 必須） `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `Toolset.Editor.PCG.SetGraphParams` 🧩 | グラフパラメータを設定（`PCGGraphEdit` 必須） `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 UE 5.9 では[既定で断ります](safety.md#uaip-が入力を確かめられないツール)。`+AllowedUncheckedTextToolsetTools=PCGToolset.PCGToolset/SetGraphParams` で許すか、`UAIP.Editor.PCG.SetPCGGraphParams`（一部のみ）を使ってください。UE 5.8 では今までどおり使えます。 |
 | `Toolset.Editor.PCG.RemoveGraphParams` 🧩 | グラフパラメータを削除（`PCGGraphEdit` 必須） |
 | `Toolset.Editor.PCG.GetGraphSchema` 🧩 | グラフスキーマを取得 |
 | `Toolset.Editor.PCG.GetGraphDescription` 🧩 | グラフの説明文を取得 |
@@ -4007,6 +4066,8 @@ PCG グラフ編集。`PCG` プラグインが必要です。
 | `Toolset.Editor.PCG.RemoveCommentBox` 🧩 | コメントボックスを削除（`PCGGraphEdit` 必須） |
 | `Toolset.Editor.PCG.RunPCGInstantGraph` 🧩 | `UPCGSpatialToolset` 経由で PCG グラフを即時実行（`PCGGraphExecute` 必須；非同期・デフォルト 300 秒） |
 | `Toolset.Editor.PCG.DrawSpline` 🧩 | `UAIP.Editor.PCG.DrawPCGSpline` のブリッジ版。`UPCGToolset::DrawSpline` に委譲する（Experimental）。Admission ルールと Capability ゲートはネイティブ版と同じだが、登録する待機時間は Toolset ディスパッチ自体の上限により 600 秒でクランプされる（ネイティブ版のデフォルト 1800 秒とは異なる） |
+
+`ExecuteGraphInstance`・`RunPCGInstantGraph`・`DrawSpline` と、UE 5.9 ではさらに `AddNode`・`UpdateNode`・`GetNodeDataView` は、運用者が 1 件ずつ許可するまで既定で断ります（`ToolTextIntakeUnchecked`）。[UAIP が入力を確かめられないツール](safety.md#uaip-が入力を確かめられないツール)を参照してください。ネイティブの `UAIP.Editor.PCG.*` のコマンドは影響を受けません。`Toolset.Editor.PCG.DrawSpline` は、断るときも `InteractionId` を返します。`GetPendingInteractionStatus` で確かめると、状態が `Failed` になり、`Reason` に追加する行が示されます。
 
 ---
 
@@ -4252,11 +4313,11 @@ UE 5.8 の Control Rig アセットには 2 つの形式があります。ここ
 | `GetComponent` | 1 コンポーネントの型と内容。`ContentText`（エンジンのエクスポート形式）は常に返る。`Content`（JSON）は JSON で表現できない型の場合に明示的な `null` と `ContentConversion` 理由になり、変換不能なコンポーネントが空のものと取り違えられることはない `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。 コンポーネントの構造体が秘密を 1 つでも含めば、`ContentText` は全体が `***` になります（一部だけ伏せたテキストは `SetComponentContent` に戻せる形か保証できないため）。`Content` は秘密のキーだけを伏せ、そのキーは `MaskedFields` に並びます。そのようなコンポーネントを往復させるには、3 つの許可付きで読み、平文の `ContentText` を使います。 |
 | `ListAddableComponentTypes` | エディタが知る `FRigBaseComponent` 派生構造体をすべて列挙する（対象ヒエラルキーにコンポーネントが 1 つも無くても列挙できる）。各エントリは `AddComponent` が検証するのと同じポリシー由来の `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持ち、レスポンスは `TotalCount` / `ReturnedCount` / `Truncated` を返す — 詳細は下記の Note を参照 |
 | `CanAddComponent` | ある型をある要素に取り付けられるかどうかを、実際に取り付けずに判定する。上記一覧と同じ `Admission` と `RequiredCapabilities` / `MissingCapabilities` を返し、**このセッションが既にその型を扱える場合に限り**エンジンにも問い合わせて `CanAdd` / `FailureReason` にその答えを返す — 詳細は下記の Note を参照 |
-| `AddComponent` | 新しいコンポーネントを取り付ける。初期内容は任意で、`Content`（JSON）**または** `ContentText`（エクスポート形式）のどちらか一方のみ。作成前に内容を完全に検証するため、拒否された要求はコンポーネントを残さない 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。追加に失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `AddComponent` | 新しいコンポーネントを取り付ける。初期内容は任意で、`Content`（JSON）**または** `ContentText`（エクスポート形式）のどちらか一方のみ。作成前に内容を完全に検証するため、拒否された要求はコンポーネントを残さない 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。追加に失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 書き込む内容（コンポーネントが今持っている値を含みます）は、何かを変える前に[確かめます](#引数の外から取り込む文字列)。読み込んではいけないアセットを指す参照は `NotAllowed`、確かめられない参照は `InvalidParams` で断り、アセットをまだ確かめられないときは `TooManyRequests` を返します。 |
 | `RemoveComponent` | コンポーネントを削除する。そのキーを保持する他コンポーネントの扱いは `ReferenceHandling` が決める（`Reject`＝既定 / `Detach` / `Force`）。見つかった参照はすべて `References` に、どう扱われたかとともに返る |
 | `RenameComponent` | コンポーネントを `NewName` へ改名し、そのコンポーネントを指していた参照を張り替える |
 | `ReparentComponent` | `NewParentName` と `NewParentType` が指す要素へコンポーネントを付け替え、参照を張り替える。存在しない付け替え先は、何も変更する前に拒否される |
-| `SetComponentContent` | コンポーネントの内容を置き換える（`Content` **または** `ContentText` のどちらか一方が必須）。書き込み後に読み戻し、実際に書き込まれた内容を返す 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。平文の `ContentText` は、`GetComponent` を 3 つの許可付きで呼んで読みます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetComponentContent` | コンポーネントの内容を置き換える（`Content` **または** `ContentText` のどちらか一方が必須）。書き込み後に読み戻し、実際に書き込まれた内容を返す 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。平文の `ContentText` は、`GetComponent` を 3 つの許可付きで呼んで読みます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 書き込む内容（コンポーネントが今持っている値を含みます）は、何かを変える前に[確かめます](#引数の外から取り込む文字列)。読み込んではいけないアセットを指す参照は `NotAllowed`、確かめられない参照は `InvalidParams` で断り、アセットをまだ確かめられないときは `TooManyRequests` を返します。 |
 
 > **⚠️ 変更 — `ListAddableComponentTypes` と `CanAddComponent` は単純な `Addable` フラグではなく `Admission` を返すようになりました**: 各エントリは `Admission` を持ち、4 つの値のいずれかになります — `Allowed`（現在のセッションで今すぐ使える）、`RequiresCapabilities`（`MissingCapabilities` に挙がる Capability を付与すれば使える。`MissingCapabilities` は `RequiredCapabilities` の部分集合）、`NotAddable`（基底型違い・`Deprecated`・`Hidden` など、Capability をどれだけ付与しても解消しない構造的な理由で拒否される）、`CompatibilityUnknownUntilAuthorized`（セッションはこの構造体に対する `ControlRigCustomTypeEdit` を既に保有しているが、エンジン側の互換性チェックはまだ実行されていない — 詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照）。あわせて `RequiredCapabilities` / `MissingCapabilities` を返します。`CanAddComponent` はさらにエンジン（`URigHierarchy::CanAddComponent`）にも問い合わせますが、**`Admission` が `Allowed` または `CompatibilityUnknownUntilAuthorized` の型に限られます** — `NotAddable` または `RequiresCapabilities` の型はエンジンに一切触れずに回答されるため、Capability を持たないセッションがその型自身のコードを走らせることはありません。エンジンの回答は `Admission` を上書きせず、`CanAdd` / `FailureReason` に入ります。両者は併せて読めます（`Admission: CompatibilityUnknownUntilAuthorized` かつ `CanAdd: false` は、セッションは認可されているがエンジンがこの組み合わせを拒否した、という意味になります）。⚠️ **破壊的変更 — この 2 コマンドが返していた bool の `Addable` と文字列の `NotAddableReason` は無くなりました**。どちらかで分岐していた呼び出し元は `Admission` に切り替える必要があります。形式不正な `ComponentStructPath` は、`CanAddComponent` では `CanAdd: false` のレスポンスではなく `InvalidParams` になりました（`AddComponent` と同じ扱いです）。
 >

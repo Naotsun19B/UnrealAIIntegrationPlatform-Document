@@ -228,6 +228,62 @@ External tool names are case-sensitive. The host must attest the current connect
 
 Unlisted arguments and results are masked in records. Supported reads expose plaintext only in `SecretFieldValues` when the request, capability and startup policy all permit it. Write echoes stay masked.
 
+#### Tools whose input UAIP cannot check
+
+Some tools take in text from outside their parameters that UAIP cannot check before they run ([Commands — Text taken in from outside the parameters](commands.md#text-taken-in-from-outside-the-parameters)). Such a tool is refused by default. To allow one, add its name to `Config/DefaultUAIP.ini` and restart the editor:
+
+```ini
+[UAIP.SafetyPolicy]
++AllowedUncheckedTextToolsetTools=LiveCodingToolset.LiveCodingToolset/CompileLiveCoding
+```
+
+- Write one `<Toolset>/<Tool>` per line. There is no entry that allows every tool and no command-line flag. A line in another form, including one that contains `:` or `*`, is ignored with a warning, and a duplicate line also warns.
+- The setting is read only at startup. Reloading capabilities does not change it.
+- It does not stand in for any other condition. Capabilities, the tier (including `AllowedUnlistedToolsetTools`), safety flags and Play restrictions still apply, and the arguments are still checked.
+- It applies only to tools whose input UAIP cannot check. It does not lift the refusal of text that UAIP did check.
+
+The tools refused this way are:
+
+- the official tools in the table below
+- tools UAIP has not examined, such as official tools added by an engine update
+- every tool from an external MCP server, your project or another plugin
+
+A refused call returns `PolicyViolation` with `Result.Reason: ToolTextIntakeUnchecked`, and the message shows the line to add. The command is left out of the default `ListCommands` response and counted in `HiddenReasons.DeniedCommand`. With `IncludeUnavailable=true` it is listed, and `DescribeCommand` reports `UnavailableReason: "DeniedCommand"` with `Result.Reason: ToolTextIntakeUnchecked` and the message in `UnavailableDetailMessage`. `Toolset.Editor.PCG.DrawSpline` is the exception: the call succeeds and returns an `InteractionId`, and that interaction then becomes `Failed`, with the line to add in its `Reason`.
+
+The following official tools could be used without `AllowedUnlistedToolsetTools` and now need an entry: 13 on UE 5.8 and 27 on UE 5.9. UE 5.7 has no official tools. A second name in a row is the legacy bridge command for the same tool. The value to add is the first name without the leading `Toolset.`, with its last `.` replaced by `/`, as in the example above. The native commands in the last column do not need this setting; their own requirements apply.
+
+| Call name | UE | Native alternative |
+|---|---|---|
+| `Toolset.FabToolset.FabToolset.InstallFabListing` | 5.8, 5.9 | `UAIP.Editor.Fab.InstallPlugin` (covers part of it) |
+| `Toolset.LiveCodingToolset.LiveCodingToolset.CompileLiveCoding`<br>`Toolset.Editor.LiveCoding.CompileLiveCoding` | 5.8, 5.9 | `UAIP.Editor.Workspace.CompileLiveCoding` |
+| `Toolset.PCGToolset.PCGSpatialToolset.RunPCGInstantGraph`<br>`Toolset.Editor.PCG.RunPCGInstantGraph` | 5.8, 5.9 | `UAIP.Editor.PCG.RunPCGInstantGraph` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.DrawSpline`<br>`Toolset.Editor.PCG.DrawSpline` | 5.8, 5.9 | `UAIP.Editor.PCG.DrawPCGSpline` |
+| `Toolset.PCGToolset.PCGToolset.ExecuteGraphInstance`<br>`Toolset.Editor.PCG.ExecuteGraphInstance` | 5.8, 5.9 | `UAIP.Editor.PCG.ExecutePCGGraph` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Click`<br>`Toolset.Editor.SlateInspector.ClickWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.ClickWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.FillForm`<br>`Toolset.Editor.SlateInspector.FillForm` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.FillForm` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Hover`<br>`Toolset.Editor.SlateInspector.HoverWidget` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.HoverWidget` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.PressKey`<br>`Toolset.Editor.SlateInspector.PressKey` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.PressKey` (covers part of it) |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.SelectOption`<br>`Toolset.Editor.SlateInspector.SetComboSelection` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.SetComboSelection` |
+| `Toolset.SlateInspectorToolset.SlateInspectorToolset.Type`<br>`Toolset.Editor.SlateInspector.InputText` | 5.8, 5.9 | `UAIP.Editor.UIAutomation.InputText` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.FindSimilar`<br>`Toolset.Editor.SemanticSearch.FindSimilar` | 5.8 | `UAIP.Editor.SemanticSearch.FindSimilar` (covers part of it) |
+| `Toolset.SemanticSearchToolset.SemanticSearchToolset.Search`<br>`Toolset.Editor.SemanticSearch.Search` | 5.8 | `UAIP.Editor.SemanticSearch.Search` (covers part of it) |
+| `Toolset.CheatsToolset.CheatsToolset.CallCheat` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTest` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.CreateTestSuite` | 5.9 | None |
+| `Toolset.ModularTestToolset.ModularTestToolset.RefreshTests` | 5.9 | None |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetRendererData`<br>`Toolset.Editor.Niagara.SetRendererData` | 5.9 | `UAIP.Editor.Niagara.SetRendererData` |
+| `Toolset.NiagaraToolsets.NiagaraToolset_System.SetStackInputData`<br>`Toolset.Editor.Niagara.SetStackInputData` | 5.9 | `UAIP.Editor.Niagara.SetStackInputData` |
+| `Toolset.PCGEditor.PCGEditorSubsystem.ExecuteGraphInstance` | 5.9 | None |
+| `Toolset.PCGToolset.PCGToolset.AddNode`<br>`Toolset.Editor.PCG.AddNode` | 5.9 | `UAIP.Editor.PCG.AddPCGNode` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.GetNodeDataView`<br>`Toolset.Editor.PCG.GetNodeDataView` | 5.9 | `UAIP.Editor.PCG.GetPCGNodeDataView` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.SetGraphParams`<br>`Toolset.Editor.PCG.SetGraphParams` | 5.9 | `UAIP.Editor.PCG.SetPCGGraphParams` (covers part of it) |
+| `Toolset.PCGToolset.PCGToolset.UpdateNode`<br>`Toolset.Editor.PCG.UpdateNode` | 5.9 | `UAIP.Editor.PCG.SetPCGNodeProperty` (covers part of it) |
+| `Toolset.PluginToolset.PluginToolset.CreatePlugin` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.ExecConsoleCommand` | 5.9 | `UAIP.Editor.Execution.RunNamedEditorCommand` (covers part of it) |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunCommandlet` | 5.9 | None |
+| `Toolset.UnrealConsoleRuntime.UnrealConsoleHostToolset.RunPython` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
+| `Toolset.editor_toolset.toolsets.python_scripting.PythonScriptingTools.execute_python` | 5.9 | `UAIP.Editor.Execution.RunEditorPythonScript` (covers part of it) |
+
 ### Writes that involve a type whose integration is not available
 
 Some types are judged by the UAIP integration that owns their domain: which capability a write needs comes from that integration. While it is not available, a generic property write cannot ask that question, so it is refused and nothing is changed. The types are those below and classes derived from them, Blueprint classes included:
@@ -483,11 +539,11 @@ If any original grant lapses, UAIP withholds the entire result. Once all grants 
 | `FabSessionControl` 🧩 | Start browser sign-in. Also lets the official Fab tools restore a saved sign-in. |
 | `FabAssetCreate` | Request installations and query status. Authenticated installs also require `FabLibraryRead`. Status requests recheck identity and all original grants. |
 | `FabPluginExecute` 🧩 | Allow code execution associated with plugin installation. Also requires `FabAssetCreate` and `FabLibraryRead`. Every official-tool install requires it. |
-| `FabUnisolatedAssetCreate` 🧩 | Install with the official Fab tool, **which is not isolated**. Also requires `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead` and `FabPluginExecute`. |
+| `FabUnisolatedAssetCreate` 🧩 | Install with the official Fab tool, **which is not isolated**. Also requires `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead`, `FabPluginExecute` and an [`AllowedUncheckedTextToolsetTools`](#tools-whose-input-uaip-cannot-check) entry. |
 
 #### Installing with the official Fab tool
 
-[`InstallFabListing`](commands.md#official-fab-tools) writes the seller's files **straight into the open project**. It needs `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead`, `FabPluginExecute` and `FabUnisolatedAssetCreate`, plus the [`AllowToolsetSignedUrlLogging`](config.md#log-settings-for-the-official-fab-tools) setting. Allow it only if you accept the following.
+[`InstallFabListing`](commands.md#official-fab-tools) writes the seller's files **straight into the open project**. It needs `ToolsetExecute`, `FabAssetCreate`, `FabLibraryRead`, `FabPluginExecute` and `FabUnisolatedAssetCreate`, plus the [`AllowToolsetSignedUrlLogging`](config.md#log-settings-for-the-official-fab-tools) setting and the line `+AllowedUncheckedTextToolsetTools=FabToolset.FabToolset/InstallFabListing` ([Tools whose input UAIP cannot check](#tools-whose-input-uaip-cannot-check)). Allow it only if you accept the following.
 
 - **The whole project folder can be written**, including `Config/` (with the UAIP safety settings), `Source/`, `Plugins/` and the settings of AI agents and IDEs. On UE 5.9 an asset pack alone can reach all of these.
 - **An asset pack alone can make code run**, also on UE 5.8, for example through startup scripts under `Content/Python/`.
@@ -1709,6 +1765,9 @@ AllowProjectNetDriverNetModeQuery=False
 
 ; Block specific commands by fully-qualified name:
 ; +DeniedCommands=UAIP.Editor.Level.PlaceActorInLevel
+
+; Run a tool whose input UAIP cannot check (see "Tools whose input UAIP cannot check"):
+; +AllowedUncheckedTextToolsetTools=<Toolset>/<Tool>
 
 ; Enable runtime capability reload without editor restart:
 ; AllowCapabilityReload=True
