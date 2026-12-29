@@ -417,6 +417,11 @@
 
 ## 秘密の値
 
+### `SetConfigValue` が秘密のキーの新しい値も伏せます
+- **現在:** `SetConfigValue` が秘密のキーで伏せるのは `OldValue` だけです。
+- **2.0.0:** 新しいキーでも `NewValue` を `***` で返します。`IsMasked` は `true` になり、`MaskedFields` に伏せた欄が並びます。秘密のキーで `DryRun` が成功すると、値が同じでも `WouldChange` に値を伏せた項目が必ず 1 件入ります。
+- **移行:** 新しい値が必要なら、送った値を手元で保持してください。応答を読む前に `MaskedFields` を確認してください。秘密のキーでは `WouldChange` の件数から値が変わるかどうかは分かりません。
+
 ### ⚠️ 破壊的変更: 旧い秘密マスクのキー 3 種を削除します
 - [1.3.0 で告知](changelog.md#uaip-plugin-130--2026-11-26)
 - **現在:** `SetSettingsValues` は変更のエントリに `MaskedReason` を返し、4 つの StateTree コマンド（`GetStateTasks`・`GetStateEnterConditions`・`GetStateTreeGlobalTasks`・`GetStateTreeEvaluators`）は `MaskedDueToPolicy`（常に `false`）を返し、DataRegistry の `GetItems`・`GetAllCachedItems`・`AcquireItems` は `MaskedFieldCount` を返します。
@@ -1089,4 +1094,5 @@
 - 2026-12-23: MetaSound・StateTree・WorldConditions の読み取りの変更（`<redacted>` の廃止、値の形の変化、削除するキー）と、`SetMetaSoundNodeProperty` の書き込みの変更、StateTree の 4 つのノード一覧から `IsMasked` が無くなることを追加しました。
 - 2026-12-23: 「値がない」の項目を直し、「なし」（`null`・空の配列・`0`）と判定できない値（キーを省く）を分けて書きました。
 - 2026-12-25: `PreconditionFailed` で断られていた `uaip_reload_config` が返す `NotAllowed` と `TooManyRequests` を追加しました。起動引数の拒否の項目で、今の `ErrorCode` と、`cmd` のメタ文字の拒否が返る場面の説明を直し、`UProjectPath` の拒否を加えました。使えない設定を理由に拒否された `uaip_reload_config` が返す `ConfigValidationError` を追加しました。
+- 2026-12-27: 秘密のキーに対する `SetConfigValue` の応答の変更を追加しました。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。

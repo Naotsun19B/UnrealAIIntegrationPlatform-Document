@@ -419,6 +419,11 @@ Everything here already works in 1.3.0.
 
 ## Secret values
 
+### `SetConfigValue` masks the new value of a secret key
+- **Now:** `SetConfigValue` masks only `OldValue` for a secret key.
+- **2.0.0:** It also returns `***` for `NewValue`, even for a new key. `IsMasked` is `true` and `MaskedFields` lists the masked fields. A successful `DryRun` always lists one masked entry in `WouldChange` for a secret key, even when the values match.
+- **Migrate:** Keep the value you sent if you need it. Check `MaskedFields` before reading the response. For a secret key, the entry in `WouldChange` does not tell you whether the value differs.
+
 ### ⚠️ Breaking: three older secret-mask keys are removed
 - Announced in [1.3.0](changelog.md#uaip-plugin-130--2026-11-26).
 - **Now:** `SetSettingsValues` returns `MaskedReason` on the change entries, four StateTree commands (`GetStateTasks`, `GetStateEnterConditions`, `GetStateTreeGlobalTasks`, `GetStateTreeEvaluators`) return `MaskedDueToPolicy` (always `false`), and DataRegistry's `GetItems`, `GetAllCachedItems` and `AcquireItems` return `MaskedFieldCount`.
@@ -1091,4 +1096,5 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-23: Added what changes in the MetaSound, StateTree and WorldConditions reads (no more `<redacted>`, new value shapes, removed keys) and in the writes of `SetMetaSoundNodeProperty`, and that the four StateTree node listings lose `IsMasked`.
 - 2026-12-23: Corrected the item on "none": it now separates "none" (`null`, an empty array or `0`) from a value that cannot be determined (the key is left out).
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
+- 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
