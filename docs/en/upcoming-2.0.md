@@ -664,6 +664,11 @@ Everything here already works in 1.3.0.
 - **2.0.0:** A write that binds a delegate asks for the capability that the type of the bound object requires. It is refused without it, and also while the integration that judges that type is not available.
 - **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
 
+### ⚠️ Breaking: `SetAnimNotifyProperty` copies the object given to an `Instanced` property
+- **Now:** A path in `Value` given to a property that is itself an `Instanced` object reference can put the object itself into the notify, so that it is shared with its original owner. A class path is refused.
+- **2.0.0:** An object path is copied into the notify, a class path creates a new object, and `None` or an empty string clears the property. A path to a class default object or an archetype, which includes a non-`None` `DefaultValueText` of such a property, returns `InvalidParams`.
+- **Migrate:** When you move to 2.0.0, pass the class path where you write back such a `DefaultValueText`, and do not rely on the property pointing at the object you named.
+
 ## Waiting, jobs and scenarios
 
 ### ⚠️ Breaking: `TimedOut`, `Aborted` and `NotExecuted` are replaced by `WorkAfterTimeout`
@@ -1118,5 +1123,6 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-24: Added the commands that `DisableSave=True` newly refuses, and that a compile that UAIP runs no longer saves the asset.
 - 2026-12-25: Added the `NotAllowed` and `TooManyRequests` codes returned by a `uaip_reload_config` that was refused with `PreconditionFailed`. Corrected the current `ErrorCode` in the item on refused launch arguments, and when the refusal for `cmd` metacharacters is returned, and added the `UProjectPath` refusals to that item. Added the `ConfigValidationError` code returned by a `uaip_reload_config` that was refused because of an unusable configuration.
 - 2026-12-25: Added that `RemovePCGGraphParams` also deletes the nodes that read the removed parameters.
+- 2026-12-26: Added that `SetAnimNotifyProperty` copies the object given to an `Instanced` property.
 - 2026-12-27: Added the response changes for `SetConfigValue` on secret keys.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
