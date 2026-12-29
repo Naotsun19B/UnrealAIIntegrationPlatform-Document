@@ -2559,6 +2559,12 @@ Niagara VFX システム編集。`Niagara` + `NiagaraEditor` プラグインお�
 | `AddSetParameterEntry` 🧩 | 既存の Set Parameters モジュールにパラメータエントリを追加する。`ScriptName`（例：`Spawn` / `Update`）が必須。`DefaultValue` フィールドは一般的な型（float / int / bool / struct）に加え、`NiagaraReferenceEdit` があればオブジェクトパスで渡したデータインターフェース / オブジェクト型パラメータにも適用される — 下の Note を参照。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `RemoveSetParameterEntry` 🧩 | Set Parameters モジュールからパラメータエントリを削除する。`ScriptName`（例：`Spawn` / `Update`）が必須。 |
 
+> **⚠️ Note — native の `SetRendererData` は、指定したプロパティを全部書くか、1 つも書かないかのどちらかです。** `Properties` に次のどれかが 1 つでもあれば、断って何も書きません。`Properties` の省略と `null` は何も指定しなかったことになり、今までどおり成功します。
+>
+> - `InvalidParams`: レンダラーに無い名前（該当する名前を全部返します）、JSON の `true` / `false` 以外を渡した真偽値のプロパティ、オブジェクトでない `Properties`
+> - `PolicyViolation`: マテリアルや配列など、このコマンドで書けない型のプロパティ。Capability の有無によりません。書けるのは真偽値・整数・浮動小数点数のプロパティだけです
+> - `CapabilityNotAvailable`: エディタが既定値の側でだけ見せるプロパティで、`PropertyDefaultsOnlyEdit` が無いとき
+
 > **⚠️ Breaking change — `DuplicateEmitter` と `MoveModule` は、これらのネイティブコマンド経由ではどのエンジンバージョンでも呼び出せません。** 内部で呼んでいるエンジン側 API（`FNiagaraSystemViewModel::DuplicateEmitters` と `FNiagaraStackGraphUtilities::MoveModule`）がエンジンモジュールの外へ export されていないため、そもそも実行に到達できませんでした — これまでは何を渡しても実行時に `NotAllowed` で失敗していました。現在は `UAIP.Core.DescribeCommand` と `uaip_list_commands` が、どのエンジンバージョンでも両方とも `Available: false` を報告し、`UnavailableReason: "HandlerUnavailable"` / `UnavailableDetail: "EngineApiNotExported"` が付きます。**エンジンを上げても解決しません** — export の欠落はどのバージョンでも同じだからです。名前指定で呼び出すと依然として失敗しますが、今度は `PolicyViolation` になり、`ErrorMessage` には同じ説明が入ります。
 >
 > **⚠️ 更新 — Toolset ブリッジ側の同等コマンドも、この穴を埋めません。** `Toolset.Editor.Niagara.DuplicateEmitter` と `Toolset.Editor.Niagara.MoveModule` は、エンジン自身の toolset 経由で同じ操作に到達できると想定されていましたが、`NiagaraToolsets` プラグインは、このプラグインが対応するどのエンジンバージョンでも、どちらの名前の関数も宣言していません。この 2 件のブリッジコマンドも `Available: false` を返すようになり、`UnavailableDetail: "DelegationTargetMissing"` が付きます（後述の Toolset ブリッジの注記を参照）。**本更新時点で、どちらの操作もこのプラグイン内に動く経路が 1 つもありません。**
@@ -3351,7 +3357,7 @@ Behavior Tree グラフ編集と Blackboard キー管理。
 | `AddBehaviorTreeServiceNode` | 親 Composite ノードに Service を附加 — 確認内容は上と同じ |
 | `RemoveBehaviorTreeNode` | NodeId 指定でノードを削除 — そのノードのクラスが要求する Capability が同じく必要です |
 | `GetBehaviorTreeNodeProperties` | ノードの `NodeInstance` が宣言する全プロパティ — `PropertyName`・`PropertyType`（C++ の型名）・`SetBehaviorTreeNodeProperty` がそのまま書き戻せる形の `PropertyValue`・入れ子の `WriteRequirements` オブジェクトを返す。`FBlackboardKeySelector` プロパティはベアなキー名として報告され、書き込みコマンド側の特別扱いと一致する。列挙される `ExecutionIndex` プロパティはアセットに保存されない一時的なエンジンの値で、BehaviorTree エディタで開いた後にだけ値が入り、アセットを読み込んだ直後は 0 のままのため、実行時の応答と突き合わせるには代わりに `GetBehaviorTreeNodeList` / `GetBehaviorTreeSubtree` の `ExecutionIndex` を使う。読み取り専用、PIE 中も許可（縮退モード）。要 `EditorInspect` `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。  |
-| `SetBehaviorTreeNodeProperty` | ノードプロパティを設定（FBlackboardKeySelector / 汎用 ImportText_Direct）。書き込み対象ノードのクラスと、そのプロパティを宣言しているクラスの**両方**が要求する Capability が必要です。ツリーに Blackboard アセットが設定されていない場合、キーセレクタへの書き込みは拒否されるようになりました — Blackboard が無いとキー名の妥当性を確認できず、従来は名前と種類が食い違った状態が残ることがありました。拒否された書き込みはアセットを dirty にせず、空の undo エントリも残しません `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetBehaviorTreeNodeProperty` | ノードプロパティを設定（FBlackboardKeySelector / 汎用 ImportText_Direct）。書き込み対象ノードのクラスと、そのプロパティを宣言しているクラスの**両方**が要求する Capability が必要です。ツリーに Blackboard アセットが設定されていない場合、キーセレクタへの書き込みは拒否されるようになりました — Blackboard が無いとキー名の妥当性を確認できず、従来は名前と種類が食い違った状態が残ることがありました。拒否された書き込みはアセットを dirty にせず、空の undo エントリも残しません。エディタが既定値の側でだけ見せるプロパティには、Blackboard のキーも含めて `PropertyDefaultsOnlyEdit` も必要です。Blackboard のキーには、参照と構造体の Capability は要りません。`AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `ListBlackboardKeys` | Blackboard アセットのキー一覧（PIE 中も許可） |
 | `AddBlackboardKey` | キーを追加（重複名チェック）。`/Script/AIModule` 以外のキー型と、書き込み側が指す先を選べる 2 種のキー型には、それぞれ Capability が要ります — 下の Note を参照してください |
 | `RemoveBlackboardKey` | 未参照のキーを削除（使用中は Conflict + 参照元を返す）— そのキーの型が要求する Capability が同じく必要です |
@@ -3496,6 +3502,9 @@ EQS クエリ編集。`EnvironmentQueryEditor` プラグインが必要です。
 > - `RemoveEQSTest`: `AssetPath`、`TestId`、`Removed`（常に `true`）
 > - `SetEQSGeneratorProperty`: `AssetPath`、`OptionId`、`PropertyName`
 > - `SetEQSTestProperty`: `AssetPath`、`TestId`、`PropertyName`（`TestEnabled` の切り替えでも同じ）
+
+<a id="eqs-data-provider-capabilities"></a>
+> **⚠️ Note — 定数かクエリのパラメーターを割り当てるプロパティには、Capability が 2 つ要ります。** `SetEQSTestProperty` と `SetEQSGeneratorProperty` は、そのようなプロパティ（点数の倍率、フィルターの下限と上限、検索の半径など）のすべてに `EQSNodePropertyReferenceEdit` を求め、エディタが既定値の側でだけ見せるものには `PropertyDefaultsOnlyEdit` も求めます。エンジンに付属するものは、ほぼすべてが既定値の側でだけ見えるので、両方を付与してもらってください。足りなければ `CapabilityNotAvailable` で断り、何も変えません。この種類の小数と真偽値のプロパティを `Value` で書くときは `PropertyStructuredEdit` は要りません。整数のものは `ValueJson` で書くので必要です。
 
 > **Note — このドメインは 3 か所で型を受理しており、Capability は 2 つあります**: 配置・操作される Generator のクラス、配置・操作される Test のクラス、書き込まれるノードプロパティを宣言しているクラス、の 3 か所です。3 つの面はいずれも従来から `/Script/AIModule` という同じ 1 つのモジュールだけを受け入れてきました。
 >
@@ -4161,6 +4170,8 @@ ConversationDB グラフ編集。`CommonConversation` プラグインが必要�
 
 **書き込めるのは `/Game/` と追加のコンテンツルートだけです。** 書き込みは `/Game/` と、`[UAIP.SafetyPolicy] AdditionalContentRoots` に挙げたルートの下だけで許可されます。書き込む 7 つのコマンドは、`/Engine/` の下の `AssetPath` を、そう伝えるメッセージとともに `NotAllowed` で断ります。この検査はデータベースを読み込む前に行われるので、そのパスからは何も読まれず、何も変わりません。**⚠️ 1.2.0 との違い：** `AddConversationNode`・`AddConversationSubNode`・`RemoveConversationNode`・`ConnectConversationNodes`・`DisconnectConversationNodes`・`SetConversationNodeProperty` は、`/Engine/` のデータベースを読み込み、メモリ上で編集して `Success` を返していましたが、これからは `NotAllowed` を返します。1.3.0 で新しい `ArrangeConversationGraph` も同じです。`AddConversationNode` と `AddConversationSubNode` は先にノードクラスを見るため、そのようなパスでも、不明または拒否された `NodeClass` は従来どおり `NotFound` または `PolicyViolation` で報告されます。どちらの場合もデータベースは書かれません。
 
+**テキストのプロパティも、ほかの型と同じように検査します。** `SetConversationNodeProperty` は、エディタが既定値の側でだけ見せるプロパティには型によらず `PropertyDefaultsOnlyEdit` を求め、専用のコマンドがあるプロパティは断ります（[使えない統合と専用コマンドによる拒否](#使えない統合と専用コマンドによる拒否)）。普通のテキストのプロパティには、追加の Capability は要りません。
+
 > ⚠️ **破壊的変更 — 削除・接続・切断・プロパティ編集は以前ゲートされていませんでした。** この Capability が導入される前は `AddConversationNode` / `AddConversationSubNode` だけが追加するノードクラスを確認しており、残り 4 つの mutation コマンドは対象ノードのクラスにかかわらず無条件で実行されていました。一般則については [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照してください。すべての mutation はデータベースのコンパイル済みバンクも再構築しますが、これはデータベースが既に保持している全ノードクラスに対しても同じ確認を行います — プロジェクト製のノードを既に含むデータベースは、コンパイルも既存ノードの削除も、Capability の付与なしに引き続き行えます。既存インスタンスへの操作はリクエストが持ち込んだコードを一切実行しないためです。
 
 > **Blueprint で作った Task ノードや SubNode は恒久的な拒否ではなくなりました。** この Capability が導入される前は、標準グラフエディタの「Add Node」メニューがネイティブクラスと並べて提示する `UConversationTaskNode` / `UConversationRequirementNode` / `UConversationSideEffectNode` / `UConversationChoiceNode` の Blueprint 派生サブクラスであっても、`AddConversationNode` / `AddConversationSubNode` は常に拒否しており、付与によって解禁する手段がありませんでした。現在はプロジェクト・プラグイン製クラスと同じ扱いで判定され、セッションが `ConversationCustomTypeEdit` を保有していれば追加できます。
@@ -4339,21 +4350,54 @@ UE 5.8 の Control Rig アセットには 2 つの形式があります。ここ
 | `GetComponent` | 1 コンポーネントの型と内容。`ContentText`（エンジンのエクスポート形式）は常に返る。`Content`（JSON）は JSON で表現できない型の場合に明示的な `null` と `ContentConversion` 理由になり、変換不能なコンポーネントが空のものと取り違えられることはない `IncludeSecretValues` を受け付けます。秘密の値は `***` と `IsMasked: true` で返り、3 つの許可がそろえば平文が `Result.SecretFieldValues` に入ります — [シークレット値の読み取り](#reading-secret-values) を参照。 コンポーネントの構造体が秘密を 1 つでも含めば、`ContentText` は全体が `***` になります（一部だけ伏せたテキストは `SetComponentContent` に戻せる形か保証できないため）。`Content` は秘密のキーだけを伏せ、そのキーは `MaskedFields` に並びます。そのようなコンポーネントを往復させるには、3 つの許可付きで読み、平文の `ContentText` を使います。 |
 | `ListAddableComponentTypes` | エディタが知る `FRigBaseComponent` 派生構造体をすべて列挙する（対象ヒエラルキーにコンポーネントが 1 つも無くても列挙できる）。各エントリは `AddComponent` が検証するのと同じポリシー由来の `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持ち、レスポンスは `TotalCount` / `ReturnedCount` / `Truncated` を返す — 詳細は下記の Note を参照 |
 | `CanAddComponent` | ある型をある要素に取り付けられるかどうかを、実際に取り付けずに判定する。上記一覧と同じ `Admission` と `RequiredCapabilities` / `MissingCapabilities` を返し、**このセッションが既にその型を扱える場合に限り**エンジンにも問い合わせて `CanAdd` / `FailureReason` にその答えを返す — 詳細は下記の Note を参照 |
-| `AddComponent` | 新しいコンポーネントを取り付ける。初期内容は任意で、`Content`（JSON）**または** `ContentText`（エクスポート形式）のどちらか一方のみ。作成前に内容を完全に検証するため、拒否された要求はコンポーネントを残さない 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。追加に失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `AddComponent` | 新しいコンポーネントを取り付ける。初期内容は任意で、`Content`（JSON）**または** `ContentText`（エクスポート形式）のどちらか一方のみ。作成前に内容を完全に検証するため、拒否された要求はコンポーネントを残さない 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。追加に失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [コンポーネントの内容の検査](#control-rig-content-checks) を参照。 |
 | `RemoveComponent` | コンポーネントを削除する。そのキーを保持する他コンポーネントの扱いは `ReferenceHandling` が決める（`Reject`＝既定 / `Detach` / `Force`）。見つかった参照はすべて `References` に、どう扱われたかとともに返る |
 | `RenameComponent` | コンポーネントを `NewName` へ改名し、そのコンポーネントを指していた参照を張り替える |
 | `ReparentComponent` | `NewParentName` と `NewParentType` が指す要素へコンポーネントを付け替え、参照を張り替える。存在しない付け替え先は、何も変更する前に拒否される |
-| `SetComponentContent` | コンポーネントの内容を置き換える（`Content` **または** `ContentText` のどちらか一方が必須）。書き込み後に読み戻し、実際に書き込まれた内容を返す 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。平文の `ContentText` は、`GetComponent` を 3 つの許可付きで呼んで読みます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetComponentContent` | コンポーネントの内容を置き換える（`Content` **または** `ContentText` のどちらか一方が必須）。書き込み後に読み戻し、実際に書き込まれた内容を返す 秘密を含むコンポーネントの `ContentText` は全体が `***` になり、`Content` は秘密のキーだけを伏せます（`MaskedFields`）。失敗したときは、値を引用しうるエンジンの取り込みの詳細を文言から省きます。平文の `ContentText` は、`GetComponent` を 3 つの許可付きで呼んで読みます。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [コンポーネントの内容の検査](#control-rig-content-checks) を参照。 |
 
 > **⚠️ 変更 — `ListAddableComponentTypes` と `CanAddComponent` は単純な `Addable` フラグではなく `Admission` を返すようになりました**: 各エントリは `Admission` を持ち、4 つの値のいずれかになります — `Allowed`（現在のセッションで今すぐ使える）、`RequiresCapabilities`（`MissingCapabilities` に挙がる Capability を付与すれば使える。`MissingCapabilities` は `RequiredCapabilities` の部分集合）、`NotAddable`（基底型違い・`Deprecated`・`Hidden` など、Capability をどれだけ付与しても解消しない構造的な理由で拒否される）、`CompatibilityUnknownUntilAuthorized`（セッションはこの構造体に対する `ControlRigCustomTypeEdit` を既に保有しているが、エンジン側の互換性チェックはまだ実行されていない — 詳細は [Capability でゲートされたカスタム型](#capability-でゲートされたカスタム型) を参照）。あわせて `RequiredCapabilities` / `MissingCapabilities` を返します。`CanAddComponent` はさらにエンジン（`URigHierarchy::CanAddComponent`）にも問い合わせますが、**`Admission` が `Allowed` または `CompatibilityUnknownUntilAuthorized` の型に限られます** — `NotAddable` または `RequiresCapabilities` の型はエンジンに一切触れずに回答されるため、Capability を持たないセッションがその型自身のコードを走らせることはありません。エンジンの回答は `Admission` を上書きせず、`CanAdd` / `FailureReason` に入ります。両者は併せて読めます（`Admission: CompatibilityUnknownUntilAuthorized` かつ `CanAdd: false` は、セッションは認可されているがエンジンがこの組み合わせを拒否した、という意味になります）。⚠️ **破壊的変更 — この 2 コマンドが返していた bool の `Addable` と文字列の `NotAddableReason` は無くなりました**。どちらかで分岐していた呼び出し元は `Admission` に切り替える必要があります。形式不正な `ComponentStructPath` は、`CanAddComponent` では `CanAdd: false` のレスポンスではなく `InvalidParams` になりました（`AddComponent` と同じ扱いです）。
 >
 > **Note — 指定した名前がそのまま付くとは限りません**: `AddComponent`・`RenameComponent`・`ReparentComponent` は名前の衝突で失敗しません。エンジンが空いている名前を割り当て、結果には**実際に付いたキー**が返ります（`RenameComponent` / `ReparentComponent` は `NameChanged` も返します）。以降はその返されたキーを使ってください。今と同じ名前への改名、今ぶら下がっている要素への付け替えは、成功して何も変わりません。
 >
-> **Note — 書き込まれなかったプロパティは「一覧化」されるのであって「既定値に戻る」のではありません**: オブジェクト参照・デリゲート・実行時専用の状態は外部から書き込みません。`AddComponent`・`SetComponentContent`、および後述 2 ドメインの型付き `Set*` コマンドはそれらを `FilteredProperties` として返し、各項目は**いまの値のまま**残ります。
+> **Note — 書き込まれなかったプロパティは「一覧化」されるのであって「既定値に戻る」のではありません**: オブジェクト参照・デリゲート・実行時専用の状態は外部から書き込みません。`AddComponent`・`SetComponentContent`、および後述 2 ドメインの型付き `Set*` コマンドはそれらを `FilteredProperties` として返し、各項目は**いまの値のまま**残ります（`AddComponent` で作ったばかりのコンポーネントでは、型の既定値です）。
 >
 > **Note — `ReferenceWarnings` が空でも「何も壊れていない」とは限りません**: `Detach` または `Force` を指定した `RemoveComponent` は、片端が解決できなくなったコンポーネントを `ReferenceWarnings` として返します。この状態についてエンジンもシミュレーションも何も言わないためです — 揺れ物側では、パーティクルを失った拘束がメッセージ無しで読み飛ばされ、物理側では、ソルバーや親ボディを失ったボディ／ジョイントがエンジンの自動探索の結果へ黙って繋ぎ変わります。これらのコンポーネントはそのまま残され、代わりに削除されることはありません。このコマンドが型を知らないコンポーネントは警告の対象にできないため、`References` も併せて読んでください。`Reject` と `Detach` はそうした参照を残すくらいなら拒否します — その安全弁を外すのが `Force` です。
 >
 > **Note — リグが自分で作ったコンポーネントは編集できません**: `IsProcedural: true` のエントリは手で作られたものではなくリグ実行が再生成するもので、ここの書き込みコマンドはすべて拒否します。
+
+<a id="control-rig-content-checks"></a>
+#### コンポーネントの内容の検査
+
+`AddComponent`・`SetComponentContent`・`AddDynamicsChain` と、Dynamics・Physics ドメインの型付き `Set*` コマンドは、渡された内容を入れ子のメンバーまで、書き込む前にすべて検査します。断られた要求は何も変えません。
+
+| 内容に含まれるもの | `ErrorCode` | 対処 |
+|---|---|---|
+| 編集できないメンバー（非推奨のものなど）。UE 5.9 では物理と揺れ物の設定にあります | `PolicyViolation`。該当するメンバーの名前を挙げます。どの Capability でも解除できません | そのメンバーを外します |
+| 編集できない理由が、専用コマンドがあること、または持ち主の機能が管理していることだけのメンバー | `InvalidParams`。専用コマンドがあれば文で名前を示します。`Result.Reason` は付きません | そのコマンドを使うか、メンバーを外します |
+| 既定値でだけ編集できるメンバーや、別のドメインの Capability が要るメンバー | `CapabilityNotAvailable`。足りない Capability をすべて挙げます（運用者が明示的に拒否していれば `PolicyViolation`） | `PropertyDefaultsOnlyEdit` か、挙げられた Capability を付与してもらいます。エンジン標準のコンポーネントに、既定値でだけ編集できるメンバーはありません |
+| 知らないメンバー名（どの深さでも） | `InvalidParams` | 名前を直します |
+| 形の違う値。数値の場所のオブジェクトや配列、真偽値の場所の文字列、空にできないメンバーの `null` など | `InvalidParams` | 読み取りが返す形で渡します |
+| `_structType` に書いた、読み込まれていない構造体の型 | `NotFound` | 先に型を読み込みます。書き込みは型を読み込みません |
+| `_structType` で型を選ぶ構造体に、`_structType` なしで渡したメンバー | `InvalidParams` | `_structType` を足します。`{}` か `null` を渡すと、その構造体は空になります |
+
+- **参照は断らずに飛ばします。** オブジェクト参照・デリゲート・実行時専用の状態は書き込みません。応答の `FilteredProperties` に並びます（`AddDynamicsChain` では `ParticleFilteredProperties` と `ConstraintFilteredProperties`）。
+- **`AddDynamicsChain` はパーティクルを先に検査します。** `ParticleContent` と `ConstraintContent` を順に判定するため、後の方に足りない Capability は、先の方が通ってから分かります。
+
+**渡さなかったメンバーがどうなるか**は、コマンドで違います。
+
+- `SetComponentContent`: 型の既定値に戻ります。今の値が残るのは、編集できないメンバーと、追加の Capability が要るメンバーだけです。1 つだけ変えるときは、内容を読み、変更して、編集できないメンバーを除いた全体を渡すか、型付きコマンドを使います。
+- `AddComponent` と `AddDynamicsChain`: 新しいコンポーネントなので、型の既定値になります。
+- `SetDynamicsColliderShapes`: `Shapes` の全体を置き換えます。省いた配列（`Boxes`・`Capsules`・`Planes`）は空になります。
+- ほかの型付きコマンド 9 本: 今の値が残ります。入れ子のオブジェクトの中でも同じです。
+- どのコマンドでも、渡した配列は全体が置き換わり、要素の中で省いたメンバーは既定値になります。
+
+**`ContentText` の判定は `Content` と違います。** `SetComponentContent` はテキストを今の内容と比べ、`AddComponent` は型の既定値と比べます。名前の誤りを知りたいときや、配列を変えるときは `Content` を使ってください。
+
+- 知らない名前は、断られずに無視されます。
+- テキストとして読めないときと、非推奨か保存されないメンバーを書いたときは、`InvalidParams` で断ります。Capability の検査より先です。
+- `SetComponentContent` では、追加の Capability が要るメンバーを、読んだ値のまま残してください。省くと既定値への変更とみなし、Capability を求めます。配列の要素の中にある編集できないメンバーも同じです。`AddComponent` では、そのようなメンバーを省きます。
+- コンポーネントがアセットの参照か、実行時に型を選ぶ構造体を持つ場合は、Capability を検査する前に、テキストに書かれたアセットや型が読み込まれることがあります。エンジン標準のコンポーネントは、どちらも持ちません。
 
 #### その他（2）
 
@@ -4448,7 +4492,7 @@ ControlRig ヒエラルキー上の `ControlRigDynamics` コンポーネント�
 |---|---|
 | `SetDynamicsSolverSettings` | `Settings`・`SpaceMotion`・`TeleportDetection` を置き換える。ソルバーの参照配列はここでは変更できない — `AddComponentToDynamicsSolver` / `RemoveComponentFromDynamicsSolver` を使う。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
 | `SetDynamicsParticleProperties` | `ParticleProperties` の 1 つ以上の項目を置き換える。`Radius` と `Mass` は正、`Strength`・`DampingRatio`・`ExtraDamping`・`AngleLimit`・`AngleLimitStrength`・`Damping` は非負、`TargetMode` は 0.0〜1.0、`MovementType` は `Kinematic` か `Simulated` |
-| `SetDynamicsColliderShapes` | `Shapes` コレクション全体を置き換える。各トランスフォームは有限、ボックス／平面の extent は全軸で正、カプセルの半径は正、カプセルの長さは非負 |
+| `SetDynamicsColliderShapes` | `Shapes` コレクション全体を置き換える。各トランスフォームは有限、ボックス／平面の extent は全軸で正、カプセルの半径は正、カプセルの長さは非負。`Shapes` で省いた配列は空になる |
 | `SetDynamicsConstraintSettings` | 1 つ以上の設定を置き換える。`ConstraintType` は `Hard` か `Soft`、`Strength`・`DampingRatio`・`ExtraDamping`・`LengthMultiplier` は非負、`ExtraLength` は有限であれば正負どちらでもよい。トポロジのキーはそのまま引き継がれる |
 | `SetDynamicsConeLimitSettings` | `Strength`・`DampingRatio`・`Angle` を置き換える。3 つとも負または非有限なら拒否。トポロジのキーはここでは変更できない — `SetComponentContent` を使う |
 | `SetDynamicsConfinerSettings` | `Shapes` と `Strength` を置き換える。形状の検査は `SetDynamicsColliderShapes` と同じ。`Strength` は有限かつ非負 |
@@ -4457,13 +4501,13 @@ ControlRig ヒエラルキー上の `ControlRigDynamics` コンポーネント�
 
 | コマンド | 説明 |
 |---|---|
-| `AddDynamicsChain` | チェーンを 1 コマンドで構築する。`StartElementName` から `EndElementName` までの各要素にパーティクルを、隣接するペアごとに拘束を作り、それらすべてを指定ソルバーへ登録する。`StartElementName` は `EndElementName` の祖先である必要があり、両者が同一要素であってはならない。任意の `ParticleContent` / `ConstraintContent` はその種類のすべてに適用される。`ConstraintContent` はトポロジのキーを指定できない（どのパーティクル同士を繋ぐかはチェーン側が決めるため） |
+| `AddDynamicsChain` | チェーンを 1 コマンドで構築する。`StartElementName` から `EndElementName` までの各要素にパーティクルを、隣接するペアごとに拘束を作り、それらすべてを指定ソルバーへ登録する。`StartElementName` は `EndElementName` の祖先である必要があり、両者が同一要素であってはならない。任意の `ParticleContent` / `ConstraintContent` はその種類のすべてに適用される。`ConstraintContent` はトポロジのキーを指定できない（どのパーティクル同士を繋ぐかはチェーン側が決めるため）。 [コンポーネントの内容の検査](#control-rig-content-checks) を参照。 |
 | `ImportDynamicsCollidersFromPhysicsAsset` | PhysicsAsset の各ボディのうち、対応する骨がリグに存在するものについてコライダーを 1 つずつ作る。ボックス・スフィア・カプセルの形状を変換する（スフィアは長さ 0 のカプセルになる）。作成したものの一覧と、`SkippedBodies` として飛ばしたものとその理由を返す |
 | `AddComponentToDynamicsSolver` | Dynamics コンポーネントをソルバーへ登録する。ソルバーのどの配列へ入るかは型から決まり、選べない。使われた配列は `SolverArray` として返る。既に登録済みのものを登録しても何も変わらず、`Added: false` が返る |
 | `RemoveComponentFromDynamicsSolver` | ソルバーのすべての参照配列からコンポーネントを外す。ソルバーが参照していないものを外しても何も変わらず、`Removed: false` が返る |
 | `RemoveDynamicsChain` | チェーンを 1 コマンドで撤収する。`AddDynamicsChain` に渡したのと同じ指定（`StartElementName` / `EndElementName` / `ElementType`）、またはその応答が返した実キー（`Particles[]` / `Constraints[]`）でチェーンを同定し、ソルバーの登録から外し、拘束を消し、パーティクルを消す。同定が曖昧・不完全なら**何も変更せずに**拒否する。`DryRun` では削除せず、対象と外部参照だけを返す |
 
-> **Note — 型付き `Set*` は部分書き込みですが、空の書き込みは認められません**: 各項目は独立して省略可能ですが、少なくとも 1 つは必須です。省略した項目は型の既定値に戻るのではなく、**いまの値のまま**残ります。シミュレーションが受け付けない値（非有限な数値、負の質量や強さ、0〜1 の外の比率、0 以下のタイムステップや反復回数）は拒否され、コンポーネントは変更されません。汎用の `SetComponentContent` も同じ検査を行うため、型付きコマンドを迂回して不正値を通す抜け道はありません。
+> **Note — 型付き `Set*` は部分書き込みですが、空の書き込みは認められません**: 各項目は独立して省略可能ですが、少なくとも 1 つは必須です。省略した項目は型の既定値に戻るのではなく、**いまの値のまま**残ります。例外は `SetDynamicsColliderShapes` の中で、`Shapes` の全体を置き換えます。シミュレーションが受け付けない値（非有限な数値、負の質量や強さ、0〜1 の外の比率、0 以下のタイムステップや反復回数）は拒否され、コンポーネントは変更されません。汎用の `SetComponentContent` も同じ検査を行うため、型付きコマンドを迂回して不正値を通す抜け道はありません。ほかの検査は [コンポーネントの内容の検査](#control-rig-content-checks) を参照してください。
 >
 > **Note — 違う型のコンポーネント名を渡すと `NotFound` であり、ポリシーエラーではありません**: コライダー用のコマンドに拘束の名前を渡すと `NotFound` が返ります。型の取り違えは「どのコンポーネントを指していたか」の勘違いであることがほとんどで、どの型が許可されているかという話ではないためです。
 >
@@ -4501,13 +4545,13 @@ ControlRig ヒエラルキー上の `ControlRigPhysics` コンポーネント型
 | コマンド | 説明 |
 |---|---|
 | `SetPhysicsSolverSettings` | UE 5.8 では `SolverSettings`・`SpaceMotion`・`TeleportDetection` を置き換える（UE 5.7 では `SolverSettings` と `SimulationSpaceSettings`）。`SpaceBone` を指定した `SolverSettings` は拒否される。[UE 5.9 での違い](#ue-59-での違い) を参照。 |
-| `SetPhysicsBodySettings` | 1 つ以上のボディ設定を置き換える。`MovementType` は `Static` / `Kinematic` / `Simulated` / `Default`、`CollisionType` は `NoCollision` / `QueryOnly` / `PhysicsOnly` / `QueryAndPhysics` / `ProbeOnly` / `QueryAndProbe`、`KinematicTargetSpace` は `World` / `Component` / `OffsetInBoneSpace` / `OffsetInWorldSpace`。`LinearDamping` と `AngularDamping` は非負。トポロジ・コリジョン形状・キネマティックターゲットはそのまま引き継がれる |
+| `SetPhysicsBodySettings` | 1 つ以上のボディ設定を置き換える。`MovementType` は `Static` / `Kinematic` / `Simulated` / `Default`、`CollisionType` は `NoCollision` / `QueryOnly` / `PhysicsOnly` / `QueryAndPhysics` / `ProbeOnly` / `QueryAndProbe`、`KinematicTargetSpace` は `World` / `Component` / `OffsetInBoneSpace` / `OffsetInWorldSpace`。`LinearDamping` と `AngularDamping` は非負。トポロジ・コリジョン形状・キネマティックターゲットはそのまま引き継がれる。`bScaleDampingByInverseMass` と `bEnableCCD` は UE 5.8 以降で使える。UE 5.7 で渡すと `InvalidParams` で拒否される |
 | `SetPhysicsJointSettings` | `JointData` と `DriveData` を置き換える。`LinearProjectionAmount` と `AngularProjectionAmount` は 0.0〜1.0、`ParentInverseMassScale` は非負。親／子ボディのキーはここでは変更できない — `SetComponentContent` を使う |
 | `SetPhysicsControlSettings` | `ControlData`・`ControlMultiplier`・`ControlTarget`・`UseParentBodyAsDefault` を置き換える。負の強さ・ダンピング・倍率は拒否される。親／子ボディのキーはここでは変更できない — `SetComponentContent` を使う |
 
-> **⚠️ Note — ソルバー系コマンドは UE 5.7 と UE 5.8 でスキーマが異なります**: UE 5.8 の `GetPhysicsSolverSettings` / `SetPhysicsSolverSettings` は `SolverSettings`・`SpaceMotion`・`TeleportDetection` を扱いますが、UE 5.7 の同じ 2 コマンドは `SolverSettings` と `SimulationSpaceSettings` を扱います。これはエンジンプラグイン側の構造体の構成に従ったものです。形状を決め打ちせず、実行時に `uaip_describe_command` でコマンド自身の `Description` を読んでください。残り 6 コマンドは両バージョンで同じスキーマです。
+> **⚠️ Note — ソルバー系コマンドは UE 5.7 と UE 5.8 でスキーマが異なります**: UE 5.8 の `GetPhysicsSolverSettings` / `SetPhysicsSolverSettings` は `SolverSettings`・`SpaceMotion`・`TeleportDetection` を扱いますが、UE 5.7 の同じ 2 コマンドは `SolverSettings` と `SimulationSpaceSettings` を扱います。これはエンジンプラグイン側の構造体の構成に従ったものです。形状を決め打ちせず、実行時に `uaip_describe_command` でコマンド自身の `Description` を読んでください。残り 6 コマンドは両バージョンで同じスキーマです。ただし、ボディ設定の `bScaleDampingByInverseMass` と `bEnableCCD` は UE 5.8 以降にしかありません。
 >
-> **Note — 型付き `Set*` は部分書き込みですが、空の書き込みは認められません**: 各項目は独立して省略可能ですが、少なくとも 1 つは必須です。省略した項目は型の既定値に戻るのではなく、いまの値のまま残ります。ソルバーが受け付けない値（非有限な数値、下限を下回る反復数やステップ数、負のしきい値、0〜1 の外の比率）は拒否され、コンポーネントは変更されません。汎用の `SetComponentContent` も同じ検査を行います。
+> **Note — 型付き `Set*` は部分書き込みですが、空の書き込みは認められません**: 各項目は独立して省略可能ですが、少なくとも 1 つは必須です。省略した項目は型の既定値に戻るのではなく、いまの値のまま残ります。ほかの検査は [コンポーネントの内容の検査](#control-rig-content-checks) を参照してください。ソルバーが受け付けない値（非有限な数値、下限を下回る反復数やステップ数、負のしきい値、0〜1 の外の比率）は拒否され、コンポーネントは変更されません。汎用の `SetComponentContent` も同じ検査を行います。
 >
 > **Note — 違う型のコンポーネント名を渡すと `NotFound` であり、ポリシーエラーではありません**: ボディ用のコマンドにジョイントの名前を渡すと `NotFound` が返ります。理由は Dynamics ドメインと同じです。
 
@@ -4749,7 +4793,7 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 | `AddPoseSearchSchemaChannel`（要 `MotionMatchingAssetEdit`） | `ChannelClass` のチャンネルを作成し、チャンネルツリーへ挿入。任意で `ParentChannelPath` の下へネストし、`InsertAt` で挿入位置を指定可能。冪等ではない — 同じクラスで 2 回呼ぶとチャンネルが 2 つできる。`/Script/PoseSearch` 以外のモジュール由来のクラスにはさらに `MotionMatchingCustomTypeEdit` が必要 — 詳細は下の Note を参照 |
 | `RemovePoseSearchSchemaChannel`（要 `MotionMatchingAssetEdit`） | `ChannelPath` のチャンネルを、ネストされた子孫チャンネルもろとも削除。任意の `ExpectedChannelClass` で、古いパスによる誤削除を防止できる。削除対象のチャンネル、またはネストする子孫のいずれかのクラスがこのドメインの出荷対象外の場合は `MotionMatchingCustomTypeEdit` が必要 |
 | `MovePoseSearchSchemaChannel`（要 `MotionMatchingAssetEdit`） | `SourceChannelPath` のチャンネルを、その親の中で `TargetIndex` へ並べ替え。別の親への移動は非対応 — 削除して追加し直すこと。移動対象のチャンネル自身のクラスがこのドメインの出荷対象外の場合は `MotionMatchingCustomTypeEdit` が必要 — ネストする子孫は並べ替えで動かないため再確認しない。`TargetIndex` が現在位置と同じ（no-op になる）場合も確認は行われるため、権限のないセッションがこの確認を回避してゲート済みチャンネルの位置を探ることはできない |
-| `SetPoseSearchSchemaChannelProperty`（要 `MotionMatchingAssetEdit`） | `ChannelPath` のチャンネルのトップレベルプロパティへ書き込む — `Value`（UE テキストインポート形式、最大 4 KiB）または `ValueJson`（JSON）で値を渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる（[参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照）。構造体・コンテナにはさらに `PropertyStructuredEdit` が必要。参照を内包する型はセッションの保有 Capability に関わらず `PolicyViolation` で拒否される — チャンネルのサブチャンネル配列へ直接書けると `AddPoseSearchSchemaChannel` のクラス許可リストを迂回できてしまうため、チャンネルの追加は専用コマンドで行うこと。書き込み後の検証に失敗した場合は書き込みをロールバック。チャンネル自身のクラス、または書き込み対象プロパティを宣言しているクラスのいずれかがこのドメインの出荷対象外の場合は `MotionMatchingCustomTypeEdit` が必要 — なぜこれが新規の制限なのかは下の Note を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。秘密の対象の `AppliedValue` / `ElementKeyJson` は `***` と `IsMasked: true` になり、`Changed` は出ません。値を読み戻す方法はありません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetPoseSearchSchemaChannelProperty`（要 `MotionMatchingAssetEdit`） | `ChannelPath` のチャンネルのトップレベルプロパティへ書き込む — `Value`（UE テキストインポート形式、最大 4 KiB）または `ValueJson`（JSON）で値を渡し、`Operation` / `ElementIndex` / `ElementKeyJson` でコンテナの要素 1 つを操作できる（[参照・構造体・コンテナの書き込み](#参照構造体コンテナの書き込み) を参照）。コンテナと、単純な値でない構造体（`PoseSearchBone` や `PoseSearchTrajectorySample` 1 つも含む）には、`Value` と `ValueJson` のどちらで渡す場合も、さらに `PropertyStructuredEdit` が必要。エディタが既定値の側でだけ見せるプロパティには、さらに `PropertyDefaultsOnlyEdit` が必要。参照を内包する型はセッションの保有 Capability に関わらず `PolicyViolation` で拒否される — チャンネルのサブチャンネル配列へ直接書けると `AddPoseSearchSchemaChannel` のクラス許可リストを迂回できてしまうため、チャンネルの追加は専用コマンドで行うこと。書き込み後の検証に失敗した場合は書き込みをロールバック。チャンネル自身のクラス、または書き込み対象プロパティを宣言しているクラスのいずれかがこのドメインの出荷対象外の場合は `MotionMatchingCustomTypeEdit` が必要 — なぜこれが新規の制限なのかは下の Note を参照 `IncludeSecretValues` を受け付けますが、実行を許すための指定です（[シークレット値の読み取り](#reading-secret-values) を参照）。秘密の対象の `AppliedValue` / `ElementKeyJson` は `***` と `IsMasked: true` になり、`Changed` は出ません。値を読み戻す方法はありません。 `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
 | `AddDefaultPoseSearchSchemaChannels`（要 `MotionMatchingAssetEdit`） | エディタの Schema ファクトリが作成するのと同じ既定チャンネル（Trajectory + Pose）を追加。既存チャンネルは削除されず維持される — 2 回呼ぶと重複したペアが追加される。追加されるのは常にエンジン自身の 2 チャンネルで呼び出し元が指定できるクラスは無いため、`MotionMatchingCustomTypeEdit` は一切要求しない |
 | `GetAvailablePoseSearchChannelClasses` | 構造的なチェックだけでチャンネルとして認められる `UPoseSearchFeatureChannel` サブクラスをすべて一覧表示する — `AddPoseSearchSchemaChannel` が `ChannelClass` を解決する集合と同じ — このセッションが今すぐ配置できるかどうかを問わない。各エントリは `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities`、そして有効な `ParentChannelPath` の対象を示す `bCanHostSubChannels` を返す。エントリはフルクラスパス（`/Script/<Module>.<Class>`）順に整列され、アーティファクトは `TotalCount`、`ReturnedCount`、`Truncated`（上限 500）を報告する。Heavy コマンド — ロード済みの全 `UClass` を走査するため、結果をキャッシュすること |
 | `GetPoseSearchChannelClassSchema` | チャンネルクラスの Details パネル表示プロパティを一覧表示。各プロパティは入れ子の `WriteRequirements` オブジェクトを持ち、`SetPoseSearchSchemaChannelProperty` で書き込み可能かを `IsWritable` / `RefusalReason` で示し、`WriteInputForm`（`TextOrJson` / `JsonOnly` / `None`）と、構造化形式での書き込みが要求する `RequiredCapabilities` / `HeldCapabilities` / `MissingCapabilities` を返す（[書き込みに何が必要かを知る](#書き込みに何が必要かを知る)を参照）。`DefaultValueText` はそのまま使えるテキストインポート形式の例を提供 秘密のプロパティの既定値は、アーティファクトでは `***` と `IsMasked: true` で返る。秘密かどうかは、名前やメタデータに加えて、既定値が持つ中身でも判定し、中身に秘密がある値、または中身を読めない型の値は伏せる。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば、平文の既定値が `Result.SecretFieldValues`（キーはプロパティ名）に返り、アーティファクトは伏せたまま。既定の応答の `Result` には `NumProperties` が入る。`IncludeSecretValues` を指定して許可が足りないときは、コマンドは成功し、値は伏せたまま、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。 |
@@ -4794,11 +4838,11 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 
 `UChooserTable` アセットのオーサリング — 行・列・各行が各列に持つセル・行が選択する結果オブジェクト・列が何を参照するかを決める入力バインディング。**Chooser** プラグインが必要。
 
-アドレッシングは位置ベース。`ColumnIndex` / `RowIndex` は読み取り系コマンドが報告する現在の 0 始まりインデックスであり、存在しないインデックスはテーブルの現在の件数を添えた `InvalidParams` で拒否される。値は往復可能で、読み取りがセルの `Value`・行の `ResultType` / `ResultValue`・列の入力バインディングとして報告した内容が、そのまま対応する書き込みの入力になる。したがって、ある行・列・テーブルから読んだ値を別のものへそのまま書き込める。
+アドレッシングは位置ベース。`ColumnIndex` / `RowIndex` は読み取り系コマンドが報告する現在の 0 始まりインデックスであり、存在しないインデックスはテーブルの現在の件数を添えた `InvalidParams` で拒否される。値は往復可能で、読み取りがセルの `Value`・行の `ResultType` / `ResultValue`・列の入力バインディングとして報告した内容が、対応する書き込みの入力になる。したがって、ある行・列・テーブルから読んだ値を別のものへ書き込める。ただし、エディタで編集できないメンバーは外す（[Chooser に書く値の検査](#chooser-value-checks) を参照）。
 
 > **Note**: 以下の編集系コマンドはすべて任意の `Fingerprint`（読み取り系コマンドが報告する構造フィンガープリント）を受け取る。テーブルの現在の構造と一致しなくなっている場合、編集は `Conflict` で拒否され、再実行に使う現在値が応答に含まれる。`CompileChooserTable` のみ例外で、行も列も触らないため `Fingerprint` を受け取らない。編集系はすべて、プレイセッション実行中および `/Game/` 外のアセットに対して拒否される。
 >
-> `ChooserTableEdit` に加えて、編集は「実際に何を指定したか」に応じて呼び出しごとに判定される。**`ChooserCustomTypeEdit`**: 列の型・結果の型・入力バインディングの型が、本ドメインが標準で提供するモジュール群の外から来ている場合（書き込む型だけでなく、すでにテーブルに入っている型についても判定される）。**`ChooserReferenceEdit`**: オブジェクト参照を保持できる型に対して値を指定した場合。**`ChooserFunctionBindingEdit`**: プロパティチェーンが、評価パスが呼び出す関数へ解決される場合（プレーンなプロパティではなく）。chooser エディタが関数を提示しないバインディング経由で関数に到達するチェーンは、Capability では解除できない `NotAllowed` として拒否される。以下の一覧系コマンドが返す `Admission` フィールドが、型ごとに「その型を指定した呼び出しに何が必要か」を報告する。
+> `ChooserTableEdit` に加えて、編集は「実際に何を指定したか」に応じて呼び出しごとに判定される。**`ChooserCustomTypeEdit`**: 列の型・結果の型・入力バインディングの型が、本ドメインが標準で提供するモジュール群の外から来ている場合（書き込む型だけでなく、すでにテーブルに入っている型についても判定される）。**`ChooserReferenceEdit`**: オブジェクト参照を保持できる型に対して値を指定した場合、または値の中のどこかの `_structType` でそのような型を指定した場合。**`ChooserFunctionBindingEdit`**: プロパティチェーンが、評価パスが呼び出す関数へ解決される場合（プレーンなプロパティではなく）。chooser エディタが関数を提示しないバインディング経由で関数に到達するチェーンは、Capability では解除できない `NotAllowed` として拒否される。以下の一覧系コマンドが返す `Admission` フィールドが、型ごとに「その型を指定した呼び出しに何が必要か」を報告する。
 
 | コマンド | 説明 |
 |---|---|
@@ -4813,15 +4857,35 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 | `AddChooserColumn`（`ChooserTableEdit` が必要） | 指定した型の列を 1 つ追加し、収まったインデックス・追加後の件数・新しいフィンガープリントを報告する。新しい列には既存の行ごとに 1 つのセルが与えられるため、テーブルは既存の全行に対して引き続き回答できる。`ColumnType` は `ListChooserColumnTypes` が報告する型のいずれかである必要がある。`InsertAt` で位置を指定し、省略すると末尾に追加する |
 | `RemoveChooserColumn`（`ChooserTableEdit` が必要） | 列 1 つを、それが保持するセルごと削除する。各列は自身のセルのみを保持するため、他の列は影響を受けない |
 | `MoveChooserColumn`（`ChooserTableEdit` が必要） | 列 1 つを、保持する全セルごと `ToIndex` の位置へ移動する。`ToIndex` は移動**後**に列が占める位置であり、移動前の位置ではない。自身の現在のインデックスへの移動は成功する no-op |
-| `SetChooserColumnInput`（`ChooserTableEdit` が必要） | 列の入力バインディング（その列が何を参照するかを決めるパラメータ）を設定する。`InputType` / `InputValue` は `ListChooserColumns` が列について報告した内容をそのまま受け取る。`InputValue` に空のオブジェクト（`{}`）を渡すと指定型自身のデフォルトが書き込まれ、これはエディタでパラメータ型を選んだ直後の未バインド状態と同じ。⚠️ `null` は省略と同じ扱いで、`InvalidParams` で拒否される。`InputType` は**その列について** `ListChooserInputTypes` が報告する型のいずれかである必要があり、列が値として読めないファミリの型は `InvalidParams` で拒否される。入力バインディングを一切持たない列に対しては、あらゆる型が同様に拒否される `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `AddChooserTableRow`（`ChooserTableEdit` が必要） | 行を 1 つ追加し、収まったインデックスを報告する。`InsertAt` で位置を指定し、省略すると末尾に追加する。`ResultType` / `ResultValue` は読み取り系コマンドが報告するのと同じ形で新しい行に結果オブジェクトを与えるため、あるテーブルから読んだ行を別のテーブルへ追加できる。両方省略すると結果が空の行を追加する `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetChooserColumnInput`（`ChooserTableEdit` が必要） | 列の入力バインディング（その列が何を参照するかを決めるパラメータ）を設定する。`InputType` / `InputValue` は `ListChooserColumns` が列について報告した内容をそのまま受け取る。`InputValue` に空のオブジェクト（`{}`）を渡すと指定型自身のデフォルトが書き込まれ、これはエディタでパラメータ型を選んだ直後の未バインド状態と同じ。⚠️ `null` は省略と同じ扱いで、`InvalidParams` で拒否される。`InputType` は**その列について** `ListChooserInputTypes` が報告する型のいずれかである必要があり、列が値として読めないファミリの型は `InvalidParams` で拒否される。入力バインディングを一切持たない列に対しては、あらゆる型が同様に拒否される `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [Chooser に書く値の検査](#chooser-value-checks) を参照。 |
+| `AddChooserTableRow`（`ChooserTableEdit` が必要） | 行を 1 つ追加し、収まったインデックスを報告する。`InsertAt` で位置を指定し、省略すると末尾に追加する。`ResultType` / `ResultValue` は読み取り系コマンドが報告するのと同じ形で新しい行に結果オブジェクトを与えるため、あるテーブルから読んだ行を別のテーブルへ追加できる。両方省略すると結果が空の行を追加する `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [Chooser に書く値の検査](#chooser-value-checks) を参照。 |
 | `RemoveChooserTableRows`（`ChooserTableEdit` が必要） | 1 つ以上の行を単一の変更として削除する。`RowIndices` は削除対象の行を現在のインデックスで列挙する。順序は問わないが、各エントリは相異なりかつ範囲内である必要があり、そうでなければリクエスト全体が拒否される。複数行の削除は 1 つの変更なので、1 回の Undo ですべて復元される |
 | `MoveChooserTableRow`（`ChooserTableEdit` が必要） | 行 1 つを、その結果・無効フラグ・全列のセルごと `ToIndex` の位置へ移動する。`ToIndex` の「移動後の位置」という意味は `MoveChooserColumn` と同じ |
-| `SetChooserTableCell`（`ChooserTableEdit` が必要） | セルを 1 つ書き込む（ある行がある列に持つ値）。行ごとのデータを保持しない列、またはセルがプレーンな値として往復できない列（読み取りが `bCellValueUnavailable` を立てて報告する列）は、書き込まれず拒否される `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `SetChooserTableResult`（`ChooserTableEdit` が必要） | 1 行が選択する結果オブジェクトを差し替える。`ResultType` を省略または空にすると、再構築ではなく行の結果を空にする（エディタの結果ピッカーが行を戻す状態と同じ）。この場合 `ResultValue` は省略または null である必要がある。`ResultType` で型を指定したときは `ResultValue` が必須で、空のオブジェクト（`{}`）を渡すとその型自身のデフォルトが書き込まれる。⚠️ `null` は省略と同じ扱いで、`InvalidParams` で拒否される。行が保持していたネスト chooser は新しい結果の書き込み前にテーブルから登録解除され、書き込まれるネスト chooser は書き込み後に登録されるため、所有権は差し替えに追随する `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
-| `SetChooserFallbackResult`（`ChooserTableEdit` が必要） | どの行にもマッチしなかったときにテーブルが返す結果（エディタの Fallback Result）を差し替える。フォールバックは行ではなくテーブルに属するため、このコマンドはインデックスを取らない。`ResultType` 省略による空化、`ResultValue` の扱い（`{}` はデフォルトを書き込み、`null` は拒否）、ネスト chooser の所有権の扱いは `SetChooserTableResult` と同じ `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 |
+| `SetChooserTableCell`（`ChooserTableEdit` が必要） | セルを 1 つ書き込む（ある行がある列に持つ値）。行ごとのデータを保持しない列、またはセルがプレーンな値として往復できない列（読み取りが `bCellValueUnavailable` を立てて報告する列）は、書き込まれず拒否される `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [Chooser に書く値の検査](#chooser-value-checks) を参照。 |
+| `SetChooserTableResult`（`ChooserTableEdit` が必要） | 1 行が選択する結果オブジェクトを差し替える。`ResultType` を省略または空にすると、再構築ではなく行の結果を空にする（エディタの結果ピッカーが行を戻す状態と同じ）。この場合 `ResultValue` は省略または null である必要がある。`ResultType` で型を指定したときは `ResultValue` が必須で、空のオブジェクト（`{}`）を渡すとその型自身のデフォルトが書き込まれる。⚠️ `null` は省略と同じ扱いで、`InvalidParams` で拒否される。行が保持していたネスト chooser は新しい結果の書き込み前にテーブルから登録解除され、書き込まれるネスト chooser は書き込み後に登録されるため、所有権は差し替えに追随する `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [Chooser に書く値の検査](#chooser-value-checks) を参照。 |
+| `SetChooserFallbackResult`（`ChooserTableEdit` が必要） | どの行にもマッチしなかったときにテーブルが返す結果（エディタの Fallback Result）を差し替える。フォールバックは行ではなくテーブルに属するため、このコマンドはインデックスを取らない。`ResultType` 省略による空化、`ResultValue` の扱い（`{}` はデフォルトを書き込み、`null` は拒否）、ネスト chooser の所有権の扱いは `SetChooserTableResult` と同じ `AllowMaskPlaceholderValue` を取ります。書き込み先が秘密、または秘密でないと判定できないとき、`***` を含む値は `Result.Reason: MaskPlaceholderValue` で拒否されます（[マスクされた値の書き戻し](#マスクされた値の書き戻し)を参照）。 [Chooser に書く値の検査](#chooser-value-checks) を参照。 |
 | `SetChooserRowDisabled`（`ChooserTableEdit` が必要） | 行 1 つを評価対象から外す / 戻す。行を移動せず、結果も変更せず、セルにも一切触れない。フィンガープリントも変化しない（行の無効フラグはフィンガープリントが記述する対象ではないため）。列・結果・入力バインディングの型を一切指定しないコマンドのため、必要なのは `ChooserTableEdit` のみ |
-| `CompileChooserTable`（`ChooserTableEdit` が必要） | テーブルを明示的にコンパイルする。アセット保存時にコンパイルは強制されないため、本ドメインの他コマンドで行った編集は、何かが再コンパイルを要求するまで列の入力バインディングが古いオフセットに解決されたまま残ることがある。このコマンドはそのためにある。テーブルに既にある列・結果・バインディングの型を出自の観点で再判定することはなく、テーブルが保持する全入力バインディングを、本ドメインの全書き込みが使うのと同じバインディングチェーン解決器に通すだけ。そのうち 1 つでも評価パスが呼び出す関数へ解決される場合、追加で `ChooserFunctionBindingEdit` が必要になる |
+| `CompileChooserTable`（`ChooserTableEdit` が必要） | テーブルを明示的にコンパイルする。アセット保存時にコンパイルは強制されないため、本ドメインの他コマンドで行った編集は、何かが再コンパイルを要求するまで列の入力バインディングが古いオフセットに解決されたまま残ることがある。このコマンドはそのためにある。テーブルに既にある列・結果・バインディングの型を出自の観点で再判定することはなく、テーブルが保持する全入力バインディングを、本ドメインの全書き込みが使うのと同じバインディングチェーン解決器に通すだけ。そのうち 1 つでも評価パスが呼び出す関数へ解決される場合、追加で `ChooserFunctionBindingEdit` が必要になる。列の入力の内側（実行時に型を選ぶ構造体・オプショナル・ほかのバインディングの中）にあるバインディングも検査し、64 段以上の入れ子の入力は `NotAllowed` で断る |
+
+<a id="chooser-value-checks"></a>
+#### Chooser に書く値の検査
+
+`SetChooserTableCell`・`SetChooserColumnInput`・`AddChooserTableRow`・`SetChooserTableResult`・`SetChooserFallbackResult` は、値の中のメンバーをどの深さでも、書き込む前にすべて検査します。断られた要求は何も変えません。
+
+| 値に含まれるもの | `ErrorCode` | 対処 |
+|---|---|---|
+| エディタで編集できないメンバー（アニメーションカーブの上書きの `Hash` など） | `PolicyViolation`。該当するメンバーの名前を挙げます。どの Capability でも解除できません | そのメンバーを外します。`Hash` はカーブの値から計算し直されます |
+| 編集できない理由が、専用コマンドがあること、または持ち主の機能が管理していることだけのメンバー | `InvalidParams`。`Result.Reason` が付き、専用コマンドがあれば `Result.SuggestedCommands` も付きます（[使えない統合と専用コマンドによる拒否](#使えない統合と専用コマンドによる拒否)を参照） | そのコマンドを使うか、メンバーを外します |
+| オブジェクト参照を持てる型（どの深さでも。参照そのものを書かなくても該当します） | `ChooserReferenceEdit` が無ければ `CapabilityNotAvailable` | Capability を付与してもらいます |
+| 既定値でだけ編集できるメンバーや、別のドメインの Capability が要るメンバー | `CapabilityNotAvailable` | `PropertyDefaultsOnlyEdit` か、挙げられた Capability を付与してもらいます |
+| 知らないメンバー名（どの深さでも） | `InvalidParams` | 名前を直します |
+| 形の違う値。数値の場所のオブジェクトや配列、真偽値の場所の文字列、空にできないメンバーの `null`、参照を持つ構造体のテキストなど | `InvalidParams` | 読み取りが返す形で渡します |
+| `_structType` で型を選ぶ構造体に、`_structType` なしで渡したメンバー | `InvalidParams` | `_structType` を足します |
+| `_structType` に書いた構造体の型や、ハード参照が指すオブジェクトで、読み込まれていないもの | `NotFound` | 先に読み込みます。書き込みは読み込みをしません。ソフト参照は、読み込まれていないアセットも指せます |
+
+- **足りない Capability はまとめて返します。** 運用者が明示的に拒否したものがあれば、`PolicyViolation` になります。例外は `ChooserFunctionBindingEdit` で、バインディングを組み立てて初めて分かるため、ほかを付与した後に求められることがあります。`_structType` の型が読み込まれていないときも、その型に要る Capability は読み込んだ後に分かります。
+- **値を空にする。** `_structType` で型を選ぶセルは、`{}` か `null` で空になり、`ChooserReferenceEdit` は要りません。`null` は参照のメンバーも空にします。`InputValue` と `ResultValue` の `{}` にも `ChooserReferenceEdit` は要りませんが、`AddChooserTableRow` だけは `{}` も値として扱います。
+- **渡さなかったメンバーは既定値に戻ります。** 今の値が残るのは、編集できないメンバーと、追加の Capability が要るメンバーだけで、セル・バインディング・結果が同じ型の値を既に持っているときに限ります。渡した配列は全体が置き換わり、要素の中で省いたメンバーは既定値になります。新しい行には前の値が無いので、省いたものはすべて既定値になります。
 
 ---
 
@@ -4829,13 +4893,13 @@ Pose Search プラグイン向けの Motion Matching 編集機能 — `UPoseSear
 
 `UAnimSequence` / `UAnimMontage` / `UAnimComposite` アセットの AnimNotify / AnimNotifyState エントリと通知トラックの追加・削除・編集。エンジン標準の型のみで構成されており、オプションプラグインは不要。
 
-> **Note**: `NotifyGuid` はハイフンなしの 32 桁 16 進数（`FGuid::ToString(EGuidFormats::Digits)`）— `GetAnimNotifyInfo` が報告し、本ドメインの他の全コマンドが受け取る形式と同じ。`SetAnimNotifyProperty` はすべての書き込みで `AnimNotifyEdit` を必要とし、書き込むプロパティが参照であるか、それを内包する場合は追加で `AnimNotifyReferenceEdit` が（`GetAnimNotifyClassSchema` がプロパティごとに `bIsObjectReference` として報告）、値カタログ外の構造体・配列・セット・マップ・オプショナルの場合はさらに `PropertyStructuredEdit` が必要。`GetAnimNotifyClassSchema` は両者をプロパティごとに `WriteRequirements.RequiredCapabilities` として、値をどちらの入力欄で渡すかを `WriteRequirements.WriteInputForm` として返す。`GetAnimNotifyProperty` も同じ内容を同じ形で、通知インスタンス自体に対して判定して返す。`GetAnimNotifyProperty` は読み取り専用の対となるコマンドで、`NotifyGuid` / `PropertyName` によるアドレッシングも、`SetAnimNotifyProperty` の `Value` および `GetAnimNotifyClassSchema` の `DefaultValueText` と同じテキスト形式も共通であり、ゼロ値のプロパティ（空文字列ではなく "0" / "False" / "None"）も含めて 3 コマンド間でバイト単位に往復できる。本ドメインの編集系コマンドはすべて、PIE または SIE 実行中は拒否される。
+> **Note**: `NotifyGuid` はハイフンなしの 32 桁 16 進数（`FGuid::ToString(EGuidFormats::Digits)`）— `GetAnimNotifyInfo` が報告し、本ドメインの他の全コマンドが受け取る形式と同じ。`SetAnimNotifyProperty` はすべての書き込みで `AnimNotifyEdit` を必要とし、書き込むプロパティが参照であるか、それを内包する場合は追加で `AnimNotifyReferenceEdit` が（`GetAnimNotifyClassSchema` がプロパティごとに `bIsObjectReference` として報告）、値カタログ外の構造体・配列・セット・マップ・オプショナルの場合は、`Value` と `ValueJson` のどちらで渡してもさらに `PropertyStructuredEdit` が必要。エディタが既定値の側でだけ見せるプロパティと、そのようなメンバーを含む値には、さらに `PropertyDefaultsOnlyEdit` が必要。足りない Capability が `PropertyDefaultsOnlyEdit` だけのとき、断るコードは値の渡し方で決まる。`ValueJson` での書き込み、要素の `Operation`、テキスト形を受けない型への `Value` は `NotAllowed`、プロパティを丸ごと置き換えるテキスト形の `Value` は `CapabilityNotAvailable`。`GetAnimNotifyClassSchema` はこれらをプロパティごとに `WriteRequirements.RequiredCapabilities` として、値をどちらの入力欄で渡すかを `WriteRequirements.WriteInputForm` として返す。`GetAnimNotifyProperty` も同じ内容を同じ形で、通知インスタンス自体に対して判定して返す。`GetAnimNotifyProperty` は読み取り専用の対となるコマンドで、`NotifyGuid` / `PropertyName` によるアドレッシングも、`SetAnimNotifyProperty` の `Value` および `GetAnimNotifyClassSchema` の `DefaultValueText` と同じテキスト形式も共通であり、ゼロ値のプロパティ（空文字列ではなく "0" / "False" / "None"）も含めて 3 コマンド間でバイト単位に往復できる。例外は、プロパティ自体が `Instanced` のオブジェクト参照である場合。`Value` で指定したオブジェクトを、そのまま指すことはない。オブジェクトのパスは通知の中へ複製し、クラスのパス（Blueprint のクラスは `_C`）はそのクラスのオブジェクトを新しく作り、`None` と空文字列は欄を空にする。そのため、空にする場合を除き、書くたびに新しいオブジェクトになる。クラスの既定のオブジェクトやアーキタイプのパス（このようなプロパティの `None` 以外の `DefaultValueText` が指すもの）は `InvalidParams` で拒否するので、クラスのパスを渡すこと。本ドメインの編集系コマンドはすべて、PIE または SIE 実行中は拒否される。
 
 | コマンド | 説明 |
 |---|---|
 | `GetAnimNotifyInfo` | アセット上の全通知トラック（`TrackIndex` / `TrackName` / `TrackColor`）と全通知/通知ステートエントリ（guid・クラス・タイミング・Montage 固有フィールド）、およびアセットレベルのスカラー値（`AssetKind` / `PlayLength` / `NumTracks` / `NumNotifies` / `NumInvalidGuids`）を取得。`UAnimComposite` の場合、対象はアセット自身の `Notifies` 配列のみで、セグメントの `AnimSequence` が持つ通知は含まれない。読み取り専用、要 `EditorInspect` |
 | `GetAvailableAnimNotifyClasses` | `AddAnimNotify` / `AddAnimNotifyState` が `ClassPath` として受け付ける全 `UAnimNotify` / `UAnimNotifyState` サブクラスを一覧表示。`bIsNotifyState` / `bCanBePlaced` / `NotPlaceableReason` を付与。現在ロード済みのクラスのみが対象。Heavy コマンド — ロード済みの全 `UClass` を走査するため、結果をキャッシュすること。読み取り専用、要 `EditorInspect` |
-| `GetAnimNotifyClassSchema` | `UAnimNotify` / `UAnimNotifyState` サブクラスの Details パネル表示プロパティを一覧表示。各プロパティは入れ子の `WriteRequirements` オブジェクトを持ち、`SetAnimNotifyProperty` で書き込み可能かを `IsWritable` / `RefusalReason` で示し、`WriteInputForm`（`TextOrJson` / `JsonOnly` / `None`）と `RequiredCapabilities` / `HeldCapabilities` / `MissingCapabilities` を返す（[書き込みに何が必要かを知る](#書き込みに何が必要かを知る)を参照）。加えて `bIsObjectReference` と、そのまま使えるテキストインポート形式の例 `DefaultValueText` を提供。秘密の既定値は、アーティファクトでは `***` と `IsMasked: true` で返る（名前やメタデータに加えて、クラスの既定値が持つ中身でも判定）。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば平文が `Result.SecretFieldValues`（キーはプロパティ名）に返り、許可が足りないときはコマンドは成功し、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。読み取り専用、要 `EditorInspect` |
+| `GetAnimNotifyClassSchema` | `UAnimNotify` / `UAnimNotifyState` サブクラスの Details パネル表示プロパティを一覧表示。各プロパティは入れ子の `WriteRequirements` オブジェクトを持ち、`SetAnimNotifyProperty` で書き込み可能かを `IsWritable` / `RefusalReason` で示し、`WriteInputForm`（`TextOrJson` / `JsonOnly` / `None`）と `RequiredCapabilities` / `HeldCapabilities` / `MissingCapabilities` を返す（[書き込みに何が必要かを知る](#書き込みに何が必要かを知る)を参照）。加えて `bIsObjectReference` と、そのまま使えるテキストインポート形式の例 `DefaultValueText` を提供（`None` でない `Instanced` のオブジェクト参照は例外で、上の注記のとおりクラスのパスを渡す）。秘密の既定値は、アーティファクトでは `***` と `IsMasked: true` で返る（名前やメタデータに加えて、クラスの既定値が持つ中身でも判定）。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば平文が `Result.SecretFieldValues`（キーはプロパティ名）に返り、許可が足りないときはコマンドは成功し、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。読み取り専用、要 `EditorInspect` |
 | `GetAnimNotifyProperty` | `NotifyGuid` で識別される通知インスタンスについて、プロパティ 1 件（`PropertyName`）、または省略時・空文字時は `GetAnimNotifyClassSchema` が列挙する全プロパティを読み取る。全件読み取りは `PropertyName` / `Value` の代わりに `NumProperties` / `bTruncated` を報告し、上限超過時は切り詰める。単一プロパティ読み取りは切り詰めず、上限超過は `InvalidParams` で拒否する。秘密扱いの値は `GetAnimNotifyClassSchema` の `DefaultValueText` や `SetAnimNotifyProperty` の `AppliedValue` と同じ方式でマスクされる。各プロパティは入れ子の `WriteRequirements` オブジェクトも持ち（`GetAnimNotifyClassSchema` と同じキー名・同じ入れ子の形。判定はクラスのデフォルトではなく通知インスタンスに対して行われる）、`IsWritable` / `RefusalReason`、`WriteInputForm`（`TextOrJson` / `JsonOnly` / `None`）、`RequiredCapabilities` / `HeldCapabilities` / `MissingCapabilities` を返す。単一プロパティ読み取りでは `Data` に直接載る（[書き込みに何が必要かを知る](#書き込みに何が必要かを知る)を参照）。アセットを変更しない。読み取り専用かつ冪等、要 `EditorInspect` 秘密の値は `IsMasked: true` 付きで伏せられる（単一プロパティの読み取りでは `Data` にも付く）。秘密かどうかは、プロパティの名前やメタデータに加えて、通知インスタンスが持つ中身でも判定する。`IncludeSecretValues` / `SecretValuesOffset` を取る。3 つの許可がそろえば平文が `Result.SecretFieldValues`（キーはプロパティ名。全プロパティの読み取りでは、上の切り詰めの後の値）に返り、許可が足りないときはコマンドは成功し、`Result.SecretValuesWithheldReason` が理由を返す — [シークレット値の読み取り](#reading-secret-values)を参照。通知のクラスを引けないときは、名前に関係なく全プロパティの値を伏せます（書き込み側と同じ扱い）。 |
 | `AddAnimNotifyTrack`（要 `AnimNotifyEdit`） | `TrackName` という名前の通知トラックが存在することを保証し、存在しない場合は作成する（任意の `TrackColor`、既定は白）。既存判定に対して冪等 — 既存トラックの `TrackIndex` はそのまま返され、`TrackColor` は無視される。PIE/SIE 実行中は拒否 |
 | `RemoveAnimNotifyTrack`（要 `AnimNotifyEdit`） | `TrackName` という名前の通知トラックを削除し、その上に置かれた全通知も削除する。以降のトラックのインデックスは 1 つずつ繰り上がる — 応答の `RemovedNotifyGuids` / `ReindexedNotifies` が影響範囲全体を報告する。すでに削除済みのトラックには `NotFound` で失敗。PIE/SIE 実行中は拒否 |

@@ -135,6 +135,8 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
   - `SetPCGGraphInstanceParams` で設定した値は、そのインスタンスの上書きとして残ります。以前は、レベルを開き直すか元のグラフの値が変わると失われることがありました。
   - `ResetPCGGraphInstanceParams` は上書きをやめて、元のグラフの値に従う状態へ戻します。
   - `RemovePCGGraphParams` は、消したパラメータを読む Get Parameter ノードもグラフから消します。
+- ⚠️ **native の `UAIP.Editor.Niagara.SetRendererData` は、レンダラーに無い名前を断るようになりました。** `InvalidParams` で答え、何も書きません。以前は、その名前は飛ばされていました。**対処:** レンダラーにある名前だけを送ってください。
+- `SetDynamicsConstraintSettings`・`SetDynamicsParticleProperties`・`SetPhysicsBodySettings` は、書かなかったプロパティを、ほかの Control Rig のコンポーネントのコマンドと同じく `FilteredProperties` に並べるようになりました。
 - ⚠️ **シーケンスの中の部品をプロパティのコマンドで書くには、Sequencer の Capability が必要になりました。** 対象は `SetSectionProperty`、共有のプロパティ経路を通って書くコマンド（`SetAssetProperty`・`SetBlueprintDefault` など）、そうしたオブジェクトを参照や instanced subobject プロパティに入れる書き込みです。Capability を付与するまで、これらの呼び出しは `CapabilityNotAvailable` で断られます。**対処:** 文に出る名前を `AllowedCapabilities` に追加します。必要な Capability は [コマンド — シーケンスの中の部品を書く](commands.md#シーケンスの中の部品を書く) にあります。
   - `SetSectionProperty` は、`SequencerPropertyEdit` に加えて `SequencerStructureEdit` が必要です。
   - セクションは `SequencerPropertyEdit` と `SequencerStructureEdit`、トラック・フォルダー・レイヤー・MovieScene とその時計・条件・イージング関数・Decoration は `SequencerStructureEdit`、タイムワープや再生速度のカーブ・チャンネルの上書きとその入れ物は `SequencerStructureEdit` と `SequencerKeyframeEdit`、キーの代理は `SequencerKeyframeEdit`、カスタムバインディングは `SequencerBindingEdit` が必要です。
@@ -162,6 +164,7 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 - ⚠️ **`DisableSave=True` で断るコマンドが増えました。** Gameplay Tag と Primary Asset Type の設定ファイルの書き込み（`AddGameplayTag`・`AddPrimaryAssetType` など）、`CommitSandboxChanges`、アセットを作ると同時に保存するコマンド（Widget Blueprint、物理アセット、Niagara のラッパー）、Groom の作成とテクスチャ生成、およびそれらの Toolset ブリッジと公式ツール版が `PolicyViolation` を返します。既定の `DisableSave=False` では、これらの呼び出しは今までどおりです。**対処:** [DisableSave と、ディスクに書くコマンド](safety.md#disablesave-と削除移動リネームのコマンド)で呼び出しを確かめてください。
 - ⚠️ **`DisableSave=True` では、任意のコードを実行するコマンドは、処理の中身にかかわらず断ります。** `RunEditorPythonScript`・`ExecuteConsoleCommand`・`RunNamedEditorCommand`・`RunEditorUtilityBlueprint`・`ReloadPythonCommands`、プロジェクトが Python で定義したコマンド、およびそれらの Toolset 版です。読み取りだけのスクリプトやコンソールコマンドも断り、Capability を付与しても解除されません。**対処:** 名前付きの照会コマンドを使うか、`DisableSave` を外してエディタを起動してください。
 - ⚠️ **UAIP の編集に伴うコンパイルで、アセットが保存されなくなりました（既定の設定でも変わります）。**「コンパイル時に保存」を有効にしていても、アセットは未保存のまま残ります。人が行うコンパイルは、今までどおりこの設定に従います。`ApplyValidationFix` や公式ツールの中で行う保存は起きることがあります。**対処:** 「コンパイル時に保存」に頼っていた場合は、編集の後に `SaveAsset` か `SaveAllPackages` を呼んでください。
+- ⚠️ **修正: `UAIP.Editor.AnimSequence.SetAnimNotifyProperty` は、オブジェクトを持ち主どうしで共有させなくなりました。** プロパティ自体が `Instanced` のオブジェクト参照であるものに `Value` でパスを書くと、そのオブジェクトがそのまま通知に入り、元の持ち主と共有されることがありました。今後はオブジェクトを複製し、以前は拒否していたクラスのパスからは新しいオブジェクトを作ります。クラスの既定のオブジェクトやアーキタイプのパスは `InvalidParams` で拒否します。**対処:** このようなプロパティの `DefaultValueText` を書き戻している場合は、代わりにクラスのパスを渡してください（[詳細](commands.md#uaipeditoranimsequence)）。
 
 **開発者向け**（UAIP を拡張する C++ プラグイン）:
 
