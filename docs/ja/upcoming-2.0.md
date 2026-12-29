@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-23（末尾の「更新履歴」を参照）
+> 最終更新: 2026-12-25（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -300,6 +300,11 @@
 - **現在:** プロパティのコマンドで `SectionRange` を書くと、`PolicyViolation` で断ります。
 - **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetSectionRange` と `SetMixerSectionRange` が入ります。
 - **移行:** これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、2.0.0 へ移るときに `InvalidParams` を受け付けてください。
+
+### ⚠️ 破壊的変更: 専用コマンドを持つ Material Instance の設定をプロパティのコマンドで書くと `InvalidParams` を返します
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで Material Instance の次の設定を指定すると、`PolicyViolation` で断ります。`NaniteOverrideMaterial.bEnableOverride`、`LightmassSettings` の `EmissiveBoost`・`bOverrideEmissiveBoost`・`bOverrideDiffuseBoost`・`bOverrideExportResolutionScale`・`bOverrideCastShadowAsMasked`、`EnumerationObjects`、`SpecularProfileOverride`、`ToonProfileOverride`（UE 5.8 だけ）、`ScalarParameterValues` の `AtlasData` です。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceOverrides`、`AtlasData` では `SetMaterialInstanceCurveAtlasParameter` が入ります（どちらも 2.0.0 で追加）。
+- **移行:** 2.0.0 へ移るときに、これらのコマンドを使ってください。この拒否の `ErrorCode` で分岐しているなら、`InvalidParams` を受け付けてください。
 
 ### ⚠️ 破壊的変更: コマンドレットで使えない GameFeature の操作は `AbilityUnavailable` です
 - **現在:** `CreateGameFeaturePlugin` と `DeleteGameFeaturePlugin` は、コマンドレットで `NotAllowed` を返します。
@@ -611,6 +616,16 @@
 - **現在:** この拒否は 2.0.0 で加わります。
 - **2.0.0:** デリゲートを束縛する書き込みは、束縛先のオブジェクトの型が求める Capability を要求します。無いと断り、その型を判定する統合が使えない間も断ります。
 - **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。
+
+### ⚠️ 破壊的変更: 一部の Material Instance の設定を構造体や配列の中に含めて渡すプロパティ書き込みは断ります
+- **現在:** `SetAssetProperty` などの汎用のプロパティのコマンドで、「ErrorCode と拒否」の Material Instance の項目に挙げた設定のどれかを含む `NaniteOverrideMaterial`・`LightmassSettings`・`ScalarParameterValues` の値を渡すと成功します。
+- **2.0.0:** `InvalidParams` と `Result.Reason: PropertyHasDedicatedCommands` で断ります。文字列で渡した構造体は、全メンバーを含むものとして扱います。`LightmassSettings` の `DiffuseBoost` のように、ほかのメンバーだけを持つ JSON オブジェクトは引き続き受け付けます。
+- **移行:** 2.0.0 へ移るときに、`SetMaterialInstanceOverrides`（2.0.0 で追加）を使うか、対象のメンバーを外した構造体を JSON オブジェクトで渡してください。読み取った `AtlasData` を含む `ScalarParameterValues` の値も断るので、`AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）でカーブを選んでください。
+
+### ⚠️ 破壊的変更: 選んだカーブが失われる Material Instance の `ScalarParameterValues` の置き換えは断ります
+- **現在:** 配列を置き換える書き込みは、カーブアトラスのパラメーターで選んだカーブが消えたり別のパラメーターに移ったりする場合も成功します。要素を並べ替える、途中の要素を抜く、先頭に足す場合などです。
+- **2.0.0:** `InvalidParams` と `Result.Reason: CurveSelectionWouldBeLost` で断り、`Result.SuggestedCommands` に `SetMaterialInstanceCurveAtlasParameter`（2.0.0 で追加）が入ります。
+- **移行:** 2.0.0 へ移るときに、各要素の位置と `ParameterInfo` を保って `AtlasData` を省くか、`SetMaterialInstanceCurveAtlasParameter` でカーブを選んでください。
 
 ## 待機・ジョブ・シナリオ
 
@@ -1043,3 +1058,4 @@
 - 2026-12-22: 統合が使えないために型を判定できないオブジェクトへの書き込みの拒否と、オブジェクトの複製やデリゲートの束縛をする書き込みに求める Capability を追加しました。
 - 2026-12-23: シーケンスの中の部品をプロパティのコマンドで書くときに要る Sequencer の Capability、何を付与しても断るシーケンスへの書き込み、`SectionRange` へのプロパティ書き込みの `ErrorCode` の変更を追加しました。
 - 2026-12-23: 読んだ値をそのまま書き戻せない場合を追加しました。
+- 2026-12-25: 専用コマンドが加わる Material Instance の設定への汎用のプロパティ書き込みの変更を追加しました。`ErrorCode` の変更、それらを含む構造体と配列の値の拒否、選んだカーブが失われる置き換えの拒否です。

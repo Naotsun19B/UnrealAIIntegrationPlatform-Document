@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-23 (see "Update history" at the end)
+> Last updated: 2026-12-25 (see "Update history" at the end)
 
 ## About this page
 
@@ -302,6 +302,11 @@ Everything here already works in 1.3.0.
 - **Now:** A property command that writes `SectionRange` is refused with `PolicyViolation`.
 - **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetSectionRange` and `SetMixerSectionRange`.
 - **Migrate:** Use those commands. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams` when you move to 2.0.0.
+
+### ⚠️ Breaking: a property command that writes a Material Instance setting with its own command returns `InvalidParams`
+- **Now:** A generic property command, such as `SetAssetProperty`, that names one of these settings of a Material Instance is refused with `PolicyViolation`: `NaniteOverrideMaterial.bEnableOverride`; `EmissiveBoost`, `bOverrideEmissiveBoost`, `bOverrideDiffuseBoost`, `bOverrideExportResolutionScale` and `bOverrideCastShadowAsMasked` in `LightmassSettings`; `EnumerationObjects`; `SpecularProfileOverride`; `ToonProfileOverride` (UE 5.8 only); and `AtlasData` in `ScalarParameterValues`.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`, and `Result.SuggestedCommands` names `SetMaterialInstanceOverrides`, or `SetMaterialInstanceCurveAtlasParameter` for `AtlasData` (both added in 2.0.0).
+- **Migrate:** Use those commands when you move to 2.0.0. If you branch on the `ErrorCode` of this refusal, accept `InvalidParams`.
 
 ### ⚠️ Breaking: an unavailable GameFeature operation in a commandlet is `AbilityUnavailable`
 - **Now:** `CreateGameFeaturePlugin` and `DeleteGameFeaturePlugin` return `NotAllowed` in a commandlet.
@@ -613,6 +618,16 @@ Everything here already works in 1.3.0.
 - **Now:** This refusal is new in 2.0.0.
 - **2.0.0:** A write that binds a delegate asks for the capability that the type of the bound object requires. It is refused without it, and also while the integration that judges that type is not available.
 - **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
+
+### ⚠️ Breaking: a property write that passes some Material Instance settings inside a struct or an array is refused
+- **Now:** A generic property command, such as `SetAssetProperty`, that passes a `NaniteOverrideMaterial`, `LightmassSettings` or `ScalarParameterValues` value containing one of the settings listed in the Material Instance item under "ErrorCode and refusals" succeeds.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: PropertyHasDedicatedCommands`. A struct given as a string counts as containing every member. A JSON object with only other members, such as `DiffuseBoost` of `LightmassSettings`, is still accepted.
+- **Migrate:** When you move to 2.0.0, use `SetMaterialInstanceOverrides` (added in 2.0.0), or leave those members out and pass the struct as a JSON object. A `ScalarParameterValues` value read back with `AtlasData` in it is refused too: leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+
+### ⚠️ Breaking: replacing `ScalarParameterValues` of a Material Instance is refused when a selected curve would be lost
+- **Now:** A write that replaces the array succeeds even when a curve selected for a curve atlas parameter is dropped or moves to another parameter, for example when elements are reordered, removed from the middle or added at the front.
+- **2.0.0:** It is refused with `InvalidParams` and `Result.Reason: CurveSelectionWouldBeLost`, and `Result.SuggestedCommands` names `SetMaterialInstanceCurveAtlasParameter` (added in 2.0.0).
+- **Migrate:** When you move to 2.0.0, keep the position and `ParameterInfo` of each element and leave `AtlasData` out, or select the curve with `SetMaterialInstanceCurveAtlasParameter`.
 
 ## Waiting, jobs and scenarios
 
@@ -1045,3 +1060,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-22: Added the refusal of writes to an object whose type cannot be judged because an integration is not available, and the capabilities asked for by writes that copy an object or bind a delegate.
 - 2026-12-23: Added the Sequencer capabilities needed to write the parts of a sequence with property commands, the sequence writes that are refused whatever is granted, and the new `ErrorCode` for a property write to `SectionRange`.
 - 2026-12-23: Added the values that cannot be written back as they were read.
+- 2026-12-25: Added the changes to generic property writes to Material Instance settings that get their own commands: the new `ErrorCode`, the refusal of struct and array values that contain them, and the refusal of replacements that would lose a selected curve.
