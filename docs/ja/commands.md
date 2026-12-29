@@ -2,7 +2,7 @@
 
 # コマンドリファレンス
 
-UAIP は 1355 個の **UAIP コマンド**（プラグイン本体が直接提供する独自実装）と、それを補強する 421 個の **Toolset ブリッジコマンド**（UE 5.8 公式 Toolset への委譲レイヤー）の合計 1776 をドメイン別に提供しています。この数は、UE 5.8 の Win64 エディタで本プラグインが定義するすべてのコマンドの数で、必要なプラグインが無効なため `Available: false` として一覧に出るコマンドも含みます。コマンド名はすべて完全修飾名（例：`UAIP.Editor.Observation.CaptureActiveWindowImage`）です。本ページの表ではプロバイダプレフィックスを省略しているため、セクションヘッダーのプレフィックスを付けて使用してください。
+UAIP は 1359 個の **UAIP コマンド**（プラグイン本体が直接提供する独自実装）と、それを補強する 421 個の **Toolset ブリッジコマンド**（UE 5.8 公式 Toolset への委譲レイヤー）の合計 1780 をドメイン別に提供しています。この数は、UE 5.8 の Win64 エディタで本プラグインが定義するすべてのコマンドの数で、必要なプラグインが無効なため `Available: false` として一覧に出るコマンドも含みます。コマンド名はすべて完全修飾名（例：`UAIP.Editor.Observation.CaptureActiveWindowImage`）です。本ページの表ではプロバイダプレフィックスを省略しているため、セクションヘッダーのプレフィックスを付けて使用してください。
 
 対応するエンジンバージョン: UE 5.7 / 5.8 / 5.9。上の数は UE 5.8 のものです。UE 5.9 では Toolset ブリッジコマンドのうち 159 件が使えません。[UE 5.9 での違い](#ue-59-での違い) と [一覧](ue59-unavailable-bridges.md) を参照してください。
 
@@ -165,7 +165,7 @@ UAIP 1.3.1 は UE 5.7・5.8・5.9 に対応しています。UE 5.7 と 5.8 で�
 | Editor Property | `UAIP.Editor.Property` | 12 | — | 一部（6/12） |
 | Editor Blueprint | `UAIP.Editor.Blueprint` | 29 | — | — |
 | Editor UMG | `UAIP.Editor.UMG` | 24 | 13 | — |
-| Editor Material | `UAIP.Editor.Material` | 12 | — | — |
+| Editor Material | `UAIP.Editor.Material` | 16 | — | — |
 | Editor GameplayTags | `UAIP.Editor.GameplayTags` | 7 | 6 | — |
 | Editor GameFeatures 🧩 | `UAIP.Editor.GameFeatures` | 5 | 4 | — |
 | Editor Niagara 🧩 | `UAIP.Editor.Niagara` | 52 | 45 | — |
@@ -2299,6 +2299,10 @@ Material グラフ編集とパラメータ管理。
 | `ListMaterialExpressionClasses` | `UMaterialExpression` 派生クラスの一覧（最大 500 件）。各エントリは `AddMaterialNode` が検証するのと同じポリシー由来の `Admission`（`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`）と `RequiredCapabilities` / `MissingCapabilities` を持つ。`ClassPath` を `AddMaterialNode` の `ExpressionClass` 引数に使用する。`TotalCount` / `ReturnedCount` / `Truncated` を返す — 詳細は下記の Note を参照 |
 | `RefreshMaterial` | マテリアルを強制再コンパイル（保存済みアセットをパス省略で即時再ビルド）。アセットそのものを再コンパイルし、パッケージを dirty にする。Material エディタを開いていても、再コンパイルするのはアセットそのもの。エディタの作業コピーはコンパイルも適用もしないので、人がまだ適用していない変更はエディタに残る。`Result.EditorSync` は `EditorOpen` だけを持つ |
 | `ArrangeMaterialGraph` | Material **または MaterialFunction** のノードを、入力が左、出力ノードが右になるよう並べ直す。`AssetPath` と共通の引数を取る。`NodeIds` は `ListMaterialNodes` が返す `NodeId`（`MaterialExpressionGuid`、または出力ノードの固定 ID）。同じ `MaterialExpressionGuid` の式が複数あるアセットも並べ、添付では 2 件目以降を `<GUID>#<オブジェクト名>` で示す。重複した GUID を `NodeIds` に指定すると、どの式か決められないので `InvalidParams` で断る。位置だけ（コメントボックスの枠と出力ノードの位置も）を変え、コンパイルも Apply もしない。Material エディタを開いているときは、エディタの作業中の内容とアセット本体の両方を並べ、作業中の内容にしか無い（まだ Apply していない）ノードの数を `EditorSync.WorkingCopyOnlyNodeCount` で返す。`Method=Engine` はエンジンの整列で、コメントと出力につながっていないノードは動かさない。`MaterialGraphEdit` 必須。[グラフの自動整列](#グラフの自動整列) を参照 |
+| `SetMaterialInstanceOverrides` ⚠️ | Material Instance Constant の設定のうち、汎用のプロパティ書き込みでは書けないもの（Nanite の上書きマテリアル・Lightmass・スペキュラー／トゥーンプロファイル・列挙の上書き）を書く。[Material Instance の上書きとカーブアトラスのパラメーター](#material-instance-の上書きとカーブアトラスのパラメーター) を参照 |
+| `GetMaterialInstanceOverrides` ⚠️ | 同じ設定を読む（インスタンスが上書きしている内容・実際に効いている値・保存されている値）。PIE や Simulate の間も読める |
+| `SetMaterialInstanceCurveAtlasParameter` ⚠️ | Material Instance Constant のカーブアトラスのスカラーパラメーターでカーブを選ぶ |
+| `GetMaterialInstanceCurveAtlasParameter` ⚠️ | 選んでいるカーブ・アトラス・選べるカーブを読む。PIE や Simulate の間も読める |
 
 > **Note — Material エディタを開いている間、Material のコマンドはエディタが画面に出している内容に対して動きます。** 対象は書き込み 7 コマンド（`AddMaterialNode`、`DeleteMaterialNode`、`ConnectMaterialPins`、`DisconnectMaterialPins`、`SetMaterialParameterValue`、`CompileMaterial`、`RefreshMaterial`）と読み取り 3 コマンド（`GetMaterialInfo`、`ListMaterialNodes`、`GetMaterialParameterValue`）です。以前は、エディタを開いたまま書き込むとアセットには届くものの、画面にノードが出ませんでした。
 >
@@ -2319,6 +2323,94 @@ Material グラフ編集とパラメータ管理。
 > `ExpressionClass` はあらかじめ読み込まれている必要があります。`AddMaterialNode` は副作用としてクラスを読み込まなくなり、解決できないクラスには（上記のいずれに該当するかに関わらず）`NotFound` を返します。
 >
 > **Note — `ListMaterialExpressionClasses` は各クラスの Admission を報告するようになりました**: 各エントリは `Admission` を持ち、4 つの値のいずれかになります — `Allowed`（現在のセッションで今すぐ追加できる）、`RequiresCapabilities`（`MissingCapabilities` に挙がる Capability を付与すれば追加できる。`MissingCapabilities` は `RequiredCapabilities` の部分集合）、`NotAddable`（基底型違い・abstract・deprecated・クラスピッカーから隠されている等、Capability をどれだけ付与しても解消しない構造的な理由で拒否される）、`CompatibilityUnknownUntilAuthorized`（セッションは必要な Capability をすべて保有しているが、エンジン側の互換性チェックはまだ実行されていない — 一覧は権限を与えられていないセッションのためにクラス自身のコードを実行してはならないため、最終的な可否は実際にノードを追加してみるまで分からない）。レスポンスは `TotalCount` / `ReturnedCount` / `Truncated` も返します — この一覧が従来から持っていた 500 件の上限は、これまで一度も報告されていませんでした。返されるクラスの集合も従来より広がりました — abstract・deprecated・`NewerVersionExists`・クラスピッカーから隠されているクラスは、従来はレスポンスから黙って除外されていましたが、現在は除外されず `Admission: NotAddable` を付けて列挙されます。この一覧は権威的な判定ではなくスナップショットです — 一覧取得後に Capability や role が変わり得るため、実際の可否は `AddMaterialNode` 側で毎回あらためて判定されます。
+
+### Material Instance の上書きとカーブアトラスのパラメーター
+
+2.0.0 で追加。UE 5.7 / 5.8 / 5.9 で使えます。4 つとも `Experimental` です。対象は `MaterialInstanceConstant` だけです。書き込みはアセットを保存せず（未保存の印を付けるだけ）、Undo 1 回で戻ります。上の「Material エディタ」の Note は Material についてのもので、この 4 コマンドは数えていません。
+
+| コマンド | Capability |
+|---|---|
+| `SetMaterialInstanceOverrides` | `PropertyEdit`。参照を変えうる指定では `PropertyReferenceEdit` も |
+| `GetMaterialInstanceOverrides` | `EditorInspect` |
+| `SetMaterialInstanceCurveAtlasParameter` | 常に `PropertyEdit` と `PropertyReferenceEdit` |
+| `GetMaterialInstanceCurveAtlasParameter` | `EditorInspect` |
+
+`PropertyEdit` と `PropertyReferenceEdit` は既定で拒否です。`PropertyEdit` だけで足りるのは、`Lightmass`、`Mode: Inherit` の `Nanite`、`Override: false` のプロファイル、空の `EnumerationObjects` です。列挙の `Inherit: true` や、今と同じ参照の書き戻しも `PropertyReferenceEdit` が要ります。`PropertyStructuredEdit` は要りません（配列に要素を足す汎用の書き込みでは要ります）。
+
+#### `SetMaterialInstanceOverrides`
+
+渡した欄だけを書きます。
+
+| 引数 | 値 |
+|---|---|
+| `AssetPath` | 対象の Material Instance |
+| `Nanite` | `{Mode, Material}`。`Mode` は `Inherit`・`Material`・`None`（大文字小文字を区別）。`Material` は `Mode: Material` のときだけ |
+| `Lightmass` | `EmissiveBoost`・`DiffuseBoost`・`ExportResolutionScale`・`CastShadowAsMasked` のうち必要なもの。各 `{Override, Value}`。`Value` は `Override: true` のときだけ |
+| `SpecularProfile` | `{Override, Profile}` |
+| `ToonProfile` | 同じ形。**UE 5.8 だけ**。5.7 と 5.9 では `InvalidParams`。UE 5.7 にはトゥーンプロファイルがありません。5.9 では名前付きパラメーターになったので、`ToonProfileParameterValues` を汎用のプロパティ書き込みで変えます |
+| `EnumerationObjects` | `{Index, Inherit: true}` か `{Index, Object}` の配列。`Index` は 0〜255 |
+| `DryRun` | 書かずに検証して結果を返す |
+
+変える欄が 1 つも無い指定、未知のフィールド、`Index` の重複、数でない値、`Inherit: false` は `InvalidParams` です。
+
+応答は `AssetPath`、`Changed`、`NewValueObserved`、`OtherChangedProperties`、`Changes`（`{Name, PreviousValue, NewValue, EffectiveValue?, RequestedValue?}`）、`EngineCorrections`（`{Name, PreviousStoredValue, NewStoredValue}`。数でない値は null）、`Warnings` です。`DryRun` では `Changed`・`NewValueObserved`・`OtherChangedProperties` の代わりに `DryRun: true` と `WouldChange` を返します。今と同じ値を書くと `Changed: false` です。
+
+- 範囲外の `Lightmass` の値は断らず、エンジンが保存できる値に直します（強さは 0 以上。解像度のスケールは保存値が 0〜16、使われる値が 0.1〜10）。渡していない欄の範囲外の値も一緒に直り、`EngineCorrections` に出ます
+- 古い不整合のあるインスタンスでは、書いていない欄も直ります（`OtherChangedProperties`）。静的パラメーターの不整合では、シェーダーが作り直されることがあります。`DryRun` では予告されません
+
+#### `GetMaterialInstanceOverrides`
+
+引数は `AssetPath` です。`Settings`（そのまま書き込みコマンドへ渡せる）、`Effective`（継いだ値を含む）、`Stored`（報告するものが無ければ null。あれば欄ごとに `{Kind, Value?, Material?, Profile?, Count?}`。`Kind` は `NotOverridden`・`OverrideWithoutValue`・`BeyondUsableIndex`・`NotFinite`）、`UsedEnumerationIndices`、`UnavailableSettings`（`{Name, Reason}`。`Reason` は `SubstrateDisabled` か `MaterialUsesNoProfile`）を返します。数でない実効値は省き、`IsDegraded` と `Limitations`（`{Reason: NotFinite, Fields, Detail}`）で知らせます。
+
+どちらのコマンドも、`Result` が 64 KiB を超えると全体を JSON のアーティファクトに保存します。書き込みの応答は `Changes` の先頭だけを残し（`ChangesDataEntriesTruncated`・`ChangesTotalCount`・`ChangesReturnedCount`）、読み取りは `Settings` と `Effective` の `EnumerationObjects` を省きます（`EnumerationObjectsDataEntriesTruncated`・`EnumerationObjectsTotalCount`・`EnumerationObjectsReturnedCount`）。`TruncationReason` は `ByteLimit` です。超えないときも、印は false で載ります。
+
+#### カーブアトラスのパラメーター
+
+2 つのコマンドは `AssetPath`、`ParameterName`、`Association`（既定は `Global`。ほかに `Layer`・`Blend`。大文字小文字は区別しない）、`LayerIndex`（`Layer` と `Blend` のときだけ、必須）を取ります。アトラスは引数で渡しません（マテリアルが決めます）。
+
+- `SetMaterialInstanceCurveAtlasParameter` はほかに `Curve`（必須。アトラスに入っているカーブ。パッケージパスでもよい）と `DryRun` を取ります。`AssetPath`、`PreviousValue`（null か `{Curve, Value}`）、`NewValue`（`{Curve, Value}`。`Value` はアトラス内の番号）、`Atlas`、`EngineCorrections`、`Warnings` と、`Changed`・`NewValueObserved`・`OtherChangedProperties`（`DryRun` では `DryRun`・`WouldChange`）を返します
+- `GetMaterialInstanceCurveAtlasParameter` はほかに `Offset` と `MaxResults`（既定 100、1〜1000）を取ります。`Settings`（`{AssetPath, ParameterName, Association, LayerIndex?, Curve}` か null）、`Effective`（`{Curve, Value}`）、`Atlas`、`Stored`（null か `{Kind, Curve, Value}`。`Kind` は `NumberOnly`（`Curve` は無い）・`OutdatedIndex`・`AtlasUnavailable`・`CurveNotInAtlas`）、`IsStale`（`OutdatedIndex` のときだけ true。同じカーブを書き直すと直る）、`Curves`（`{Index, Curve}`）、`Truncated` を返します。切り詰めたときは `TotalCount`、`ReturnedCount`、`TruncationReason`（`ResultLimit`。一覧が 48 KiB に達したときは `ByteLimit`）、`NextOffset` が加わります。アトラスを使えないとき、書き込みは断ります。読み取りは `Settings`（カーブを選んでいる場合）・`IsStale`・`Effective`・`Curves`・`Truncated` を省き、`IsDegraded` と `Limitations` を返します（`Reason` は `CurveAtlasNotFound`、読み込み前の判定がアトラスを断ったときはその `ErrorCode` 名）。数でない `Effective.Value` は省いて `NotFinite` で知らせます
+
+#### 拒否
+
+| 状況 | `ErrorCode` | `Reason` |
+|---|---|---|
+| アセットが無いか Material Instance Constant でない。参照先のアセットが無いか型が違う | `NotFound` | なし |
+| パラメーターが無い | `NotFound` | `ParameterNotFound` |
+| カーブアトラスが無いか読めない（書き込み） | `NotFound` | `CurveAtlasNotFound` |
+| カーブアトラスのパラメーターでない（式に既定のカーブとアトラスの両方が必要） | `InvalidParams` | `ParameterIsNotCurveAtlas` |
+| アトラスに無いカーブ（`Result` に選べるカーブを 20 件まで載せる） | `InvalidParams` | `CurveNotInAtlas` |
+| プロファイルが今の環境で効かず、値が変わる（解除も含む。同じ値の書き戻しは通る） | `NotAllowed` | `ProfileOverrideUnavailable` |
+| PIE 中の書き込み | `NotAllowed` | `PlaySessionActive` |
+| アセットが書き込めない場所にある | `NotAllowed` | なし |
+| 親の連鎖が循環している・深すぎる・読み込まれていない（読み取りも） | `InvalidParams` | `ParentChainCyclic` |
+| 書いた後の確認に失敗した | `ExecutionFailed` | なし。`Result.IntegrityState` と、残ったものがあれば `Result.Remaining`（`{Name, Reason}`。`ValueNotRestored` か `UndoEntryRemains`）を参照 |
+
+これらのコマンドと下の汎用の書き込みで返る `Reason` の値は `ParameterNotFound`、`CurveAtlasNotFound`、`ParameterIsNotCurveAtlas`、`CurveNotInAtlas`、`ProfileOverrideUnavailable`、`PlaySessionActive`、`ParentChainCyclic`、`PropertyHasDedicatedCommands`、`CurveSelectionWouldBeLost` です。確認に失敗して残ったものの `Remaining[].Reason` は `ValueNotRestored` か `UndoEntryRemains` です。
+
+Capability の不足は `CapabilityNotAvailable`、運用者の明示の拒否は `PolicyViolation` です。アセットを読み込む前の判定と参照の型の確認は、汎用の書き込みと同じです。
+
+#### 同じ設定への汎用のプロパティ書き込み
+
+Material Instance では、次の設定への汎用の書き込みを `InvalidParams`（`Reason: PropertyHasDedicatedCommands`、`SuggestedCommands` 付き。[使えない統合と専用コマンドによる拒否](#使えない統合と専用コマンドによる拒否) を参照）で断ります。Material と Material Function Instance は変わりません。
+
+- `SetMaterialInstanceOverrides` を使う: `NaniteOverrideMaterial.bEnableOverride`、`LightmassSettings` の `EmissiveBoost`・`bOverrideEmissiveBoost`・`bOverrideDiffuseBoost`・`bOverrideExportResolutionScale`・`bOverrideCastShadowAsMasked`、`EnumerationObjects`、`SpecularProfileOverride`、`ToonProfileOverride`（UE 5.8）。`DiffuseBoost` などほかのメンバーだけを書く構造体は通ります。文字列で渡した構造体は、全メンバーを含むとみなします
+- `SetMaterialInstanceCurveAtlasParameter` を使う: `ScalarParameterValues` の `AtlasData`
+
+選んだカーブが失われる `ScalarParameterValues` の置き換えは、`InvalidParams`（`Reason: CurveSelectionWouldBeLost`。`SuggestedCommands` は `SetMaterialInstanceCurveAtlasParameter`）で断ります。次は引き続き通ります。各要素の位置と `ParameterInfo` を保ち、`AtlasData` を省いた置き換え（末尾への追加も含む）、`ScalarParameterValues[<index>].ParameterValue` への書き込み、要素の削除（1 個ずつ）・配列のクリア・`AtlasData` の無い要素の挿入。並べ替え、置き換えによる途中の抜き取り、先頭への追加、カーブを選んだ要素の `ParameterInfo` の変更は断ります。`AtlasData` を書く形は、カーブを使わないインスタンスでも断ります。カーブを選んだ要素の数値だけを書くと通り、カーブと数値がずれます（読み取りの `IsStale` で分かります）。
+
+#### 制限と注意
+
+- スペキュラープロファイルの上書きは 1 つで、マテリアルの全部のプロファイルを置き換えます
+- 親のインスタンスのプロファイルを変えると、子の読み取りはすぐに変わりますが、読み込み済みの子の見た目はすぐには変わらないことがあります
+- Material Function Instance がパラメーターを数値だけで上書きしている場合も `ParameterIsNotCurveAtlas` になります
+- Material Instance エディタを開いたまま書くと画面に反映されます。上書きをやめた欄に残った値は、エディタの次の操作で継いだ値に置き換わることがあります
+- エディタを閉じたまま書いた後にエディタを開いて Undo しても、書き込みは取り消されません（エディタが書いた値を書き戻します）
+- ⚠️ Material Instance エディタは、開くときに Lightmass の上書きを読み込みません（エンジンの挙動で、UAIP で書いたかどうかに関係しません）。上書きのあるインスタンスを開いて別の欄を変えるか Undo すると、Lightmass の上書きが 4 つとも外れ、親の値に戻ります。開いて操作した後は `GetMaterialInstanceOverrides` で確かめ、外れていたら `SetMaterialInstanceOverrides` で書き直してください。エディタを開いたまま書き直すと、以後の操作でも残ります
+- エディタを閉じたまま書いた後にエディタで別の欄を触ると、0.1〜10 の外の解像度のスケールは使われる値に変わり、プロファイルを使わないマテリアルのインスタンスのプロファイルは空になります（後者は書き込みの `Warnings` で知らせます）
+- `Override: false` にしたプロファイルは保存値が残り、`bOverrideSpecularProfile` を true に書くと `PropertyEdit` だけで戻ります。戻したくない場合は、先に別のプロファイルで上書きしてから解除してください
+- 何も設定していないインスタンスの `Nanite` は、`Inherit` ではなく `Mode: None`（エンジンの既定）と読まれることがあります
+- 列挙の参照は、汎用の書き込みと同じ条件で断ります（アセットの内側のオブジェクトなど）
 
 ---
 

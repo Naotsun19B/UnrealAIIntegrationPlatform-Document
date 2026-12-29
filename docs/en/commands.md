@@ -2,7 +2,7 @@
 
 # Commands Reference
 
-UAIP exposes 1355 **UAIP commands** (provided directly by the plugin itself) and 421 **Toolset bridge commands** (delegating to the UE 5.8 official Toolset framework), for a combined total of 1776 commands organized by domain. These totals count every command the plugin defines for the UE 5.8 editor on Win64, including commands listed with `Available: false` because a plugin they need is disabled. Each command name is fully-qualified — e.g. `UAIP.Editor.Observation.CaptureActiveWindowImage`. This page omits the provider prefix in the tables; the section header tells you what to prepend.
+UAIP exposes 1359 **UAIP commands** (provided directly by the plugin itself) and 421 **Toolset bridge commands** (delegating to the UE 5.8 official Toolset framework), for a combined total of 1780 commands organized by domain. These totals count every command the plugin defines for the UE 5.8 editor on Win64, including commands listed with `Available: false` because a plugin they need is disabled. Each command name is fully-qualified — e.g. `UAIP.Editor.Observation.CaptureActiveWindowImage`. This page omits the provider prefix in the tables; the section header tells you what to prepend.
 
 Supported engine versions: UE 5.7 / 5.8 / 5.9. The counts above are for UE 5.8; on UE 5.9, 159 Toolset bridge commands cannot be used — see [UE 5.9 differences](#ue-59-differences) and [the list](ue59-unavailable-bridges.md).
 
@@ -165,7 +165,7 @@ Calling a command by name while it is `Available: false` fails, and **which erro
 | Editor Property | `UAIP.Editor.Property` | 12 | — | partial (6/12) |
 | Editor Blueprint | `UAIP.Editor.Blueprint` | 29 | — | — |
 | Editor UMG | `UAIP.Editor.UMG` | 24 | 13 | — |
-| Editor Material | `UAIP.Editor.Material` | 12 | — | — |
+| Editor Material | `UAIP.Editor.Material` | 16 | — | — |
 | Editor GameplayTags | `UAIP.Editor.GameplayTags` | 7 | 6 | — |
 | Editor GameFeatures 🧩 | `UAIP.Editor.GameFeatures` | 5 | 4 | — |
 | Editor Niagara 🧩 | `UAIP.Editor.Niagara` | 52 | 45 | — |
@@ -2300,6 +2300,10 @@ Material graph editing and parameter management.
 | `ListMaterialExpressionClasses` | List `UMaterialExpression` derived classes (max 500), each with `Admission` (`Allowed` / `RequiresCapabilities` / `NotAddable` / `CompatibilityUnknownUntilAuthorized`) plus `RequiredCapabilities` / `MissingCapabilities` from the same policy `AddMaterialNode` validates against. Use the returned `ClassPath` as the `ExpressionClass` argument. Reports `TotalCount`, `ReturnedCount`, `Truncated` — see the note below |
 | `RefreshMaterial` | Force-recompile a material (recompiles a saved asset immediately without arguments): recompiles the asset itself and marks the package dirty. With a Material Editor open, the asset itself is still what is recompiled; the editor's working copy is neither compiled nor applied, so changes a person has not applied stay in the editor. `Result.EditorSync` carries `EditorOpen` only |
 | `ArrangeMaterialGraph` | Arrange the nodes of a Material **or MaterialFunction**: inputs on the left, the output node on the right. Takes `AssetPath` plus the common arguments. `NodeIds` are the `NodeId` values of `ListMaterialNodes` (the `MaterialExpressionGuid`, or the fixed id of the output node). An asset can hold several expressions with the same `MaterialExpressionGuid`: they are still arranged, the artifact lists the second and later ones as `<GUID>#<object name>`, and a shared GUID in `NodeIds` is refused with `InvalidParams` because it cannot name one expression. Position only (also the frame of comment boxes, and the output node's position); nothing is compiled or applied. With a Material Editor open, both the editor's working copy and the asset itself are arranged, and `EditorSync.WorkingCopyOnlyNodeCount` counts the nodes that exist only in the working copy (not yet applied). `Method=Engine` uses the engine's layout, which leaves comments and nodes not wired to an output in place. Requires `MaterialGraphEdit`. See [Arranging a graph](#arranging-a-graph) |
+| `SetMaterialInstanceOverrides` ⚠️ | Write the settings of a Material Instance Constant that generic property writes cannot: Nanite override material, Lightmass, specular and toon profiles, enumeration overrides. See [Material Instance overrides and curve atlas parameters](#material-instance-overrides-and-curve-atlas-parameters) |
+| `GetMaterialInstanceOverrides` ⚠️ | Read the same settings: what the instance overrides, what is in effect and what is stored. Also readable while PIE or Simulate runs. |
+| `SetMaterialInstanceCurveAtlasParameter` ⚠️ | Select the curve of a curve atlas scalar parameter on a Material Instance Constant |
+| `GetMaterialInstanceCurveAtlasParameter` ⚠️ | Read the selected curve, the atlas and the curves that can be selected. Also readable while PIE or Simulate runs. |
 
 > **Note — with a Material Editor open, the Material commands work on what the editor shows.** This covers the seven writing commands (`AddMaterialNode`, `DeleteMaterialNode`, `ConnectMaterialPins`, `DisconnectMaterialPins`, `SetMaterialParameterValue`, `CompileMaterial`, `RefreshMaterial`) and the three reading commands (`GetMaterialInfo`, `ListMaterialNodes`, `GetMaterialParameterValue`). Before this change a write while the editor was open reached the asset but never appeared on screen.
 >
@@ -2320,6 +2324,95 @@ Material graph editing and parameter management.
 > `ExpressionClass` must already be loaded — `AddMaterialNode` no longer loads it as a side effect, and answers `NotFound` for a class it cannot resolve, whether or not it is one of the classes above.
 >
 > **Note — `ListMaterialExpressionClasses` now reports admission per class**: every entry carries `Admission`, one of four values — `Allowed` (usable by this session right now), `RequiresCapabilities` (usable once an operator grants the capabilities named in `MissingCapabilities`, itself a subset of `RequiredCapabilities`), `NotAddable` (refused for a structural reason no capability grant can fix — wrong base type, abstract, deprecated, or hidden from the class picker), or `CompatibilityUnknownUntilAuthorized` (the session already holds every required capability, but the engine's own compatibility check has not run — a listing must not execute a class's own code for a session it has not authorized, so the final answer only comes from actually adding the node). The response also reports `TotalCount`, `ReturnedCount` and `Truncated` — the 500-class cap this listing has always had was never reported before this. The set of classes returned is also wider than before: abstract, deprecated, `NewerVersionExists`, and class-picker-hidden classes used to be silently dropped from the response; they now appear with `Admission: NotAddable` instead of being omitted, so a class this command cannot place is described rather than hidden. This report is a snapshot, not an authorization: capabilities and roles can change between the listing and the mutation, so `AddMaterialNode` re-evaluates admission on its own request rather than trusting anything reported here.
+
+### Material Instance overrides and curve atlas parameters
+
+Added in 2.0.0, for UE 5.7, 5.8 and 5.9; all four are `Experimental`. The target is a `MaterialInstanceConstant` only. A write does not save the asset (it only marks it as unsaved) and one Undo reverts it. The "Material Editor" note above is about Materials and does not count these commands.
+
+| Command | Capability |
+|---|---|
+| `SetMaterialInstanceOverrides` | `PropertyEdit`, plus `PropertyReferenceEdit` when the request can change a reference |
+| `GetMaterialInstanceOverrides` | `EditorInspect` |
+| `SetMaterialInstanceCurveAtlasParameter` | `PropertyEdit` and `PropertyReferenceEdit`, always |
+| `GetMaterialInstanceCurveAtlasParameter` | `EditorInspect` |
+
+`PropertyEdit` and `PropertyReferenceEdit` are denied by default. `PropertyEdit` alone is enough for `Lightmass`, `Nanite` with `Mode: Inherit`, a profile with `Override: false` and an empty `EnumerationObjects`. An enumeration entry with `Inherit: true`, or writing back the reference that is already there, also needs `PropertyReferenceEdit`. `PropertyStructuredEdit` is not needed, unlike a generic write that adds an element to an array.
+
+#### `SetMaterialInstanceOverrides`
+
+Only the settings you pass are written.
+
+| Argument | Value |
+|---|---|
+| `AssetPath` | the Material Instance |
+| `Nanite` | `{Mode, Material}`. `Mode` is `Inherit`, `Material` or `None` (case-sensitive); `Material` only with `Mode: Material` |
+| `Lightmass` | any of `EmissiveBoost`, `DiffuseBoost`, `ExportResolutionScale`, `CastShadowAsMasked`, each `{Override, Value}`; `Value` only with `Override: true` |
+| `SpecularProfile` | `{Override, Profile}` |
+| `ToonProfile` | same shape. **UE 5.8 only**; `InvalidParams` on 5.7 and 5.9. UE 5.7 has no toon profiles, and on 5.9 they are named parameters: change `ToonProfileParameterValues` with a generic property write |
+| `EnumerationObjects` | array of `{Index, Inherit: true}` or `{Index, Object}`; `Index` is 0 to 255 |
+| `DryRun` | validate and report without writing |
+
+A request that changes nothing you can write, an unknown field, a duplicated `Index`, a value that is not a number and `Inherit: false` are `InvalidParams`.
+
+The response has `AssetPath`, `Changed`, `NewValueObserved`, `OtherChangedProperties`, `Changes` (`{Name, PreviousValue, NewValue, EffectiveValue?, RequestedValue?}`), `EngineCorrections` (`{Name, PreviousStoredValue, NewStoredValue}`; a value that is not a number is null) and `Warnings`. With `DryRun` it has `DryRun: true` and `WouldChange` instead of `Changed`, `NewValueObserved` and `OtherChangedProperties`. Writing the value already there returns `Changed: false`.
+
+- `Lightmass` values out of range are not refused: the engine corrects them to what it can save (boosts are 0 or more, the resolution scale is 0 to 16 when stored and 0.1 to 10 when used). Out-of-range values of settings you did not pass are corrected too and reported in `EngineCorrections`.
+- An older instance with inconsistent data is also repaired in settings you did not write (`OtherChangedProperties`). For inconsistent static parameters this can rebuild shaders. `DryRun` does not announce it.
+
+#### `GetMaterialInstanceOverrides`
+
+Takes `AssetPath`. It returns `Settings` (can be passed back to the write command), `Effective` (inherited values included), `Stored` (null when there is nothing to report, otherwise per setting `{Kind, Value?, Material?, Profile?, Count?}` with `Kind` `NotOverridden`, `OverrideWithoutValue`, `BeyondUsableIndex` or `NotFinite`), `UsedEnumerationIndices` and `UnavailableSettings` (`{Name, Reason}`; here `Reason` is one of `SubstrateDisabled`, `MaterialUsesNoProfile`). An effective value that is not a number is omitted and reported with `IsDegraded` and `Limitations` (`{Reason: NotFinite, Fields, Detail}`).
+
+For both commands, a `Result` over 64 KiB is saved whole as a JSON artifact. The write response then keeps only the first `Changes` (`ChangesDataEntriesTruncated`, `ChangesTotalCount`, `ChangesReturnedCount`); the read leaves `EnumerationObjects` out of `Settings` and `Effective` (`EnumerationObjectsDataEntriesTruncated`, `EnumerationObjectsTotalCount`, `EnumerationObjectsReturnedCount`), with `TruncationReason: ByteLimit`. The flags are present and false when nothing was cut.
+
+#### Curve atlas parameters
+
+Both commands take `AssetPath`, `ParameterName`, `Association` (`Global` by default, `Layer` or `Blend`; case-insensitive) and `LayerIndex` (required for, and only for, `Layer` and `Blend`). The atlas is not an argument: the material decides it.
+
+- `SetMaterialInstanceCurveAtlasParameter` also takes `Curve` (required; a curve that is in the atlas, a package path is accepted) and `DryRun`. It returns `AssetPath`, `PreviousValue` (null or `{Curve, Value}`), `NewValue` (`{Curve, Value}`, where `Value` is the index in the atlas), `Atlas`, `EngineCorrections`, `Warnings`, and `Changed` / `NewValueObserved` / `OtherChangedProperties`, or `DryRun` / `WouldChange` for a dry run.
+- `GetMaterialInstanceCurveAtlasParameter` also takes `Offset` and `MaxResults` (default 100, 1 to 1000). It returns `Settings` (`{AssetPath, ParameterName, Association, LayerIndex?, Curve}` or null), `Effective` (`{Curve, Value}`), `Atlas`, `Stored` (null or `{Kind, Curve, Value}` with `Kind` `NumberOnly` (no `Curve`), `OutdatedIndex`, `AtlasUnavailable` or `CurveNotInAtlas`), `IsStale` (true only for `OutdatedIndex`; writing the same curve again fixes it), `Curves` (`{Index, Curve}`) and `Truncated`. When truncated, `TotalCount`, `ReturnedCount`, `TruncationReason` and `NextOffset` are added. `TruncationReason` is one of `ResultLimit`, `ByteLimit` (the latter when the list reaches 48 KiB). When the atlas cannot be used, the write is refused and the read omits `Settings` (if a curve is selected), `IsStale`, `Effective`, `Curves` and `Truncated`, and reports `IsDegraded` / `Limitations` (`Reason` is `CurveAtlasNotFound`, or the `ErrorCode` name when the check before loading refused the atlas). An `Effective.Value` that is not a number is omitted and reported as `NotFinite`.
+
+#### Refusals
+
+| When | `ErrorCode` | `Reason` |
+|---|---|---|
+| The asset does not exist or is not a Material Instance Constant; a referenced asset does not exist or has the wrong type | `NotFound` | none |
+| No such parameter | `NotFound` | `ParameterNotFound` |
+| The curve atlas is missing or cannot be read (write) | `NotFound` | `CurveAtlasNotFound` |
+| The parameter is not a curve atlas parameter (its expression needs both a default curve and an atlas) | `InvalidParams` | `ParameterIsNotCurveAtlas` |
+| The curve is not in the atlas (`Result` lists up to 20 curves that are) | `InvalidParams` | `CurveNotInAtlas` |
+| A profile does not take effect here and the value would change, clearing included (writing the same value back succeeds) | `NotAllowed` | `ProfileOverrideUnavailable` |
+| A write during PIE | `NotAllowed` | `PlaySessionActive` |
+| The asset is in a location that cannot be written | `NotAllowed` | none |
+| The parent chain is cyclic, too deep or not loaded (reads too) | `InvalidParams` | `ParentChainCyclic` |
+| The check after the write failed | `ExecutionFailed` | none; see `Result.IntegrityState` and, when something is left, `Result.Remaining` (`{Name, Reason}` with `ValueNotRestored` or `UndoEntryRemains`) |
+
+Across these commands and the generic writes below, `Reason` is one of `ParameterNotFound`, `CurveAtlasNotFound`, `ParameterIsNotCurveAtlas`, `CurveNotInAtlas`, `ProfileOverrideUnavailable`, `PlaySessionActive`, `ParentChainCyclic`, `PropertyHasDedicatedCommands`, `CurveSelectionWouldBeLost`.
+For what is left after a failed check, `Remaining[].Reason` is one of `ValueNotRestored`, `UndoEntryRemains`.
+
+A missing capability is `CapabilityNotAvailable`, and an explicit denial by the operator is `PolicyViolation`. The checks before loading an asset and on reference types are the same as for generic writes.
+
+#### Generic property writes on the same settings
+
+On a Material Instance, generic writes to these settings are refused with `InvalidParams` (`Reason: PropertyHasDedicatedCommands`, with `SuggestedCommands`; see [Refusals for unavailable integrations and dedicated commands](#refusals-for-unavailable-integrations-and-dedicated-commands)). Materials and Material Function Instances are not affected.
+
+- Use `SetMaterialInstanceOverrides` for `NaniteOverrideMaterial.bEnableOverride`; `EmissiveBoost`, `bOverrideEmissiveBoost`, `bOverrideDiffuseBoost`, `bOverrideExportResolutionScale` and `bOverrideCastShadowAsMasked` of `LightmassSettings`; `EnumerationObjects`; `SpecularProfileOverride`; and `ToonProfileOverride` (UE 5.8). A struct written with only other members, such as `DiffuseBoost`, is accepted; a struct passed as a string counts as containing every member.
+- Use `SetMaterialInstanceCurveAtlasParameter` for `AtlasData` in `ScalarParameterValues`.
+
+A write that replaces `ScalarParameterValues` and would lose a selected curve is refused with `InvalidParams` (`Reason: CurveSelectionWouldBeLost`; `SuggestedCommands` is `SetMaterialInstanceCurveAtlasParameter`). These are still accepted: a replacement that keeps each element's position and `ParameterInfo` and leaves `AtlasData` out (appending at the end included), a write to `ScalarParameterValues[<index>].ParameterValue`, and removing an element (one at a time), clearing the array or inserting an element without `AtlasData`. Reordering, removing from the middle by replacement, adding at the front and changing the `ParameterInfo` of an element with a curve are refused. A form that writes `AtlasData` is refused even on an instance that uses no curve. Writing only the number of an element that has a curve is accepted and leaves the curve and the number out of step (`IsStale` in the read shows it).
+
+#### Limits and cautions
+
+- A specular profile override is a single one and replaces every profile of the material.
+- After changing the profile of a parent instance, a child reads the new value at once, but the look of an already loaded child may not change immediately.
+- `ParameterIsNotCurveAtlas` is also the answer when a Material Function Instance overrides the parameter with a number only.
+- A write while the Material Instance Editor is open shows up on screen. A value left behind after turning an override off may be replaced by the inherited one at the next operation in that editor.
+- If you write while the editor is closed, then open it and press Undo, the write is not undone: the editor puts the written values back.
+- ⚠️ The Material Instance Editor does not load the Lightmass overrides when it opens (engine behavior, whether or not UAIP wrote them). If you open an instance that has such overrides and then change another setting or press Undo, all four Lightmass overrides are turned off and the parent's values apply again. After working in the editor, check with `GetMaterialInstanceOverrides` and write them again with `SetMaterialInstanceOverrides` if they are gone. Overrides written again while the editor is open survive later operations.
+- After a write made while the editor was closed, touching another setting in the editor changes a resolution scale outside 0.1 to 10 to the value in use, and empties the profile of an instance whose material uses no profile (the write reports the latter in `Warnings`).
+- A profile with `Override: false` keeps its stored value, and writing `bOverrideSpecularProfile` as true brings it back with `PropertyEdit` only. To prevent that, override with another profile first, then turn the override off.
+- An instance with nothing set can read `Nanite` as `Mode: None` (the engine's default), not `Inherit`.
+- References in enumeration entries are refused under the same conditions as in generic writes (an object inside an asset, for example).
 
 ---
 
