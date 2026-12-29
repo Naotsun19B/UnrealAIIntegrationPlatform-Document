@@ -478,10 +478,16 @@ chooser テーブルの読み取りは DefaultAllow（`EditorInspect`）であ�
 |---|---|
 | `FabCatalogRead` | 商品・販売者の検索と商品情報の取得。認証版には `FabLibraryRead` も必要です。 |
 | `FabLibraryRead` 🧩 | 所持品の検索、認証版カタログ、認証付き導入へのアカウント利用。 |
-| `FabSessionControl` 🧩 | ブラウザーでのログイン開始。公式の Fab ツールによる保存済みサインインの復元も許可します。 |
+| `FabSessionControl` 🧩 | ブラウザーでのログイン開始（[設定](#fab-へのサインイン)も必要）。公式の Fab ツールによる保存済みサインインの復元も許可します。 |
 | `FabAssetCreate` | 各導入と状況照会。認証付き導入には `FabLibraryRead` も必要です。照会では本人と元の全権限を再確認します。 |
 | `FabPluginExecute` 🧩 | プラグイン導入に伴うコードの実行。`FabAssetCreate` と `FabLibraryRead` も必要です。公式ツールでの導入は、すべてこの権限が必要です。 |
 | `FabUnisolatedAssetCreate` 🧩 | 公式の Fab ツールでの**隔離されない**導入。`ToolsetExecute`・`FabAssetCreate`・`FabLibraryRead`・`FabPluginExecute` も必要です。 |
+
+#### Fab へのサインイン
+
+公式の [`FabSignIn`](commands.md#公式の-fab-ツール) と [`UAIP.Editor.Fab.StartSignIn`](commands.md#uaipeditorfab) には、`FabSessionControl` と設定 [`AllowSignInCodeLogging`](config.md#公式の-fab-ツールのログ設定) が必要です。設定の既定は無効で、有効にするまで両方とも `PolicyViolation` を返し、ブラウザーは開きません。
+
+有効にすると、サインインの確認用コードがエディタのログに残ることがあります。ログはエージェントもログ取得コマンドで読めます。承認が済む前にそのコードを読んだ人が自分のアカウントで承認すると、エディタが別の人としてサインインするおそれがあります。Fab のタブから始めたサインインでは、この設定で防ぐことはできません。保存済みサインインの復元には、この設定は要りません。
 
 #### 公式の Fab ツールでの導入
 

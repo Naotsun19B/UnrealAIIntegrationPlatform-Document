@@ -2771,7 +2771,7 @@ Skeleton と SkeletalMesh 編集。
 | `GetListingDetails` | `ListingId` で公開情報を取得します。形式、版、ライセンス、ファイル候補は提供された範囲で返ります。 |
 | `GetListingDetailsAuthenticated` | 公式セッションで商品情報を取得します。 |
 | `SearchMyLibrary` | 所持品を `Query` と任意の `Cursor` で検索します。標準構成では利用できません。 |
-| `StartSignIn` | ブラウザーでログインを開始します。`browser-opened` はブラウザーの起動だけを示します。 |
+| `StartSignIn` | ブラウザーでログインを開始します。`AllowSignInCodeLogging` が必要です（下記）。`browser-opened` はブラウザーの起動だけを示します。 |
 | `InstallListing` | 認証済みの素材を追加します。現在は公式経路を利用できません。 |
 | `InstallFreeListing` | ログインせずに無料素材の追加を依頼します。許可済みの規約でなければ、先に本人が規約を確認します。 |
 | `InstallPlugin` | プロジェクト専用のプラグインを追加します。現在は公式経路を利用できません。 |
@@ -2782,6 +2782,8 @@ Skeleton と SkeletalMesh 編集。
 **利用条件**　UE 5.7 標準版には認証用の公開 API がありません。5.8 と 5.9 のログインには互換性のある Fab が、認証付きカタログには確認可能な公式セッションが必要です。所持品検索は 5.8 では読み取り専用と確認できず、5.9 の標準構成では上流ログを抑止できません。親と隔離先で同じアカウントを確認できないため、認証付き導入、専用形式、コード導入は利用できません。匿名取得への自動切り替えはありません。
 
 **保存の無効化**　`DisableSave` が有効なとき、`StartSignIn`・`InstallFreeListing`・`InstallListing`・`InstallPlugin` は、引数・プレイ中・利用できない環境の判定より先に `PolicyViolation` で拒否され、何も始まりません。Capability 不足は引き続き先に拒否されます。検索・詳細・状態の取得は対象外です。
+
+**サインインの設定**　[`AllowSignInCodeLogging`](config.md#公式の-fab-ツールのログ設定) を有効にするまで、`StartSignIn` は `PolicyViolation` を返し、ブラウザーは開きません。既定は無効で、公式の `FabSignIn` にも必要です。有効にすると、サインインの確認用コードがエディタのログに残ることがあります。Fab のタブから始めたサインインでは、この設定で防ぐことはできません。
 
 **無料素材の確認**　`InstallFreeListing` は、最初の 1 回だけエディタの前にいるユーザー自身の操作が必要です。Windows にサインインした本人のアカウントでエディタを起動してください。
 
@@ -2840,7 +2842,7 @@ UE 5.7 では、FBX がテクスチャなしで取り込まれることがあり
 
 ### 公式の Fab ツール
 
-UAIP 2.0.0 Pro では、UE 5.8・5.9 で Epic の `FabToolset` の 6 ツールを[公式 Toolset の名前](#公式-toolset-を名前で実行する)で実行できます。Fab にサインインし、権限を許可し、`FabSignIn` 以外では[ログの設定](config.md#公式の-fab-ツールのログ設定)も有効にしてください。UE 5.7 にはこれらのツールが無く、`CommandNotFound` を返します。
+UAIP 2.0.0 Pro では、UE 5.8・5.9 で Epic の `FabToolset` の 6 ツールを[公式 Toolset の名前](#公式-toolset-を名前で実行する)で実行できます。Fab にサインインし、権限を許可し、そのツールの[ログの設定](config.md#公式の-fab-ツールのログ設定)を有効にしてください。`FabSignIn` にも設定が必要ですが、事前のサインインは要りません。UE 5.7 にはこれらのツールが無く、`CommandNotFound` を返します。
 
 | コマンド（先頭は `Toolset.FabToolset.FabToolset.`） | できること | 必要な権限（すべて） |
 |---|---|---|
@@ -2856,7 +2858,8 @@ UAIP 2.0.0 Pro では、UE 5.8・5.9 で Epic の `FabToolset` の 6 ツール�
 **利用条件**
 
 - エンジンに付属の Fab プラグインを有効にします。
-- 検索と詳細の 4 ツールには `AllowToolsetRequestLogging`、`InstallFabListing` には `AllowToolsetSignedUrlLogging` が必要です。どちらも既定は無効です。
+- 検索と詳細の 4 ツールには `AllowToolsetRequestLogging`、`InstallFabListing` には `AllowToolsetSignedUrlLogging`、`FabSignIn` には `AllowSignInCodeLogging` が必要です。`AllowSignInCodeLogging` は [`UAIP.Editor.Fab.StartSignIn`](#uaipeditorfab) にも効きます。3 つとも既定は無効で、設定が無効なツールは `PolicyViolation` を返します。
+- `AllowSignInCodeLogging` を有効にすると、サインインの確認用コードがエディタのログに残ることがあります。Fab のタブから始めたサインインでは、この設定で防ぐことはできません。保存済みサインインの復元には、この設定は要りません。
 - `FabSignIn` 以外は、検索も含めてサインインが必要です。サインインせずに検索するには [`UAIP.Editor.Fab.SearchListings`](#uaipeditorfab) を使います。
 - Fab の接続先が標準のサーバーで、独自の認証トークンが無いことが必要です。違う場合は 6 ツールとも `NotAllowed` を返します。
 - `FabSignIn` と `InstallFabListing` は、プレイ中は `NotAllowed`、`ReadOnly` か `DisableSave` が有効な間は `PolicyViolation` で拒否します。ほかの 4 ツールはどの場合も使えます。
