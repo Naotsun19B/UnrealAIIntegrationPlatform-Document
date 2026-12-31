@@ -132,7 +132,7 @@ MCP Bridge は UE Editor と AI クライアントをつなぎます。単一の
 本リポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-Document/releases?q=Demo)（`Demo-v<X.Y.Z>` タグ）で配布するデモバイナリは、リリースアーカイブに同梱の `EULA.txt` に従って提供されます。  
 Fab で配布される製品版は [Fab Standard License (Fab EULA)](https://www.fab.com/ja/eula) に基づいて提供されます。  
 **MCP Bridge**（専用のリポジトリの [Releases](https://github.com/Naotsun19B/UnrealAIIntegrationPlatform-MCPBridge/releases) で配布）は [MIT License](https://opensource.org/licenses/MIT) のもとで提供されます。ライセンス全文はアーカイブ内に `LICENSE` として同梱されています。  
-特に明記がない限り、本リポジトリ内のドキュメントの著作権は © 2026 Naotsun に帰属し、無断転載は禁止です。
+特に明記がない限り、本リポジトリ内のドキュメントの著作権は © 2026-2027 Naotsun に帰属し、無断転載は禁止です。
 
 ## 作者
 
