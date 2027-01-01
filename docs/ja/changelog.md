@@ -75,6 +75,7 @@ UAIP はエンジンバージョンごとにブランチを分けず、バージ
 ### UAIP Plugin 2.0.0 — 未リリース
 
 - ⚠️ **書き込む値に含まれる型と、編集する構造体の型を確認します。** 入れ子の値、ソフト参照、ピンや変数の既定値、CSV のセル、オブジェクトの複製も対象です。拒否されたら、案内にある Capability を確認してください。たとえば `/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る値には `UAFReferenceEdit` が要ります。UE 5.8・5.9 の MetaSound は、`MetaSoundCustomTypeEdit` が要るかを決める際、登録元のモジュールも確認します。
+- ⚠️ **先の無いリダイレクタへの参照は、ハード参照でも断ります。** 実際の資産を指すように直してください。先の資産があるリダイレクタは、その資産の型で判定します。詳しくは[安全設定](safety.md)を参照してください。
 - ⚠️ 分野ごとの判定が必要な型へのソフト参照は、権限があっても先に型を読み込んでください。複製元に既にある参照で複製を断ることもあります。例外の範囲は[安全設定](safety.md)の `AllowUndeterminedReferencesInCopies` を参照してください。CSV で参照や型を含み得る列に読めない値があると、取り込み全体を断ります。 Niagara の `AddSetParameterEntry`・`AddSetParametersModule`・`AddUserVariables`・`SetStackInputData`・`SetRendererData`・`SetSystemData`・`SetEmitterData` を `Toolset.*` から直接呼ぶ場合も、委譲前に個別の UAIP コマンドと同じ型判定を行います。
 - ⚠️ ピンや変数の既定値を送った値と比べるときは、書いた後に読み直してください。構造体の文字列は、参照が完全なパスに変わることがあります。Blueprint の構造体のピンでは、コンパイルで中身が失われるため、中身がある `FInstancedStruct`・PropertyBag と値が入った `TOptional` を断ります。Blueprint 変数の既定値に参照を直接指定するときは、完全なオブジェクトパスか `None` を使えます。
 
