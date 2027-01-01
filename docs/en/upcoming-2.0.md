@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-29 (see "Update history" at the end)
+> Last updated: 2027-01-01 (see "Update history" at the end)
 
 ## About this page
 
@@ -706,8 +706,8 @@ The table lists the official tools that can be used without `AllowedUnlistedTool
 
 ### ⚠️ Breaking: a type put into a reference needs the capability of its domain
 - **Now:** Of the classes written into a reference with `SetAssetProperty` and the same-shaped commands, only those of `UAIP.Editor.Material` are checked for the domain's own capability (`MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`, on top of `PropertyReferenceEdit`).
-- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why. Checks cover nested structs, soft references, pin and variable defaults and CSV values. Referring to components outside `/Script/Engine` and `/Script/LiveLinkComponents`, including Niagara, UMG and Paper2D, needs `ComponentCustomTypeEdit`. UAF types that can hold soft paths or dynamically selected structs need `UAFReferenceEdit`. When you invoke `AddSetParameterEntry`, `AddSetParametersModule`, `AddUserVariables`, `SetStackInputData`, `SetRendererData`, `SetSystemData`, or `SetEmitterData` through `Toolset.*`, UAIP applies the same type checks as the corresponding Niagara command before calling the tool.
-- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`. Load a type that a domain needs to check before writing a soft reference to it, even when you hold the capability.
+- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why. Checks cover nested structs, soft references, pin and variable defaults and CSV values. Referring to components outside `/Script/Engine` and `/Script/LiveLinkComponents`, including Niagara, UMG and Paper2D, needs `ComponentCustomTypeEdit`. UAF types that can hold soft paths or dynamically selected structs need `UAFReferenceEdit`. In `SetUAFPinValue`, an empty string resets all fields of a single struct pin containing references. UAIP checks the expanded initial value before saving it and returning it in the response artifact. A reference to a redirector that leads to no asset is refused, hard references included. When you invoke `AddSetParameterEntry`, `AddSetParametersModule`, `AddUserVariables`, `SetStackInputData`, `SetRendererData`, `SetSystemData`, or `SetEmitterData` through `Toolset.*`, UAIP applies the same type checks as the corresponding Niagara command before calling the tool.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`. Load a type that a domain needs to check before writing a soft reference to it, even when you hold the capability. Replace a reference to a redirector that leads nowhere with the real asset.
 
 ### ⚠️ Breaking: pin and variable defaults can change form
 - **Now:** For example, `SetPinDefaultValue` accepts a pin default as text. `AddBlueprintVariable` does not accept a reference default.
@@ -1209,3 +1209,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-28: Added the CSV that `ImportDataTableFromCSV` will refuse, and the change to its Merge mode and `ImportedRowCount`.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
 - 2026-12-29: Added type checks for nested values, CSV, references and copies, and how to migrate pin and variable defaults.
+- 2027-01-01: Added that references to a redirector that leads nowhere are refused, and what an empty string does in `SetUAFPinValue`.

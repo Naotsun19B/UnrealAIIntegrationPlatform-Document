@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-29（末尾の「更新履歴」を参照）
+> 最終更新: 2027-01-01（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -704,8 +704,8 @@
 
 ### ⚠️ 破壊的変更: 参照に入れる型にも、その分野の Capability が要ります
 - **現在:** `SetAssetProperty` など同型のコマンドで参照へ書き込むクラスのうち、ドメイン自身の Capability（`PropertyReferenceEdit` に加えて `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`）を確かめるのは、`UAIP.Editor.Material` のものだけです。
-- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。構造体の中の値、ソフト参照、ピンと変数の既定値、CSV の値も確認します。`/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る型には `UAFReferenceEdit` が要ります。 Niagara の `AddSetParameterEntry`・`AddSetParametersModule`・`AddUserVariables`・`SetStackInputData`・`SetRendererData`・`SetSystemData`・`SetEmitterData` を `Toolset.*` から直接呼ぶ場合も、委譲前に個別の UAIP コマンドと同じ型判定を行います。
-- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。その分野で判定が必要な型へのソフト参照を書き込むときは、権限があっても先に型を読み込んでください。
+- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。構造体の中の値、ソフト参照、ピンと変数の既定値、CSV の値も確認します。`/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る型には `UAFReferenceEdit` が要ります。`SetUAFPinValue` で単体の構造体ピンが参照を含む場合、空文字を送ると構造体の初期値を全欄に展開し、型検査後の値を保存して応答の成果物に載せます。先の資産が無いリダイレクタへの参照は、ハード参照でも断ります。 Niagara の `AddSetParameterEntry`・`AddSetParametersModule`・`AddUserVariables`・`SetStackInputData`・`SetRendererData`・`SetSystemData`・`SetEmitterData` を `Toolset.*` から直接呼ぶ場合も、委譲前に個別の UAIP コマンドと同じ型判定を行います。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。その分野で判定が必要な型へのソフト参照を書き込むときは、権限があっても先に型を読み込んでください。先の無いリダイレクタへの参照は、実際の資産を指すように直してください。
 
 ### ⚠️ 破壊的変更: ピンや変数の既定値が別の形で保存されることがあります
 - **現在:** たとえば `SetPinDefaultValue` はピンの既定値を文字列で受け付けます。`AddBlueprintVariable` は参照の既定値を受け付けません。
@@ -1207,3 +1207,4 @@
 - 2026-12-28: `ImportDataTableFromCSV` が断るようになる CSV と、Merge モード・`ImportedRowCount` の変更を追加。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
 - 2026-12-29: 構造体の中の値、CSV、参照、複製での型の確認と、ピンや変数の既定値の移行方法を追加しました。
+- 2027-01-01: 先の無いリダイレクタへの参照を断ることと、`SetUAFPinValue` に空文字を送ったときの動作を追加しました。
