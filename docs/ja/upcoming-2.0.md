@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2026-12-29（末尾の「更新履歴」を参照）
+> 最終更新: 2027-01-02（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -429,8 +429,8 @@
 
 ### ⚠️ 破壊的変更: `ImportDataTableFromCSV` は、今は受け付ける CSV の一部を断る
 - **現在:** `CompositeDataTable` への取り込みは成功し、束ねた表の一覧が空になります。行名のほかに CSV の列が無い表への取り込みは成功し、全部の行が消えます。どのメンバーも指さない列や、同じメンバーを繰り返す列も受け付け、値は失われるか別の場所に入ります。行のメンバーをキーに使う表（`ImportKeyField`）は、`ExportDataTableToCSV` が書き出すより 1 列多い CSV を求めます。
-- **2.0.0:** 前の 2 つは `InvalidParams` です。Merge と、行のメンバーをキーに使う表の Replace では、どのメンバーも指さない列・同じメンバーを繰り返す列・キーのメンバーを指す列も同じです。取り込むと同じ名前になる行を含む Merge と、空白やカンマだけの名前の既存の行を指定する Merge も同じです。行のメンバーをキーに使う表は、書き出した列そのものを受け付け、1 列多いと `ExecutionFailed` です。
-- **移行:** 合成テーブルではなく元の表へ取り込み、CSV の列が無い表には `AddDataTableRow` を使い、メンバーを指す列だけを送り、行のメンバーをキーに使う表には書き出した列のまま送ってください。
+- **2.0.0:** 前の 2 つは `InvalidParams` です。Merge と、行のメンバーをキーに使う表の Replace では、どのメンバーも指さない列・同じメンバーを繰り返す列・キーのメンバーを指す列も同じです。取り込むと同じ名前になる行を含む Merge と、空白やカンマだけの名前の既存の行を指定する Merge も同じです。行のメンバーをキーに使う表は、書き出した列そのものを受け付け、1 列多いと `ExecutionFailed` です。参照や型を含み得る列に読めないセルがあると、取り込み全体を断ります。
+- **移行:** 合成テーブルではなく元の表へ取り込み、CSV の列が無い表には `AddDataTableRow` を使い、メンバーを指す列だけを送り、行のメンバーをキーに使う表には書き出した列のまま送ってください。案内にある行と列を直してから再度取り込んでください。
 
 ### ⚠️ 破壊的変更: `SetMetaSoundNodeProperty` は、入力が受け付けない値を拒否します
 - **現在:** 入力のデータ型が受け付けない種類の値（`Float` の入力への `String` など）は書き込まれて成功しますが、エンジンはその値を使いません。
@@ -704,8 +704,13 @@
 
 ### ⚠️ 破壊的変更: 参照に入れる型にも、その分野の Capability が要ります
 - **現在:** `SetAssetProperty` など同型のコマンドで参照へ書き込むクラスのうち、ドメイン自身の Capability（`PropertyReferenceEdit` に加えて `MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`）を確かめるのは、`UAIP.Editor.Material` のものだけです。
-- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。
-- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。
+- **2.0.0:** ほかの分野も、自分の型の Capability を求めます。型を判定する統合が使えない間は、その型を参照に入れる書き込みを断り、理由を `Result.Reason` で返します。構造体の中の値、ソフト参照、ピンと変数の既定値、CSV の値も確認します。`/Script/Engine` と `/Script/LiveLinkComponents` の外のコンポーネント（Niagara・UMG・Paper2D を含む）を参照に入れるには `ComponentCustomTypeEdit` が要ります。UAF でソフト参照のパスや型を選べる構造体を含み得る型には `UAFReferenceEdit` が要ります。`SetUAFPinValue` で単体の構造体ピンが参照を含む場合、空文字を送ると構造体の初期値を全欄に展開し、型検査後の値を保存して応答の成果物に載せます。先の資産が無いリダイレクタへの参照は、ハード参照でも断ります。 Niagara の `AddSetParameterEntry`・`AddSetParametersModule`・`AddUserVariables`・`SetStackInputData`・`SetRendererData`・`SetSystemData`・`SetEmitterData` を `Toolset.*` から直接呼ぶ場合も、委譲前に個別の UAIP コマンドと同じ型判定を行います。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与してください。使えない統合が理由の拒否は、`UAIP.Core.ListIntegrations` で状態を確認してください。その分野で判定が必要な型へのソフト参照を書き込むときは、権限があっても先に型を読み込んでください。先の無いリダイレクタへの参照は、実際の資産を指すように直してください。
+
+### ⚠️ 破壊的変更: ピンや変数の既定値が別の形で保存されることがあります
+- **現在:** たとえば `SetPinDefaultValue` はピンの既定値を文字列で受け付けます。`AddBlueprintVariable` は参照の既定値を受け付けません。
+- **2.0.0:** Blueprint・Control Rig・UAF の構造体のピンや、Control Rig・UAF の変数の既定値は、参照を完全なパスで保存することがあります。構造体の中の解決できないハード参照は空になることがあります。Blueprint の構造体のピンでは、コンパイルで中身が失われるため、中身がある `FInstancedStruct`・PropertyBag と値が入った `TOptional` を含む値を断ります。
+- **移行:** 比べる前に、保存した値を読み直してください。Blueprint のピンではこれらの欄を空にしてください。`AddBlueprintVariable` と `SetBlueprintVariableDefault` で直接参照を指定するときは、完全なオブジェクトパスか `None` を使い、ハード参照の対象を先に読み込んでください。
 
 ### ⚠️ 破壊的変更: 型を判定する統合が使えない間は、そのオブジェクトへの書き込みを断ります
 - **現在:** この拒否は 2.0.0 で加わります。
@@ -714,8 +719,8 @@
 
 ### ⚠️ 破壊的変更: オブジェクトを複製する書き込みには、連れてくる型の Capability が要ります
 - **現在:** この拒否は 2.0.0 で加わります。
-- **2.0.0:** 既存のオブジェクトを複製する書き込みは、複製に含まれる型と、その参照先の型が求める Capability を要求します。無いと断り、そのいずれかの型を判定する統合が使えない間も断ります。
-- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与するか、クラスを指定して新しくオブジェクトを作り、要る値だけを書いてください。
+- **2.0.0:** 既存のオブジェクトを複製する書き込みは、複製に含まれる型と、その参照先の型が求める Capability を要求します。無いと断り、そのいずれかの型を判定する統合が使えない間も断ります。型を確かめられないソフト参照があるときも既定で断ります。
+- **移行:** 2.0.0 へ移るときに、拒否が示す Capability を付与するか、クラスを指定して新しくオブジェクトを作り、要る値だけを書いてください。複製元に既にある、型を確かめられないソフト参照に限り、運用者が `DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` に `AllowUndeterminedReferencesInCopies=True`（2.0.0 で追加）を設定し、エディタを再起動して許可できます。
 
 ### ⚠️ 破壊的変更: デリゲートを束縛する書き込みには、束縛先の型の Capability が要ります
 - **現在:** この拒否は 2.0.0 で加わります。
@@ -972,6 +977,11 @@
 - **2.0.0:** `FocusOnActors` は、UE 5.8 以前で `EditorInspect` も必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` は `PhysicsAssetEdit` も必要です。`AddViewModelProperty` は `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要です。
 - **移行:** これらを呼ぶセッションに、増える Capability を付与してください。`EditorInspect` は既定で許可されているので、拒否している場合だけ影響します。
 
+### ⚠️ 破壊的変更: エディタの自動テストの実行には `EditorAutomationTestExecute` も必要になります
+- **現在:** `UAIP.Editor.Execution.RunAutomationTest` と `UAIP.Editor.Execution.RunAutomationSpec` は、`EditorExecution`（DefaultAllow）だけを要求します。
+- **2.0.0:** どちらのコマンドも、`EditorExecute`（`EditorExecution` の 2.0.0 での名前）に加えて、`EditorAutomationTestExecute`（`DefaultDenied`、2.0.0 で追加）を要求します。両方の許可がそろっていない要求は、対象のテストを列挙する前に拒否されます。一覧取得や状態確認のコマンド（`DiscoverAutomationTests`・`ListAutomationTests`・`GetAutomationTestStatus`）と、Runtime の自動テストのコマンドは変わりません。
+- **移行:** エディタの自動テストを実行するセッションがある場合は、2.0.0 へ移るときに `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` へ `+AllowedCapabilities=EditorAutomationTestExecute` を追記してください（設定の反映にはエディタの再起動または Capability の再読み込みが必要です）。
+
 ## アーティファクト
 
 ### ⚠️ 破壊的変更: `SessionId` の無い `GET /uaip/artifacts/:id` は拒否されます
@@ -1201,3 +1211,6 @@
 - 2026-12-27: UAIP が入力を確かめられないツールを既定で拒否することと、それを許す `AllowedUncheckedTextToolsetTools` の設定を追加しました。既定で使える公式ツールについての 1.3.0 の告知も直しました。
 - 2026-12-28: `ImportDataTableFromCSV` が断るようになる CSV と、Merge モード・`ImportedRowCount` の変更を追加。
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
+- 2026-12-29: 構造体の中の値、CSV、参照、複製での型の確認と、ピンや変数の既定値の移行方法を追加しました。
+- 2027-01-01: 先の無いリダイレクタへの参照を断ることと、`SetUAFPinValue` に空文字を送ったときの動作を追加しました。
+- 2027-01-02: `RunAutomationTest` と `RunAutomationSpec` に、既定拒否の Capability `EditorAutomationTestExecute` も必要になることを追加しました。

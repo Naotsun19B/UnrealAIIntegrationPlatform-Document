@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2026-12-29 (see "Update history" at the end)
+> Last updated: 2027-01-02 (see "Update history" at the end)
 
 ## About this page
 
@@ -431,8 +431,8 @@ The table lists the official tools that can be used without `AllowedUnlistedTool
 
 ### ⚠️ Breaking: `ImportDataTableFromCSV` refuses CSV that it accepts now
 - **Now:** Importing into a `CompositeDataTable` succeeds and empties its list of parent tables. Importing into a table whose CSV has no column besides the row name succeeds and deletes every row. A column that names no member, or repeats one, is accepted and its values are lost or end up elsewhere. A table keyed by a row member (`ImportKeyField`) expects one column more than `ExportDataTableToCSV` writes.
-- **2.0.0:** The first two return `InvalidParams`. So does a column that names no member, repeats one or names the key member, in Merge mode and in Replace mode of a table keyed by a row member. So does a Merge whose rows would get the same name when imported, or that names an existing row whose name is only spaces or commas. A table keyed by a row member takes exactly the exported columns, and one column more is `ExecutionFailed`.
-- **Migrate:** Import into a parent table instead of the composite table, use `AddDataTableRow` for a table with no CSV column, send only columns that name members, and for a table keyed by a row member send the columns the export writes.
+- **2.0.0:** The first two return `InvalidParams`. So does a column that names no member, repeats one or names the key member, in Merge mode and in Replace mode of a table keyed by a row member. So does a Merge whose rows would get the same name when imported, or that names an existing row whose name is only spaces or commas. A table keyed by a row member takes exactly the exported columns, and one column more is `ExecutionFailed`. A cell that cannot be read in a column that can contain references or select a type stops the whole import.
+- **Migrate:** Import into a parent table instead of the composite table, use `AddDataTableRow` for a table with no CSV column, send only columns that name members, and for a table keyed by a row member send the columns the export writes. Fix the reported row and column before retrying.
 
 ### ⚠️ Breaking: `SetMetaSoundNodeProperty` refuses a value that the input does not accept
 - **Now:** A value of a kind that the data type of the input does not accept, such as a `String` for a `Float` input, is written and the call succeeds, but the engine does not use it.
@@ -706,8 +706,13 @@ The table lists the official tools that can be used without `AllowedUnlistedTool
 
 ### ⚠️ Breaking: a type put into a reference needs the capability of its domain
 - **Now:** Of the classes written into a reference with `SetAssetProperty` and the same-shaped commands, only those of `UAIP.Editor.Material` are checked for the domain's own capability (`MaterialCustomTypeEdit` / `MaterialCustomNodeEdit`, on top of `PropertyReferenceEdit`).
-- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why.
-- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`.
+- **2.0.0:** The other domains ask for the capability of their own types too. While the integration that judges a type is not available, putting that type into a reference is refused, with `Result.Reason` saying why. Checks cover nested structs, soft references, pin and variable defaults and CSV values. Referring to components outside `/Script/Engine` and `/Script/LiveLinkComponents`, including Niagara, UMG and Paper2D, needs `ComponentCustomTypeEdit`. UAF types that can hold soft paths or dynamically selected structs need `UAFReferenceEdit`. In `SetUAFPinValue`, an empty string resets all fields of a single struct pin containing references. UAIP checks the expanded initial value before saving it and returning it in the response artifact. A reference to a redirector that leads to no asset is refused, hard references included. When you invoke `AddSetParameterEntry`, `AddSetParametersModule`, `AddUserVariables`, `SetStackInputData`, `SetRendererData`, `SetSystemData`, or `SetEmitterData` through `Toolset.*`, UAIP applies the same type checks as the corresponding Niagara command before calling the tool.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names. If the refusal is about an unavailable integration, check it with `UAIP.Core.ListIntegrations`. Load a type that a domain needs to check before writing a soft reference to it, even when you hold the capability. Replace a reference to a redirector that leads nowhere with the real asset.
+
+### ⚠️ Breaking: pin and variable defaults can change form
+- **Now:** For example, `SetPinDefaultValue` accepts a pin default as text. `AddBlueprintVariable` does not accept a reference default.
+- **2.0.0:** Blueprint, Control Rig and UAF struct pins and Control Rig and UAF variable defaults can store full paths. An unresolved hard reference in a struct can become empty. Blueprint refuses struct pin values containing a nonempty `FInstancedStruct`, a nonempty PropertyBag or a set `TOptional` because compilation loses their contents.
+- **Migrate:** Read the stored value back before comparing it. Leave those fields empty on Blueprint pins. For a direct reference on `AddBlueprintVariable` or `SetBlueprintVariableDefault`, pass a full object path or `None` and load hard reference targets first.
 
 ### ⚠️ Breaking: a write to an object is refused while the integration that judges its type is not available
 - **Now:** This refusal is new in 2.0.0.
@@ -716,8 +721,8 @@ The table lists the official tools that can be used without `AllowedUnlistedTool
 
 ### ⚠️ Breaking: a write that copies an object needs the capabilities of the types it brings along
 - **Now:** This refusal is new in 2.0.0.
-- **2.0.0:** A write that copies an existing object asks for the capabilities that the types inside the copy, and the types they refer to, require. It is refused without them, and also while the integration that judges one of those types is not available.
-- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names, or create a new object from a class and write only the values you need.
+- **2.0.0:** A write that copies an existing object asks for the capabilities that the types inside the copy, and the types they refer to, require. It is refused without them, and also while the integration that judges one of those types is not available. By default it also refuses a soft reference whose type cannot be determined.
+- **Migrate:** When you move to 2.0.0, grant the capability that the refusal names, or create a new object from a class and write only the values you need. Only for undetermined soft references already in the source, the operator can set `AllowUndeterminedReferencesInCopies=True` (added in 2.0.0) under `[UAIP.SafetyPolicy]` in `DefaultUAIP.ini` and restart the editor.
 
 ### ⚠️ Breaking: a write that binds a delegate needs the capability of the bound object's type
 - **Now:** This refusal is new in 2.0.0.
@@ -974,6 +979,11 @@ Old and new names:
 - **2.0.0:** `FocusOnActors` also requires `EditorInspect` on UE 5.8 and earlier. `SetBodyMassScale` and `SetBodyPhysicsMode` also require `PhysicsAssetEdit`. `AddViewModelProperty` also requires `BlueprintVariableEdit` and `BlueprintGraphEdit`.
 - **Migrate:** Grant the added capability to the sessions that call these commands. `EditorInspect` is allowed by default, so it matters only if you deny it.
 
+### ⚠️ Breaking: running editor Automation Tests also needs `EditorAutomationTestExecute`
+- **Now:** `UAIP.Editor.Execution.RunAutomationTest` and `UAIP.Editor.Execution.RunAutomationSpec` require only `EditorExecution` (DefaultAllow).
+- **2.0.0:** Both commands require `EditorAutomationTestExecute` (`DefaultDenied`, added in 2.0.0) in addition to `EditorExecute` (the 2.0.0 name of `EditorExecution`). Requests without both capabilities are refused before matching tests are listed. Listing and status commands (`DiscoverAutomationTests`, `ListAutomationTests` and `GetAutomationTestStatus`) and the Runtime automation test commands do not change.
+- **Migrate:** If your sessions run editor Automation Tests, add `+AllowedCapabilities=EditorAutomationTestExecute` under `[UAIP.SafetyPolicy]` in `Config/DefaultUAIP.ini` when you move to 2.0.0 (and restart the editor or reload capabilities).
+
 ## Artifacts
 
 ### ⚠️ Breaking: `GET /uaip/artifacts/:id` without `SessionId` is refused
@@ -1203,3 +1213,6 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-27: Added that a tool whose input UAIP cannot check is refused by default, with the `AllowedUncheckedTextToolsetTools` setting that allows it, and corrected the 1.3.0 notice about which official tools can be used by default.
 - 2026-12-28: Added the CSV that `ImportDataTableFromCSV` will refuse, and the change to its Merge mode and `ImportedRowCount`.
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
+- 2026-12-29: Added type checks for nested values, CSV, references and copies, and how to migrate pin and variable defaults.
+- 2027-01-01: Added that references to a redirector that leads nowhere are refused, and what an empty string does in `SetUAFPinValue`.
+- 2027-01-02: Added that `RunAutomationTest` and `RunAutomationSpec` also require the `DefaultDenied` capability `EditorAutomationTestExecute`.
