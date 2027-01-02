@@ -3,7 +3,7 @@
 # 2.0.0 で変わること
 
 > **Status: 事前の告知です。** このページに書いてあることで、1.x での呼び出しが変わるものはありません。
-> 最終更新: 2027-01-01（末尾の「更新履歴」を参照）
+> 最終更新: 2027-01-02（末尾の「更新履歴」を参照）
 
 ## このページについて
 
@@ -977,6 +977,11 @@
 - **2.0.0:** `FocusOnActors` は、UE 5.8 以前で `EditorInspect` も必要です。`SetBodyMassScale` と `SetBodyPhysicsMode` は `PhysicsAssetEdit` も必要です。`AddViewModelProperty` は `BlueprintVariableEdit` と `BlueprintGraphEdit` も必要です。
 - **移行:** これらを呼ぶセッションに、増える Capability を付与してください。`EditorInspect` は既定で許可されているので、拒否している場合だけ影響します。
 
+### ⚠️ 破壊的変更: エディタの自動テストの実行には `EditorAutomationTestExecute` も必要になります
+- **現在:** `UAIP.Editor.Execution.RunAutomationTest` と `UAIP.Editor.Execution.RunAutomationSpec` は、`EditorExecution`（DefaultAllow）だけを要求します。
+- **2.0.0:** どちらのコマンドも、`EditorExecute`（`EditorExecution` の 2.0.0 での名前）に加えて、`EditorAutomationTestExecute`（`DefaultDenied`、2.0.0 で追加）を要求します。両方の許可がそろっていない要求は、対象のテストを列挙する前に拒否されます。一覧取得や状態確認のコマンド（`DiscoverAutomationTests`・`ListAutomationTests`・`GetAutomationTestStatus`）と、Runtime の自動テストのコマンドは変わりません。
+- **移行:** エディタの自動テストを実行するセッションがある場合は、2.0.0 へ移るときに `Config/DefaultUAIP.ini` の `[UAIP.SafetyPolicy]` へ `+AllowedCapabilities=EditorAutomationTestExecute` を追記してください（設定の反映にはエディタの再起動または Capability の再読み込みが必要です）。
+
 ## アーティファクト
 
 ### ⚠️ 破壊的変更: `SessionId` の無い `GET /uaip/artifacts/:id` は拒否されます
@@ -1208,3 +1213,4 @@
 - 2026-12-29: Conversation と PCG のノードのプロパティにマスクされた値を書き戻す場合の扱いを追加しました。
 - 2026-12-29: 構造体の中の値、CSV、参照、複製での型の確認と、ピンや変数の既定値の移行方法を追加しました。
 - 2027-01-01: 先の無いリダイレクタへの参照を断ることと、`SetUAFPinValue` に空文字を送ったときの動作を追加しました。
+- 2027-01-02: `RunAutomationTest` と `RunAutomationSpec` に、既定拒否の Capability `EditorAutomationTestExecute` も必要になることを追加しました。

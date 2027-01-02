@@ -3,7 +3,7 @@
 # Changes coming in 2.0.0
 
 > **Status: advance notice.** Nothing on this page changes a call in 1.x.
-> Last updated: 2027-01-01 (see "Update history" at the end)
+> Last updated: 2027-01-02 (see "Update history" at the end)
 
 ## About this page
 
@@ -979,6 +979,11 @@ Old and new names:
 - **2.0.0:** `FocusOnActors` also requires `EditorInspect` on UE 5.8 and earlier. `SetBodyMassScale` and `SetBodyPhysicsMode` also require `PhysicsAssetEdit`. `AddViewModelProperty` also requires `BlueprintVariableEdit` and `BlueprintGraphEdit`.
 - **Migrate:** Grant the added capability to the sessions that call these commands. `EditorInspect` is allowed by default, so it matters only if you deny it.
 
+### ⚠️ Breaking: running editor Automation Tests also needs `EditorAutomationTestExecute`
+- **Now:** `UAIP.Editor.Execution.RunAutomationTest` and `UAIP.Editor.Execution.RunAutomationSpec` require only `EditorExecution` (DefaultAllow).
+- **2.0.0:** Both commands require `EditorAutomationTestExecute` (`DefaultDenied`, added in 2.0.0) in addition to `EditorExecute` (the 2.0.0 name of `EditorExecution`). Requests without both capabilities are refused before matching tests are listed. Listing and status commands (`DiscoverAutomationTests`, `ListAutomationTests` and `GetAutomationTestStatus`) and the Runtime automation test commands do not change.
+- **Migrate:** If your sessions run editor Automation Tests, add `+AllowedCapabilities=EditorAutomationTestExecute` under `[UAIP.SafetyPolicy]` in `Config/DefaultUAIP.ini` when you move to 2.0.0 (and restart the editor or reload capabilities).
+
 ## Artifacts
 
 ### ⚠️ Breaking: `GET /uaip/artifacts/:id` without `SessionId` is refused
@@ -1210,3 +1215,4 @@ The 1.3.0 changelog gave notices that this page now states differently. Each ite
 - 2026-12-29: Added the rules for writing masked values back to Conversation and PCG node properties.
 - 2026-12-29: Added type checks for nested values, CSV, references and copies, and how to migrate pin and variable defaults.
 - 2027-01-01: Added that references to a redirector that leads nowhere are refused, and what an empty string does in `SetUAFPinValue`.
+- 2027-01-02: Added that `RunAutomationTest` and `RunAutomationSpec` also require the `DefaultDenied` capability `EditorAutomationTestExecute`.
